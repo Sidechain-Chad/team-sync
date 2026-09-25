@@ -45,7 +45,7 @@ Stimulus), Tailwind CSS v4, and PostgreSQL.
   cards can be watched, widening who gets notified without adding you as a
   member.
 
-![The card detail view, with checklist, labels, due date, description, location map, and a live comment/activity feed](docs/images/card_modal.jpg)
+![The card detail view, with labels, due date, description, location map, and a live comment/activity feed](docs/images/card_modal.jpg)
 
 ### Notifications
 
