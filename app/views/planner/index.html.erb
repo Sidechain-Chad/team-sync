@@ -112,8 +112,11 @@
                       <%= in_current_month ? 'bg-surface-0' : 'bg-surface-muted' %>"
                data-day="<%= day.iso8601 %>">
 
-            <%# Date number — highlighted if today %>
-            <div class="flex items-center justify-end mb-1">
+            <%# Date number — highlighted if today. The row has a fixed h-5 (the
+                badge's height) in EVERY cell: sized to content, today's badge
+                made it 4px taller than a plain number and stepped every lane
+                in today's column down. Pinned by PlannerTodayAlignmentTest. %>
+            <div class="flex h-5 items-center justify-end mb-1">
               <span class="text-xs font-medium <%= 'h-5 w-5 rounded-full bg-brand-600 text-white flex items-center justify-center' if is_today %>
                             <%= 'text-ink-300' unless in_current_month %>
                             <%= 'text-ink-700' if in_current_month && !is_today %>">
