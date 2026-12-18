@@ -133,6 +133,12 @@
                   <i class="fa-solid fa-copy w-4 text-center" aria-hidden="true"></i> Copy Card
                 </button>
 
+                <%# Trello's Share: the card's own link, ready to copy. %>
+                <button type="button" data-action="click->card-actions-menu#showShare"
+                        class="w-full text-left bg-surface-0 hover:bg-surface-200 text-ink-700 px-4 py-2.5 text-sm font-medium transition flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-inset">
+                  <i class="fa-solid fa-share-nodes w-4 text-center" aria-hidden="true"></i> Share
+                </button>
+
                 <%# Trello: archiving from the card keeps it open, showing the
                     archived banner (CardsController#archive's from_modal
                     branch re-renders this modal). No confirm: archiving is
@@ -150,6 +156,26 @@
                     <i class="fa-solid fa-box-archive w-4 text-center" aria-hidden="true"></i> Archive Card
                   <% end %>
                 <% end %>
+              </div>
+
+              <%# --- Share panel (Trello): the card's link and a Copy button. --- %>
+              <div data-card-actions-menu-target="share" class="hidden p-3 flex flex-col gap-2">
+                <div class="flex items-center gap-2 border-b border-line pb-2">
+                  <button type="button" data-action="click->card-actions-menu#showMenu" aria-label="Back to card actions"
+                          class="text-ink-500 hover:text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1 rounded">
+                    <i class="fa-solid fa-arrow-left text-xs" aria-hidden="true"></i>
+                  </button>
+                  <div class="flex-1 text-center text-xs font-bold text-ink-500">Share</div>
+                </div>
+                <label class="text-xs font-medium text-ink-500" for="card_share_link_<%= @card.id %>">Link to this card</label>
+                <input type="text" readonly id="card_share_link_<%= @card.id %>" value="<%= card_url(@card) %>"
+                       aria-label="Link to this card" data-card-actions-menu-target="link"
+                       class="w-full text-sm border border-line rounded px-2 py-1.5 bg-surface-50 focus:outline-none focus:ring-2 focus:ring-brand-700">
+                <div class="flex items-center gap-2">
+                  <button type="button" data-action="click->card-actions-menu#copyLink"
+                          class="bg-brand-600 hover:bg-brand-700 text-white font-medium px-3 py-1.5 rounded text-sm cursor-pointer">Copy</button>
+                  <span class="hidden text-xs text-success-fg" data-card-actions-menu-target="copied">Copied!</span>
+                </div>
               </div>
 
               <%# --- Copy-card form panel — hidden until "Copy card" is

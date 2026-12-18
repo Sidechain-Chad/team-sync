@@ -61,6 +61,16 @@ export default class extends Controller {
       this.toggleLabelNames()
     }
     this.element.addEventListener("click", this.boundLabelClick, true)
+
+    // Trello: right-clicking a card opens its quick editor.
+    this.boundContextMenu = (event) => {
+      const tile = event.target.closest?.('#board_lists turbo-frame[id^="card_"]')
+      const pencil = tile?.querySelector('a[aria-label="Edit card"]')
+      if (!pencil) return
+      event.preventDefault()
+      pencil.click()
+    }
+    this.element.addEventListener("contextmenu", this.boundContextMenu)
   }
 
   disconnect() {
@@ -69,6 +79,7 @@ export default class extends Controller {
     this.element.removeEventListener("mouseleave", this.boundClearHover)
     document.removeEventListener("mousemove", this.boundClearSticky)
     this.element.removeEventListener("click", this.boundLabelClick, true)
+    this.element.removeEventListener("contextmenu", this.boundContextMenu)
   }
 
   // Ids, not elements: tiles are replaced by broadcasts all the time.

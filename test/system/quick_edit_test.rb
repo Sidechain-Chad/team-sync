@@ -50,6 +50,21 @@ class QuickEditTest < ApplicationSystemTestCase
     assert_eventually(message: "never archived") { @card.reload.archived_at.present? }
   end
 
+  test "right-clicking a card opens the quick editor" do
+    find("#card_#{@card.id} h4").right_click
+    assert_selector "#quick_edit textarea[name='card[title]']"
+  end
+
+  test "the card menu's Share shows the card's link with a Copy button" do
+    visit card_path(@card)
+    find("button[aria-label='Card actions']").click
+    click_button "Share"
+
+    link = find("input[aria-label='Link to this card']")
+    assert_equal card_url(@card, host: Capybara.current_session.server.host, port: Capybara.current_session.server.port), link.value
+    assert_button "Copy"
+  end
+
   private
 
   def open_quick_edit

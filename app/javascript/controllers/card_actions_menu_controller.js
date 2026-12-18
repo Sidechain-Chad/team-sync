@@ -1,28 +1,37 @@
 import { Controller } from "@hotwired/stimulus"
 
-// The card-actions (⋯) popover has two panels — the menu items (Copy/
-// Archive) and the Copy-card form — that are never both visible at once.
-// dropdown_controller.js owns whether the popover itself is open/closed;
-// this controller only switches which panel shows inside it.
+// The card modal's ⋯ menu: the action list, and its Copy card and Share
+// panels (Trello's Share: the card's link with a Copy button).
 export default class extends Controller {
-  static targets = ["menu", "form"]
+  static targets = ["menu", "form", "share", "link", "copied"]
 
   showCopyForm() {
-    this.menuTarget.classList.add("hidden")
-    this.formTarget.classList.remove("hidden")
+    this.showOnly(this.formTarget)
+  }
+
+  showShare() {
+    this.showOnly(this.shareTarget)
+    this.linkTarget.select()
   }
 
   showMenu() {
-    this.formTarget.classList.add("hidden")
-    this.menuTarget.classList.remove("hidden")
+    this.showOnly(this.menuTarget)
   }
 
-  // Fired alongside dropdown#toggle on every ⋯ click. Only acts when that
-  // toggle just opened the popover (its "menu" box no longer carries
-  // "hidden"), so a previous "Copy card" session doesn't linger the next
-  // time it's opened.
+  copyLink() {
+    navigator.clipboard?.writeText(this.linkTarget.value)
+    this.linkTarget.select()
+    this.copiedTarget.classList.remove("hidden")
+  }
+
   reset() {
     const popover = this.element.querySelector('[data-dropdown-target="menu"]')
     if (!popover.classList.contains("hidden")) this.showMenu()
+  }
+
+  showOnly(panel) {
+    ;[this.menuTarget, this.formTarget, this.hasShareTarget && this.shareTarget].filter(Boolean)
+      .forEach((p) => p.classList.toggle("hidden", p !== panel))
+    if (this.hasCopiedTarget) this.copiedTarget.classList.add("hidden")
   }
 }

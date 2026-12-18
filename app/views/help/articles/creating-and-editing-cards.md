@@ -19,7 +19,7 @@ This is the densest screen in TeamSync: members, labels, dates, description, che
 
 You can rename a card two ways, without opening it fully:
 
-- Hover a card tile on the board and click the pencil icon that appears (or press `e`). The quick editor opens over the card: change the title and press Enter, or use the buttons beside it to open the card, edit its labels, members or dates, move, copy or archive it. Esc closes it without saving.
+- Hover a card tile on the board and click the pencil icon that appears (or press `e`). The quick editor opens over the card: change the title and press Enter, or use the buttons beside it to open the card, edit its labels, members or dates, move, copy or archive it. Esc closes it without saving. Right-clicking a card tile opens the same quick editor.
 - Inside the open card, click the title itself, next to the completion circle.
 
 Both swap the title into an editable field in place. Edit it and press Enter, or click away, to save. Press Esc to discard the edit.
@@ -35,3 +35,5 @@ Click the circle to the left of the card's title, either on the board tile or in
 ## The `⋯` menu
 
 Inside an open card, the `⋯` button next to the watch icon opens **Copy Card** and **Archive Card**. Moving a card to another list, and watching it, are separate controls next to `⋯`, not inside it. See [Copying and archiving](/help/copying-and-archiving) and [Watching and notifications](/help/watching-and-notifications).
+
+To share a card, open it, click `⋯` and choose **Share**: it shows the card's link with a **Copy** button. The address bar shows the same link while the card is open.
