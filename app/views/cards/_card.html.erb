@@ -34,6 +34,7 @@
        data-filter-labels="<%= card.labels.map(&:id).join(' ') %>"
        data-filter-members="<%= card.members.map(&:id).join(' ') %>"
        data-filter-due="<%= card.due_status %>"
+       data-filter-title="<%= card.title.downcase %>"
        tabindex="-1">
 
     <%# ============ TOP-RIGHT: contextual quick actions ============

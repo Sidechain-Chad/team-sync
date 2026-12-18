@@ -2,13 +2,17 @@ import { Controller } from "@hotwired/stimulus"
 
 // Client-side card filtering for the board canvas. No server round-trips,
 // no persistence beyond the URL query string — state is read from and
-// written to `?filter_due=...&filter_label=...&filter_member=...` so a
-// reload or a shared link restores the same view. Semantics: OR within a
-// category, AND across categories.
+// written to `?filter_due=...&filter_label=...&filter_member=...&filter_q=...`
+// so a reload or a shared link restores the same view. Semantics: OR within a
+// category, AND across categories; the keyword (Trello's "Keyword" field) is
+// a case-insensitive substring match on the card title, ANDed with the rest.
 const QUERY_PARAMS = { due: "filter_due", label: "filter_labels", member: "filter_members" }
+const KEYWORD_PARAM = "filter_q"
 
 export default class extends Controller {
-  static targets = ["checkbox", "badge", "clearButton", "listCount"]
+  static targets = ["checkbox", "keyword", "badge", "clearButton", "listCount"]
+  // The signed-in user, for `q` (Trello's "cards assigned to me" toggle).
+  static values = { userId: String }
 
   connect() {
     // Turbo streams (drag persistence, label edits from the card modal,
@@ -52,6 +56,18 @@ export default class extends Controller {
 
   clear() {
     this.checkboxTargets.forEach((checkbox) => (checkbox.checked = false))
+    if (this.hasKeywordTarget) this.keywordTarget.value = ""
+    this.apply()
+  }
+
+  // `q` (keyboard_controller.js): toggle the current user's member checkbox.
+  toggleMine() {
+    const mine = this.checkboxTargets.find(
+      (checkbox) => checkbox.dataset.category === "member" && checkbox.value === this.userIdValue
+    )
+    if (!mine) return
+
+    mine.checked = !mine.checked
     this.apply()
   }
 
@@ -69,6 +85,7 @@ export default class extends Controller {
     this.checkboxTargets.forEach((checkbox) => {
       checkbox.checked = wanted[checkbox.dataset.category].includes(checkbox.value)
     })
+    if (this.hasKeywordTarget) this.keywordTarget.value = params.get(KEYWORD_PARAM) || ""
 
     this.apply()
   }
@@ -79,7 +96,10 @@ export default class extends Controller {
       if (checkbox.checked) active[checkbox.dataset.category].push(checkbox.value)
     })
 
-    const anyActive = active.due.length > 0 || active.label.length > 0 || active.member.length > 0
+    active.keyword = this.hasKeywordTarget ? this.keywordTarget.value.trim() : ""
+
+    const anyActive = active.due.length > 0 || active.label.length > 0 || active.member.length > 0 ||
+      active.keyword !== ""
 
     if (this.hasBadgeTarget) this.badgeTarget.classList.toggle("hidden", !anyActive)
     if (this.hasClearButtonTarget) this.clearButtonTarget.disabled = !anyActive
@@ -109,6 +129,12 @@ export default class extends Controller {
         params.delete(param)
       }
     })
+
+    if (active.keyword) {
+      params.set(KEYWORD_PARAM, active.keyword)
+    } else {
+      params.delete(KEYWORD_PARAM)
+    }
 
     const query = params.toString()
     const url = window.location.pathname + (query ? `?${query}` : "")
@@ -144,7 +170,10 @@ export default class extends Controller {
       (active.member.includes("none") && members.length === 0) ||
       members.some((id) => active.member.includes(id))
 
-    return dueMatch && labelMatch && memberMatch
+    const keywordMatch =
+      !active.keyword || (card.dataset.filterTitle || "").includes(active.keyword.toLowerCase())
+
+    return dueMatch && labelMatch && memberMatch && keywordMatch
   }
 
   updateListCounts(anyActive) {

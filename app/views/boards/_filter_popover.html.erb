@@ -35,6 +35,21 @@
 
     <div class="p-4 space-y-4">
 
+      <%# --- Keyword (Trello's filter has one; `f` opens the popover with it
+          focused via data-dropdown-focus). Matches card titles. --- %>
+      <div>
+        <label for="board_filter_keyword" class="block text-[10px] font-bold text-ink-500 uppercase tracking-wider mb-2">Keyword</label>
+        <input type="search"
+               id="board_filter_keyword"
+               placeholder="Enter a keyword..."
+               autocomplete="off"
+               data-board-filter-target="keyword"
+               data-dropdown-focus
+               data-action="input->board-filter#apply"
+               class="w-full text-sm border border-line rounded px-2 py-1.5 bg-surface-0 focus:outline-none focus:ring-2 focus:ring-brand-700">
+        <p class="mt-1 text-xs text-ink-500">Search card titles.</p>
+      </div>
+
       <%# --- Due status --- %>
       <fieldset>
         <legend class="text-[10px] font-bold text-ink-500 uppercase tracking-wider mb-2">Due date</legend>

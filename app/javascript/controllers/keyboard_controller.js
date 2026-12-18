@@ -66,6 +66,14 @@ export default class extends Controller {
         event.preventDefault()
         this.openFilter()
         break
+      case "q":
+        event.preventDefault()
+        this.boardFilter()?.toggleMine()
+        break
+      case "x":
+        event.preventDefault()
+        this.boardFilter()?.clear()
+        break
       case "ArrowUp":
         event.preventDefault()
         this.moveFocus(-1, "vertical")
@@ -210,6 +218,11 @@ export default class extends Controller {
 
   closeFilter() {
     if (this.filterOpen()) this.filterButton()?.click()
+  }
+
+  // board_filter_controller shares this element (boards/show).
+  boardFilter() {
+    return this.application.getControllerForElementAndIdentifier(this.element, "board-filter")
   }
 
   // ---- search (/) ----
