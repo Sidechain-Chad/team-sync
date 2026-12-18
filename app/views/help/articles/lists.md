@@ -12,6 +12,10 @@ Click **Add another list** at the end of a board's lists, type a name, and press
 
 Click the list's name. It turns into a text field in place. Edit it and press Enter, or click away, and it saves automatically. Press Esc to discard the edit.
 
+## Collapse a list
+
+Click the collapse icon beside a list's `⋯` menu. The list shrinks to a narrow strip showing its name and how many cards it holds; click the strip to expand it. Your browser remembers which lists you collapsed.
+
 ## Reorder lists
 
 Drag a list by its header to move it left or right against the others.

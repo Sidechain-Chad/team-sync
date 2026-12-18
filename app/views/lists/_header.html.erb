@@ -32,6 +32,12 @@
           fight the dropdown staying open once the pointer leaves the header.
           Rename and delete deliberately stay where they are above; this menu
           only carries the new bulk/ordering actions. %>
+      <%# Trello: collapse the list to a narrow strip (lists/_list, list_collapse_controller). %>
+      <button type="button" data-action="list-collapse#collapse"
+              aria-label="Collapse list" title="Collapse list"
+              class="text-ink-300 hover:text-ink-700 bg-transparent border-0 cursor-pointer h-11 w-9 flex items-center justify-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1">
+        <i class="fa-solid fa-down-left-and-up-right-to-center text-xs" aria-hidden="true"></i>
+      </button>
       <div class="relative" data-controller="dropdown" data-action="click@document->dropdown#hide">
         <button type="button"
                 data-dropdown-target="trigger"
