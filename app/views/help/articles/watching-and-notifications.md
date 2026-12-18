@@ -14,6 +14,10 @@ Open the card and click the eye icon next to `⋯`, near the top. Click it again
 
 Open the board menu and choose **Watch board**. Watching a board notifies you when new cards are added to it; it doesn't widen every other notification type to cover the whole board, only that one.
 
+## Watch a list
+
+Open a list's **List actions** menu (`⋯`) and choose **Watch**. You're then notified about every card in that list, as if you watched each one, until you choose **Watching** again to stop.
+
 ## What you get notified about
 
 TeamSync has nine notification types, each independently switchable in **Account, Settings**: comments on cards you're a member of, being @mentioned, being added to or removed from a card, due dates coming up, and, for anything you're watching, moves, archives, new attachments, and new cards. Turn off what you don't want; the rest keep working.

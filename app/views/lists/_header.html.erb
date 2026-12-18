@@ -133,6 +133,13 @@
             <p class="px-4 pb-2 text-[11px] text-ink-500">Copies this list's cards to the end of the board. Archived cards aren't copied.</p>
           </div>
 
+          <%# --- Watch (Trello) --- per-user, so loaded lazily (lists#watch_status). %>
+          <div class="py-1 border-t border-line">
+            <%= turbo_frame_tag dom_id(list, :watch), src: watch_status_list_path(list), loading: :lazy do %>
+              <p class="px-4 py-2 text-xs text-ink-500">Loading…</p>
+            <% end %>
+          </div>
+
           <%# --- Move all cards in this list (Trello) --- the target lists
               load lazily when the menu opens (lists#move_cards). %>
           <div class="py-1 border-t border-line">

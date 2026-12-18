@@ -152,7 +152,7 @@ class Card < ApplicationRecord
   # plain `.to_a` call — see DueSoonScanJob's `includes` for how that path stays
   # flat instead.
   def subscribers
-    members.to_a | watchers.to_a | list.board.watchers.to_a
+    members.to_a | watchers.to_a | list.watchers.to_a | list.board.watchers.to_a
   end
 
   # Mirrors Board#favorited_by? — same shape for the same kind of thing (a

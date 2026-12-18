@@ -1,0 +1,12 @@
+<%# Trello's list Watch toggle, for the signed-in user (lazy-loaded into
+    the list menu; toggle_watch replaces it). %>
+<% watching = @list.watched_by?(current_user) %>
+<%= turbo_frame_tag dom_id(@list, :watch) do %>
+  <%= button_to toggle_watch_list_path(@list), method: :patch,
+      form: { class: "m-0 block" },
+      class: "w-full flex items-center gap-3 px-4 py-2.5 text-sm text-ink-700 bg-transparent border-0 cursor-pointer hover:bg-surface-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-700" do %>
+    <i class="fa-regular fa-eye text-ink-500 w-4 text-center" aria-hidden="true"></i>
+    <span class="flex-1 text-left"><%= watching ? "Watching" : "Watch" %></span>
+    <% if watching %><i class="fa-solid fa-check text-success-fg text-xs" aria-hidden="true"></i><% end %>
+  <% end %>
+<% end %>

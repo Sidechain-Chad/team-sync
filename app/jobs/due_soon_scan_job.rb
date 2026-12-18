@@ -11,7 +11,7 @@ class DueSoonScanJob < ApplicationJob
     # `list.board.watchers`, so `list` and `board` must themselves be preloaded
     # too, not just the final `watchers` association — leaving either bare
     # still fires a per-card query even with `watchers` included on its own.
-    Card.due_reminder_pending.includes(:members, :watchers, list: { board: :watchers }).find_each do |card|
+    Card.due_reminder_pending.includes(:members, :watchers, list: [:watchers, { board: :watchers }]).find_each do |card|
       card.subscribers.each do |subscriber|
         Notification.deliver(recipient: subscriber, actor: nil, notifiable: card, action: "due_soon")
       end

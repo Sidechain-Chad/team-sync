@@ -129,6 +129,20 @@ class ListsController < ApplicationController
   # "Archive all cards" (list ⋯ menu). Archives every ACTIVE card in the list
   # and logs an archived activity per card — consistent with single-card
   # archive, and honest history even though it can be many entries at once.
+  # Trello's list "Watch". Per-user, so it can't live in the list header
+  # (broadcast without a session): the menu loads this lazily instead.
+  def watch_status
+    @list = current_user.all_lists.find(params[:id])
+  end
+
+  def toggle_watch
+    @list = current_user.all_lists.find(params[:id])
+    watch = @list.list_watchers.find_by(user: current_user)
+    watch ? watch.destroy : @list.list_watchers.find_or_create_by!(user: current_user)
+
+    render turbo_stream: turbo_stream.replace(helpers.dom_id(@list, :watch), template: "lists/watch_status")
+  end
+
   # The target picker for move_all_cards, loaded lazily into the list menu
   # (so the board page doesn't query every list's siblings up front).
   def move_cards

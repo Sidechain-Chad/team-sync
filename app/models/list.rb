@@ -1,4 +1,13 @@
 class List < ApplicationRecord
+  # Trello's list "Watch" (ListWatcher); feeds Card#subscribers.
+  has_many :list_watchers, dependent: :destroy
+  has_many :watchers, through: :list_watchers, source: :user
+
+  def watched_by?(user)
+    return false unless user
+    list_watchers.exists?(user_id: user.id)
+  end
+
   belongs_to :board
   has_many :cards, -> { order(position: :asc) }, dependent: :destroy
   has_many :active_cards,   -> { active.order(position: :asc) },   class_name: 'Card'

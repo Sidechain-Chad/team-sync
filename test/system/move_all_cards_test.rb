@@ -22,3 +22,20 @@ class MoveAllCardsTest < ApplicationSystemTestCase
     assert_empty @list.reload.active_cards
   end
 end
+
+# Trello's list menu Watch, in the same menu.
+class ListWatchMenuTest < ApplicationSystemTestCase
+  test "Watch in the list menu starts watching the list" do
+    board = boards(:one)
+    list = lists(:one)
+    sign_in_as users(:one)
+    visit board_path(board)
+
+    within("#header_list_#{list.id}") do
+      find("button[aria-label='List actions']").click
+      click_button "Watch"
+      assert_button "Watching"
+    end
+    assert list.reload.watched_by?(users(:one))
+  end
+end
