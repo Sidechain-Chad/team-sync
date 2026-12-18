@@ -2,6 +2,7 @@ require "test_helper"
 require "warden/test/helpers"
 require_relative "support/click_diagnostics"
 require_relative "support/verified_interaction"
+require_relative "support/chrome_storage_reset_shim"
 
 # System tests run a real headless Chrome against a real Puma. Read this before
 # writing one — several things in this app cannot be driven the obvious way.
@@ -40,7 +41,13 @@ require_relative "support/verified_interaction"
 # SORTABLEJS DRAGS NEED RAW POINTER EVENTS — see drag_card_to in this file.
 # ============================================================================
 class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
-  driven_by :selenium, using: :headless_chrome, screen_size: [1400, 1400]
+  # --enable-unsafe-swiftshader: recent Chrome no longer falls back to software
+  # WebGL on its own, so headless (no GPU) Mapbox failed with "Failed to
+  # initialize WebGL" and BoardMapTest could never pass. Test-only, like the
+  # storage reset shim in test/support.
+  driven_by :selenium, using: :headless_chrome, screen_size: [1400, 1400] do |options|
+    options.add_argument("--enable-unsafe-swiftshader")
+  end
 
   # Turbo means a click is usually followed by a network round trip, so give
   # Capybara's implicit waiting more headroom than its 2s default. This raises
