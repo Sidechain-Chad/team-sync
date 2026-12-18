@@ -119,8 +119,10 @@
             <span>Activity</span>
           <% end %>
 
-          <%# Archived items — re-uses the existing archive page %>
+          <%# Archived items — Trello's panel over the board (boards/archive_panel,
+              loaded into the board_panel frame below). %>
           <%= link_to archive_board_path(@board),
+              data: { turbo_frame: "board_panel", action: "click->dropdown#close" },
               class: "flex items-center gap-3 px-4 py-2.5 text-sm text-ink-700 hover:bg-surface-200 transition-colors" do %>
             <i class="fa-solid fa-box-archive text-ink-500 w-4 text-center" aria-hidden="true"></i>
             <span>Archived items</span>
@@ -232,5 +234,7 @@
 
   </div>
 
+  <%# Trello-style side panel (Archived items). Empty until opened. %>
+  <%= turbo_frame_tag "board_panel" %>
   <%= render "boards/shortcuts_overlay" %>
 </div>

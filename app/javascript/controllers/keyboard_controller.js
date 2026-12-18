@@ -438,7 +438,20 @@ export default class extends Controller {
       }
 
       this.closeModal()
+    } else if (this.panelOpen()) {
+      // Trello's side panel (Archived items) closes last: a card opened from
+      // it sits on top and goes first.
+      event.preventDefault()
+      if (this.isTypingTarget(event.target) && document.getElementById("board_panel").contains(event.target)) {
+        event.target.blur()
+        return
+      }
+      document.getElementById("board_panel").replaceChildren()
     }
+  }
+
+  panelOpen() {
+    return !!document.getElementById("board_panel")?.firstElementChild
   }
 
   // ---- any other open popover ----

@@ -278,7 +278,9 @@ class CardsController < ApplicationController
 
     # If the request came from the archive page, return there.
     # Otherwise back to the board.
-    if request.referer&.include?("/archive")
+    # params[:from_archive]: the Archived items panel, a frame on the board
+    # page (so its referer is the board, not /archive).
+    if params[:from_archive].present? || request.referer&.include?("/archive")
       redirect_to archive_board_path(@board), status: :see_other
     else
       redirect_to @board, status: :see_other
@@ -712,7 +714,9 @@ class CardsController < ApplicationController
 
     # If the request came from the archive page, return there so the
     # user can keep restoring cards. Otherwise back to the board.
-    if request.referer&.include?("/archive")
+    # params[:from_archive]: the Archived items panel, a frame on the board
+    # page (so its referer is the board, not /archive).
+    if params[:from_archive].present? || request.referer&.include?("/archive")
       redirect_to archive_board_path(@card.list.board)
     else
       redirect_to @card.list.board

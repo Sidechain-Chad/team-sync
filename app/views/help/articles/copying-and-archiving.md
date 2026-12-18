@@ -22,7 +22,7 @@ Open the card, click `⋯`, and choose **Archive Card**, or press `c` with the c
 
 ## Restore an archived card
 
-Open the board menu and choose **Archived items**. Find the card and click **Restore**. It goes back to its original list. From an archived card itself (opened from the archive, a notification or a link), click **Send to board** in its banner, or **Delete** to remove it for good.
+Open the board menu and choose **Archived items** (or click **Archived items** at the end of the board's lists). A panel opens on the right of the board, with a search box; find the card and click **Restore** under it, and it goes back to its original list. **Delete** under a card removes it for good. Press Esc or click × to close the panel. From an archived card itself (opened from the archive, a notification or a link), click **Send to board** in its banner, or **Delete** to remove it for good.
 
 ## Permanently delete an archived card
 

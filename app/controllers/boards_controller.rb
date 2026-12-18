@@ -46,6 +46,10 @@ class BoardsController < ApplicationController
                           .where(list_id: @board.lists.select(:id))
                           .includes(:list, :labels, :members)
                           .order(updated_at: :desc)
+
+    # Trello's Archived items is a panel over the board: when asked for by
+    # the board page's panel frame, answer with just that.
+    render :archive_panel if turbo_frame_request_id == "board_panel"
   end
 
   FEED_LIMIT = 50
