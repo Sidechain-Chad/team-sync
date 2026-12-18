@@ -33,7 +33,7 @@
          data-modal-target="dialog"
          <%# Opened from the quick editor's Edit labels / members / dates,
              Move or Copy: modal_controller opens that popover on load. %>
-         <% if %w[labels members dates move copy].include?(params[:picker]) %>data-open-picker="<%= params[:picker] %>"<% end %>>
+         <% if %w[labels members cover dates move copy].include?(params[:picker]) %>data-open-picker="<%= params[:picker] %>"<% end %>>
 
       <%# =========================================================== %>
       <%# HEADER — the list chip is the Move card control (Trello     %>
@@ -433,6 +433,37 @@
                     </div>
                     <%= f.submit "Attach", class: "w-full bg-brand-600 hover:bg-brand-700 text-white font-medium py-1.5 rounded text-sm cursor-pointer shadow-sm transition-colors" %>
                   <% end %>
+                </div>
+              </div>
+
+              <%# Cover (Trello): a colour cover, or none. Image covers are
+                  chosen with Make cover in the Attachments list. %>
+              <div class="relative" data-controller="dropdown" data-dropdown-float-value="true" data-action="click@window->dropdown#hide">
+                <button type="button" data-dropdown-target="trigger" data-action="click->dropdown#toggle"
+                        aria-haspopup="true" aria-expanded="false"
+                        class="bg-surface-200 hover:bg-surface-300 text-ink-700 px-3 py-1.5 rounded text-sm font-medium transition flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1">
+                  <i class="fa-solid fa-panorama w-4" aria-hidden="true"></i> Cover
+                </button>
+                <div data-dropdown-target="menu"
+                     class="hidden absolute left-0 top-full mt-2 w-72 bg-surface-0 border border-line rounded-lg shadow-xl z-30 p-3 flex flex-col gap-3">
+                  <%= render "shared/popover_header", title: "Cover" %>
+                  <div>
+                    <div class="text-[10px] font-bold text-ink-500 uppercase mb-1.5">Colours</div>
+                    <div class="grid grid-cols-5 gap-1.5">
+                      <% Label::COLORS.each do |color| %>
+                        <%= button_to cover_card_path(@card, color: color), method: :patch,
+                            form: { class: "m-0" },
+                            "aria-label": "Cover colour #{color.capitalize}", title: color.capitalize,
+                            class: "block w-full h-8 rounded cursor-pointer hover:opacity-90 #{label_solid_class(color)} #{"ring-2 ring-brand-700 ring-offset-1" if @card.cover_color == color} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" do %>
+                          <span class="sr-only"><%= color.capitalize %></span>
+                        <% end %>
+                      <% end %>
+                    </div>
+                  </div>
+                  <p class="text-xs text-ink-500">To use an image, attach it and click <strong>Make cover</strong> under it.</p>
+                  <%= button_to "Remove cover", cover_card_path(@card, remove: true), method: :patch,
+                      form: { class: "m-0" },
+                      class: "w-full text-sm text-ink-700 bg-surface-200 hover:bg-surface-300 rounded py-1.5 cursor-pointer" %>
                 </div>
               </div>
 

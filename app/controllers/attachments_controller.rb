@@ -29,14 +29,14 @@ class AttachmentsController < ApplicationController
   def make_cover
     @card = current_user.all_cards.find(params[:card_id])
     attachment = @card.attachments.find(params[:id])
-    @card.update!(cover_attachment_id: attachment.id, cover_removed: false) if attachment.image?
+    @card.update!(cover_attachment_id: attachment.id, cover_removed: false, cover_color: nil) if attachment.image?
     cover_changed
   end
 
   def remove_cover
     @card = current_user.all_cards.find(params[:card_id])
     @card.attachments.find(params[:id]) # scope check: it must be this card's
-    @card.update!(cover_attachment_id: nil, cover_removed: true)
+    @card.update!(cover_attachment_id: nil, cover_removed: true, cover_color: nil)
     cover_changed
   end
 

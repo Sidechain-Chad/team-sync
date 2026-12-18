@@ -351,7 +351,8 @@ class Card < ApplicationRecord
   # eager-loaded) attachments, so no query per tile. A pinned attachment that
   # has since been deleted falls back to the first image.
   def cover_image
-    return nil if cover_removed? || !attachments.attached?
+    # A colour cover (Trello) replaces the image one.
+    return nil if cover_color.present? || cover_removed? || !attachments.attached?
 
     images = attachments.select(&:image?)
     images.find { |att| att.id == cover_attachment_id } || images.first
@@ -359,6 +360,8 @@ class Card < ApplicationRecord
 
   # Trello: after Remove cover, the next image uploaded becomes the cover.
   # Called by CardAttachmentService with the attachments it just added.
+  validates :cover_color, inclusion: { in: Label::COLORS }, allow_nil: true
+
   def adopt_cover_from!(new_attachments)
     return unless cover_removed?
 

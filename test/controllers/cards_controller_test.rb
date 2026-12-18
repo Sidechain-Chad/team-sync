@@ -432,7 +432,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   test "modal quick-add row (Checklist, Location, Attachment) lives in the left column" do
     get card_url(@card), headers: MODAL_FRAME
     assert_response :success
-    assert_select "#quick_add_row button[data-dropdown-target=trigger]", count: 3
+    assert_select "#quick_add_row button[data-dropdown-target=trigger]", count: 4 # + Cover
     assert_select "#quick_add_row i.fa-square-check", count: 1
     assert_select "#quick_add_row i.fa-location-dot", count: 1
     assert_select "#quick_add_row i.fa-paperclip", count: 1

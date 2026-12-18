@@ -44,6 +44,8 @@ export default class extends Controller {
         case "labels":  return click('button[aria-label="Add labels"]')
         case "members": return click('button[aria-label="Add members"]')
         case "dates":   return click('button[aria-label="Set due date"]')
+        case "cover":
+          return [...dialog.querySelectorAll("#quick_add_row button")].find((b) => b.textContent.trim() === "Cover")?.click()
         case "move":    return click('button[aria-label^="Move card"]')
         case "copy":
           click('button[aria-label="Card actions"]')

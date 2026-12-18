@@ -49,4 +49,22 @@ class CardCoverRequestsTest < ActionDispatch::IntegrationTest
 
     assert_response :not_found
   end
+
+  test "a colour cover replaces the image cover, and an unknown colour is ignored" do
+    patch cover_card_path(@card, color: "purple"), as: :turbo_stream
+    assert_equal "purple", @card.reload.cover_color
+    assert_nil @card.cover_image
+
+    patch cover_card_path(@card, color: "chartreuse"), as: :turbo_stream
+    assert_equal "purple", @card.reload.cover_color
+
+    patch make_cover_card_attachment_path(@card, @second), as: :turbo_stream
+    assert_nil @card.reload.cover_color
+    assert_equal @second, @card.cover_image
+  end
+
+  test "the cover action is a 404 on a card you can't see" do
+    patch cover_card_path(cards(:two), color: "red"), as: :turbo_stream
+    assert_response :not_found
+  end
 end
