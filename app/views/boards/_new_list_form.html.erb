@@ -7,6 +7,9 @@
         placeholder: "+ Add another list",
         class: "w-full bg-white/20 hover:bg-white/30 backdrop-blur-sm rounded-xl shadow-sm border-0 text-white placeholder-white font-semibold text-sm px-3 py-2.5 text-left focus:ring-0 focus:bg-surface-0 focus:text-ink-700 focus:placeholder-ink-300 transition-colors duration-150 ease-out cursor-pointer focus:cursor-text",
         autocomplete: "off",
+        # Trello opens a new, empty board with "Add a list" ready to type in.
+        # boards/show passes focus: from its already-loaded @lists (no query).
+        autofocus: local_assigns.fetch(:focus, false),
         aria: { label: "Add another list" },
         data: { controller: "list-composer", action: "keydown.esc->list-composer#cancel" } %>
 

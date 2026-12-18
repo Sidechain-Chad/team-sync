@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_08_20_160000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_18_122045) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -91,6 +91,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_08_20_160000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.datetime "closed_at"
+    t.integer "background_preset"
     t.index ["closed_at"], name: "index_boards_on_closed_at"
     t.index ["name"], name: "index_boards_on_name_trgm", opclass: :gin_trgm_ops, using: :gin
     t.index ["user_id"], name: "index_boards_on_user_id"

@@ -225,7 +225,7 @@
     <%= render @lists %>
 
     <%# Add new list button (same column style) %>
-    <%= render "boards/new_list_form", board: @board %>
+    <%= render "boards/new_list_form", board: @board, focus: @lists.empty? %>
 
     <%# Archived items link (matches the Add new list style) %>
     <%= render "boards/archived_link", board: @board %>

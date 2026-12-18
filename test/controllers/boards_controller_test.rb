@@ -214,7 +214,7 @@ class BoardsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "board show renders each card with filter data attributes" do
-    list = @board.lists.first
+    list = @board.lists.create!(name: "To Do") # new boards start with no lists
     card = list.cards.create!(title: "Filtered card", due_date: 2.days.from_now)
     label = @board.labels.first
     card.labels << label
@@ -299,7 +299,7 @@ class BoardsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "board render does not synchronously process card cover or board avatar variants" do
-    list = @board.lists.first
+    list = @board.lists.create!(name: "To Do") # new boards start with no lists
     card = list.cards.create!(title: "Cover Card")
     card.attachments.attach(
       io: File.open(Rails.root.join("test/fixtures/files/test.png")),

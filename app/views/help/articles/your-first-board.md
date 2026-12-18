@@ -13,9 +13,9 @@ TeamSync organizes work into three layers: boards, lists, and cards. A board is 
 
 ## Create a board
 
-Click **New Board** on the workspace page. Give it a name. You can optionally add a logo and invite people by email at this point, or skip both and do it later.
+Click **Create** in the top bar and choose **Create board**, or click **New Board** (or the **Create new board** tile) on the workspace page. Pick a background, type a title and click **Create**.
 
-TeamSync creates three lists automatically: To Do, Doing, and Done. It also seeds ten default labels in a range of colors, ready to rename.
+The new board opens empty, with the **Add another list** field ready to type in. TeamSync also seeds ten default labels in a range of colors, ready to rename. You can add a logo and invite people afterwards, from the board menu and **Share**.
 
 ## Add a list
 

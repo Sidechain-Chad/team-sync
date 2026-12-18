@@ -6,9 +6,9 @@ position: 1
 
 ## Create a board
 
-Click **New Board**, name it, and click **Create board**. Two fields on this form are optional: a board logo (a small image shown on the board tile and in the sidebar, not the large background behind your lists) and a list of emails to invite, separated by commas.
+Click **Create** in the top bar and choose **Create board**, or use **New Board** or the **Create new board** tile on the workspace page. A small form opens in place: pick one of the backgrounds, type a title (Create stays greyed out until you do), and click **Create**. The board opens empty, ready for its first list.
 
-Inviting at creation time has a real limit: it only works for people who already have a TeamSync account under that exact email address. An email that doesn't match an existing account is silently ignored, with no error and no invitation sent. See [Members on cards and boards](/help/members) for the same limit on the more visible "Invite" flow.
+To add a logo or invite people, open the board's menu (`⋯`) and choose **Edit board details**, or click **Share**. Inviting only works for people who already have a TeamSync account under that exact email address.
 
 ## Set a background
 

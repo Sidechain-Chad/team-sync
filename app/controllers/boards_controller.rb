@@ -377,7 +377,7 @@ class BoardsController < ApplicationController
   def board_params
     # Allow name, avatar, and background. remove_background is handled
     # separately in #update — it's not a model attribute.
-    params.require(:board).permit(:name, :avatar, :background)
+    params.require(:board).permit(:name, :avatar, :background, :background_preset)
   end
 
   # Wording matches BoardUsersController#create's single-add flash
