@@ -6,12 +6,15 @@ import { Controller } from "@hotwired/stimulus"
 // broadcast replaces the comment. The viewer comes from #comment_viewer,
 // rendered by cards/show in request context.
 export default class extends Controller {
-  static values = { authorId: String }
+  // mode "owner" (default): show to the author (Edit/Delete). "other": show
+  // to everyone else (Reply).
+  static values = { authorId: String, mode: { type: String, default: "owner" } }
 
   connect() {
     const viewer = document.getElementById("comment_viewer")?.dataset.userId
-    const mine = viewer && viewer === this.authorIdValue
-    this.element.classList.toggle("hidden", !mine)
-    this.element.classList.toggle("flex", !!mine)
+    const mine = !!viewer && viewer === this.authorIdValue
+    const show = this.modeValue === "other" ? !!viewer && !mine : mine
+    this.element.classList.toggle("hidden", !show)
+    this.element.classList.toggle("flex", show)
   }
 }

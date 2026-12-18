@@ -149,6 +149,13 @@ export default class extends Controller {
   }
 
   handleLinkShortcut(event) {
+    // Ctrl/Cmd+Enter saves (trello.com/shortcuts: "Save text").
+    if ((event.metaKey || event.ctrlKey) && event.key === 'Enter' && this.formEl) {
+      event.preventDefault()
+      this.formEl.requestSubmit()
+      return
+    }
+
     const isLinkShortcut = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k'
     if (!isLinkShortcut) return
 

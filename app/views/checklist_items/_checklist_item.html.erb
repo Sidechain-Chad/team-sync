@@ -1,4 +1,4 @@
-<%= turbo_frame_tag dom_id(checklist_item) do %>
+<%= turbo_frame_tag dom_id(checklist_item), data: { checklist_item_completed: checklist_item.completed? } do %>
   <div class="flex items-center gap-3 group">
     <%# Deliberately NO autosubmit_once_value here — do not add it. This is the
         one autosubmit call site with a single trigger (change, no blur, no

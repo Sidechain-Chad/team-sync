@@ -14,6 +14,10 @@ Type `@` followed by a few letters of a board member's name, and a list of match
 
 Only board members show up in the mention list. You can't mention someone who isn't on the board the card belongs to.
 
+## Reply to a comment
+
+Under someone else's comment, click **Reply**. The comment box starts with an @mention of them, so they're notified when you send it.
+
 ## Edit or delete a comment
 
 Your own comments show **Edit** and **Delete** underneath; other people's don't.

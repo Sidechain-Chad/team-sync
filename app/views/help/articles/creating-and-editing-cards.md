@@ -26,7 +26,7 @@ Both swap the title into an editable field in place. Edit it and press Enter, or
 
 ## Write a description
 
-Open the card and click **Edit** next to **Description**. The editor supports headings, bold and italic, bullet and numbered lists, links, images, code blocks, and dividers, using its own toolbar rather than markdown you type by hand. Click **Save** to keep your changes. If you press Esc, or open another menu on the card, the editor closes but keeps what you typed: an **Unsaved changes** tag appears, and the text is still there when you open the editor again, even after a reload. **Cancel** throws the draft away.
+Open the card and click **Edit** next to **Description**. The editor supports headings, bold and italic, bullet and numbered lists, links, images, code blocks, and dividers, using its own toolbar rather than markdown you type by hand. Click **Save** (or press Ctrl+Enter, Cmd+Enter on a Mac) to keep your changes. If you press Esc, or open another menu on the card, the editor closes but keeps what you typed: an **Unsaved changes** tag appears, and the text is still there when you open the editor again, even after a reload. **Cancel** throws the draft away.
 
 ## Mark a card complete
 

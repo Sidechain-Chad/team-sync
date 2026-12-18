@@ -28,6 +28,19 @@
       <div class="text-sm text-ink-700 bg-surface-0 p-2 rounded-md shadow-sm border border-line mt-1 inline-block whitespace-pre-line"><%= comment.highlighted_content %></div>
 
       <% if comment.user.present? %>
+        <%# Trello: Reply under someone else's comment starts a comment that
+            mentions them. Shown to everyone but the author (comment-owner,
+            mode "other"). %>
+        <div class="hidden mt-1 text-xs gap-2"
+             data-controller="comment-owner"
+             data-comment-owner-author-id-value="<%= comment.user_id %>"
+             data-comment-owner-mode-value="other">
+          <button type="button" data-action="comment-reply#reply" data-controller="comment-reply"
+                  data-comment-reply-name-param="<%= comment.user.name %>"
+                  class="text-ink-500 hover:text-ink-700 underline bg-transparent border-0 p-0 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
+            Reply
+          </button>
+        </div>
         <div class="hidden mt-1 text-xs gap-2"
              data-controller="comment-owner"
              data-comment-owner-author-id-value="<%= comment.user_id %>">
