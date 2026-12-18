@@ -5,16 +5,37 @@ import flatpickr from "flatpickr"
 // due-date popover's Turbo Frame, which re-renders on every save — connect/
 // disconnect run on every open, so the instance must be torn down cleanly.
 export default class extends Controller {
-  static targets = ["input", "startInput"]
+  static targets = ["input", "startInput", "calendar", "startToggle"]
 
   connect() {
-    this.picker = flatpickr(this.inputTarget, this.pickerOptions())
+    // Trello keeps the month calendar open in the Dates popover: render the
+    // due date's calendar inline into the calendar target.
+    const inline = this.hasCalendarTarget ? { inline: true, appendTo: this.calendarTarget } : {}
+    this.picker = flatpickr(this.inputTarget, { ...this.pickerOptions(), ...inline })
 
     // Optional second field in the same popover (start date). Gets its own
     // Flatpickr instance — sharing one would fight over altInput.
     if (this.hasStartInputTarget) {
       this.startPicker = flatpickr(this.startInputTarget, this.pickerOptions())
+      this.syncStartToggle()
     }
+  }
+
+  // Start date checkbox (Trello): unticked, the field is greyed out and its
+  // value cleared, so saving drops the start date. The hidden original input
+  // stays enabled so the empty value is actually submitted.
+  toggleStart() {
+    if (!this.startToggleTarget.checked) this.startPicker.clear()
+    this.syncStartToggle()
+    if (this.startToggleTarget.checked) this.startPicker.open()
+  }
+
+  syncStartToggle() {
+    if (!this.hasStartToggleTarget || !this.startPicker) return
+    const on = this.startToggleTarget.checked
+    const field = this.startPicker.altInput || this.startInputTarget
+    field.disabled = !on
+    field.classList.toggle("opacity-50", !on)
   }
 
   disconnect() {
@@ -37,45 +58,16 @@ export default class extends Controller {
     }
   }
 
-  preset(event) {
-    const preset = event.currentTarget.dataset.datepickerPreset
-    const date = new Date()
-
-    switch (preset) {
-      case "today-5pm":
-        date.setHours(17, 0, 0, 0)
-        break
-      case "tomorrow-9am":
-        date.setDate(date.getDate() + 1)
-        date.setHours(9, 0, 0, 0)
-        break
-      case "next-week":
-        date.setDate(date.getDate() + 7)
-        date.setHours(9, 0, 0, 0)
-        break
-      default:
-        return
-    }
-
-    this.picker.setDate(date, true)
-  }
-
   // "Remove" clears the card's dating entirely — both dates, plus the
   // completed checkbox. Clearing only the due date would leave a start-only
   // card, which the Planner (a due-date view) wouldn't show at all.
   remove() {
     this.picker.clear()
     if (this.startPicker) this.startPicker.clear()
-    const checkbox = this.element.querySelector("input[type=checkbox]")
-    if (checkbox) checkbox.checked = false
+    const complete = this.element.querySelector("input[type=checkbox][name$='[completed]']")
+    if (complete) complete.checked = false
     this.element.requestSubmit()
   }
 
-  // Clears just the start date, turning a range back into a single point on
-  // the due date. Same clear-then-submit shape as remove().
-  clearStart() {
-    if (!this.startPicker) return
-    this.startPicker.clear()
-    this.element.requestSubmit()
-  }
+
 }
