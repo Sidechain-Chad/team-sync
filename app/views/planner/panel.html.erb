@@ -7,6 +7,22 @@
     <%# Header %>
     <div class="flex items-center justify-between px-4 py-3 border-b border-line">
       <h2 class="text-lg font-bold text-ink-700">Planner</h2>
+      <%# Trello: step through the agenda a week at a time, or jump to today.
+          Links stay inside this frame. %>
+      <div class="flex items-center gap-1 text-xs">
+        <span class="font-semibold text-ink-700 mr-1"><%= @start.strftime("%b %Y") %></span>
+        <%= link_to planner_panel_path(start: (@start - 7.days).iso8601), "aria-label": "Previous week",
+            class: "h-7 w-7 flex items-center justify-center rounded hover:bg-surface-200 text-ink-500" do %>
+          <i class="fa-solid fa-chevron-left text-[10px]" aria-hidden="true"></i>
+        <% end %>
+        <%= link_to "Today", planner_panel_path, class: "px-2 py-1 rounded hover:bg-surface-200 text-ink-700 font-medium" %>
+        <%= link_to planner_panel_path(start: (@start + 7.days).iso8601), "aria-label": "Next week",
+            class: "h-7 w-7 flex items-center justify-center rounded hover:bg-surface-200 text-ink-500" do %>
+          <i class="fa-solid fa-chevron-right text-[10px]" aria-hidden="true"></i>
+        <% end %>
+      </div>
+    </div>
+    <div class="flex justify-end px-4 pt-2">
       <%= link_to planner_path,
           class: "text-xs text-brand-fg hover:text-brand-fg-hover font-medium",
           data: { turbo: false } do %>
@@ -15,15 +31,11 @@
       <% end %>
     </div>
 
-    <%# Agenda list — grouped by day. Empty state if nothing's coming up. %>
+    <%# Agenda list — every day in the window, as in Trello's Planner; a day
+        with nothing on it says so. %>
     <div class="flex-1 overflow-y-auto px-4 py-3">
-      <% if @cards_by_day.empty? %>
-        <div class="text-center text-ink-500 text-sm py-12">
-          <i class="fa-regular fa-calendar text-3xl text-ink-300 mb-3 block"></i>
-          Nothing due in the next three weeks.
-        </div>
-      <% else %>
-        <% @cards_by_day.each do |day, cards| %>
+        <% @days.each do |day| %>
+          <% cards = @cards_by_day[day] || [] %>
           <%# data-agenda-day is the stable hook for "which day group is this" —
               the visible label is "Today"/"Tomorrow" for the first two days. %>
           <div class="mb-5" data-agenda-day="<%= day.iso8601 %>">
@@ -47,6 +59,9 @@
 
             <%# Cards for this day %>
             <div class="space-y-1.5">
+              <% if cards.empty? %>
+                <p class="text-xs text-ink-300">Nothing planned</p>
+              <% end %>
               <% cards.each do |card| %>
                 <%# data-agenda-role is the stable hook for which part of the span
                     this row represents (starts / in progress / due) — nil, and so
@@ -89,7 +104,6 @@
             </div>
           </div>
         <% end %>
-      <% end %>
     </div>
   </div>
 <% end %>
