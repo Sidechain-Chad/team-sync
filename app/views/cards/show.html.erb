@@ -128,15 +128,16 @@
 
                 <%# data-turbo-frame="_top" breaks this form out of the
                     enclosing "modal" frame so the redirect performs a full
-                    top-level visit — same escape hatch already used for the
-                    Cancel link on cards/new.html.erb. Without it, Turbo
+                    top-level visit — same escape hatch as other modal
+                    actions that leave the card. Without it, Turbo
                     scopes the response to the "modal" frame and logs a
                     console warning when it can't find a matching (non-empty)
-                    frame in the redirected board page. %>
+                    frame in the redirected board page. No confirm: archiving is
+                    reversible, and Trello archives on the click. %>
                 <%= button_to archive_card_path(@card),
                     method: :patch,
                     class: "w-full text-left bg-surface-0 hover:bg-warn-100 hover:text-warn-700 text-ink-700 px-4 py-2.5 text-sm font-medium transition flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-inset",
-                    form: { data: { turbo_confirm: "Archive this card? You can restore it later.", turbo_frame: "_top" } } do %>
+                    form: { data: { turbo_frame: "_top" } } do %>
                   <i class="fa-solid fa-box-archive w-4 text-center" aria-hidden="true"></i> Archive Card
                 <% end %>
               </div>
@@ -273,10 +274,13 @@
                 <div data-dropdown-target="menu"
                      class="hidden absolute left-0 top-full mt-2 w-72 bg-surface-0 border border-line rounded-lg shadow-xl z-30 p-3 flex flex-col gap-3">
                   <div class="text-center text-xs font-bold text-ink-500 border-b pb-2 mb-1">Add checklist</div>
-                  <%= form_with model: [@card, Checklist.new], class: "space-y-3" do |f| %>
+                  <%# Closes (and resets to "Checklist") once the create lands, like
+                      Trello; focus moves to the new checklist's Add an item. %>
+                  <%= form_with model: [@card, Checklist.new], class: "space-y-3",
+                                data: { action: "turbo:submit-end->dropdown#closeAfterSubmit" } do |f| %>
                     <div>
                       <%= f.label :title, "Title", class: "block text-xs font-bold text-ink-700 mb-1" %>
-                      <%= f.text_field :title, value: "Checklist", class: "w-full text-sm border-line rounded focus:ring-brand-700 focus:border-brand-700" %>
+                      <%= f.text_field :title, value: "Checklist", class: "w-full text-sm border-line rounded focus:ring-brand-700 focus:border-brand-700", data: { dropdown_focus: true } %>
                     </div>
                     <%= f.submit "Add", class: "w-full bg-brand-600 hover:bg-brand-700 text-white font-medium py-1.5 rounded text-sm cursor-pointer shadow-sm transition-colors" %>
                   <% end %>
@@ -303,6 +307,7 @@
                   <div class="text-center text-xs font-bold text-ink-500 border-b pb-2 mb-1">Search for a place</div>
 
                   <input type="text"
+                         data-dropdown-focus
                          data-location-search-target="input"
                          data-action="input->location-search#search keydown->location-search#keydown"
                          placeholder="Type an address or place"
@@ -368,7 +373,11 @@
               <%# Members %>
               <div>
                 <h3 class="text-xs font-bold text-ink-500 uppercase mb-2">Members</h3>
-                <div class="flex items-center gap-1">
+                <%# `relative` is on this ROW, not the picker below, so the popover
+                    anchors to the row's left edge. Anchored to the "+" it slid
+                    right every time an avatar was added beside it, out from under
+                    the cursor (see card_picker_popover_test). %>
+                <div class="relative flex items-center gap-1">
 
                   <%# Avatars of currently assigned members %>
                   <div id="card_face_avatars_<%= @card.id %>" class="flex gap-1">
@@ -376,7 +385,7 @@
                   </div>
 
                   <%# Member-picker dropdown %>
-                  <div class="relative" data-controller="dropdown" data-action="click@window->dropdown#hide">
+                  <div data-controller="dropdown" data-action="click@window->dropdown#hide">
                     <button type="button" data-dropdown-target="trigger" data-action="click->dropdown#toggle"
                             class="group/tap h-11 w-11 flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1"
                             title="Add members"
@@ -421,7 +430,8 @@
               <%# Labels %>
               <div>
                 <h3 class="text-xs font-bold text-ink-500 uppercase mb-2">Labels</h3>
-                <div class="flex items-center gap-1 flex-wrap">
+                <%# Row-anchored popover, same reason as Members above. %>
+                <div class="relative flex items-center gap-1 flex-wrap">
 
                   <%# Existing label pills %>
                   <div id="card_labels_pills_<%= @card.id %>" class="flex flex-wrap gap-1">
@@ -429,7 +439,7 @@
                   </div>
 
                   <%# Picker dropdown %>
-                  <div class="relative" data-controller="dropdown" data-action="click@window->dropdown#hide">
+                  <div data-controller="dropdown" data-action="click@window->dropdown#hide">
                     <button type="button" data-dropdown-target="trigger" data-action="click->dropdown#toggle"
                             class="group/tap h-11 w-11 flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1"
                             title="Add labels"
@@ -474,7 +484,7 @@
                   <%= render "cards/due_pill_frame", card: @card %>
 
                   <%# Picker dropdown %>
-                  <div class="relative" data-controller="dropdown" data-action="click@window->dropdown#hide">
+                  <div data-controller="dropdown" data-action="click@window->dropdown#hide">
                     <button type="button" data-dropdown-target="trigger" data-action="click->dropdown#toggle"
                             class="group/tap h-11 w-11 flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1"
                             title="Set due date"

@@ -22,6 +22,6 @@ You can't. Checklists have no rename control once created, so if the name needs 
 
 ## Delete a checklist
 
-Click **Delete** next to the checklist's name. This removes every item in it. There's no confirmation step and no undo.
+Click **Delete** next to the checklist's name and confirm. This removes every item in it, and there's no undo.
 
 Checklist progress also shows on the card's board tile, as a small `x/y` count, so you can see how far along a card is without opening it.

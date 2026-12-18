@@ -20,7 +20,9 @@ class ChecklistItemsController < ApplicationController
             turbo_stream.replace(
               helpers.dom_id(@checklist),
               partial: "checklists/checklist",
-              locals: { checklist: @checklist.reload }
+              # Trello: the Add an item field stays focused for the next item.
+              # This replace re-renders it, so focus has to be put back.
+              locals: { checklist: @checklist.reload, focus_new_item: true }
             )
           ]
         end

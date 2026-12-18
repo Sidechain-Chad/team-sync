@@ -112,10 +112,47 @@ export default class extends Controller {
     } else if (this.filterOpen()) {
       event.preventDefault()
       this.closeFilter()
+    } else if (this.closeOpenDropdown()) {
+      event.preventDefault()
     } else if (this.modalOpen()) {
       event.preventDefault()
+
+      // Trello peels one layer per Escape: while a field inside the card is
+      // being edited, Escape leaves the field and the card stays open; only
+      // the next Escape closes the card. Closing straight from a field used to
+      // throw away a half-written comment or description without a word.
+      // Fields with their own Escape meaning (title rename reverts, the
+      // description editor stashes a draft) handle it first and stop the
+      // event, so this is the fallback for everything else.
+      if (this.isTypingTarget(event.target) && this.modalFrame()?.contains(event.target)) {
+        event.target.blur()
+        return
+      }
+
       this.closeModal()
     }
+  }
+
+  // ---- any other open popover ----
+
+  // A dropdown closes itself on Escape only while focus is inside it
+  // (dropdown_controller#escape). Some popovers lose focus while open: ticking
+  // a label re-renders its row, dropping focus to <body>. Escape then reached
+  // this chain and closed the whole card modal from under the open picker.
+  // Close the popover instead, one layer at a time like Trello. Returns
+  // whether there was one to close.
+  closeOpenDropdown() {
+    const menu = [...document.querySelectorAll('[data-controller~="dropdown"] [data-dropdown-target="menu"]')]
+      .find((m) => !m.classList.contains("hidden"))
+    if (!menu) return false
+
+    const element = menu.closest('[data-controller~="dropdown"]')
+    const dropdown = this.application.getControllerForElementAndIdentifier(element, "dropdown")
+    if (!dropdown) return false
+
+    dropdown.close()
+    if (dropdown.hasTriggerTarget) dropdown.triggerTarget.focus()
+    return true
   }
 
   // ---- help overlay (?) ----

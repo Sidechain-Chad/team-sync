@@ -20,11 +20,7 @@
     <% end %>
 
     <%= turbo_frame_tag "list_#{list.id}_new_card" do %>
-      <%= link_to new_list_card_path(list),
-          class: "flex items-center gap-2 w-full p-2 text-ink-500 hover:bg-surface-200 rounded text-sm font-medium transition-colors" do %>
-        <i class="fa-solid fa-plus text-xs"></i>
-        <span>Add a card</span>
-      <% end %>
+      <%= render "cards/add_card_trigger", list: list %>
     <% end %>
 
     <%# --- GAP INSERTER (Trello-style "insert here") ---

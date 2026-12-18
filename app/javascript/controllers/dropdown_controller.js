@@ -35,6 +35,19 @@ export default class extends Controller {
 
     this.menuTarget.classList.toggle("hidden")
     this.syncExpanded()
+    if (willOpen) this.focusField()
+  }
+
+  // Trello popovers that exist to take a value (Add checklist, Location) open
+  // with their field focused — and selected, so "Checklist" can be typed over
+  // or accepted with Enter. Opt-in per field with data-dropdown-focus; menus
+  // of plain links/buttons are left alone.
+  focusField() {
+    const field = this.menuTarget.querySelector("[data-dropdown-focus]")
+    if (!field) return
+
+    field.focus()
+    if (typeof field.select === "function") field.select()
   }
 
   // Used by inputs (e.g. the top-nav search) where calling toggle() would
@@ -47,6 +60,7 @@ export default class extends Controller {
     this.closeOpenDescriptionEditor()
     this.menuTarget.classList.remove("hidden")
     this.syncExpanded()
+    this.focusField()
   }
 
   // Unconditional close. Used when something inside the dropdown is
@@ -55,6 +69,17 @@ export default class extends Controller {
   close() {
     this.menuTarget.classList.add("hidden")
     this.syncExpanded()
+  }
+
+  // For popovers holding a create form (Add checklist): close and reset once
+  // the submission lands. Validation failures here also answer 200 with only
+  // a flash (see ChecklistsController#create), so this closes on those too;
+  // the flash says what was wrong.
+  closeAfterSubmit(event) {
+    if (!event.detail.success) return
+
+    event.target.reset?.()
+    this.close()
   }
 
   hide(event) {
@@ -106,10 +131,13 @@ export default class extends Controller {
   // If the description is currently in edit mode, click its Cancel link
   // so the TipTap editor collapses back to read mode. Mirrors Trello —
   // opening a popover discards an in-progress description edit.
+  // Opening another popover leaves the description editor the way Escape
+  // does: closed, with any unsaved text kept as a draft (tiptap_controller
+  // #stashAndClose). It used to click the editor's Cancel link, silently
+  // throwing away whatever had been typed.
   closeOpenDescriptionEditor() {
     const editor = document.querySelector('[data-controller~="tiptap"]')
     if (!editor) return
-    const cancelLink = editor.closest('turbo-frame')?.querySelector('a[href*="/cards/"]')
-    if (cancelLink) cancelLink.click()
+    editor.dispatchEvent(new CustomEvent("tiptap:stash"))
   }
 }

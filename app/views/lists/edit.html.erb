@@ -13,7 +13,7 @@
       <%= f.text_field :name,
           class: "w-full border-2 border-brand-700 rounded p-1 text-sm font-bold text-ink-700 focus:outline-none focus:ring-0",
           autofocus: true,
-          data: { action: "blur->autosubmit#submit keydown.enter->autosubmit#submit:prevent" } %>
+          data: { action: "blur->autosubmit#submit keydown.enter->autosubmit#submit:prevent keydown.esc->autosubmit#revert:stop:prevent" } %>
 
     <% end %>
   </div>

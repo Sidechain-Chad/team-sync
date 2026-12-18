@@ -40,7 +40,8 @@
         Dark translucent badges read cleanly over both cover images and white
         card bodies — the same pattern Trello uses. Archive only appears once
         the card is marked complete and gets a more pronounced shadow as the
-        "next-step" affordance. %>
+        "next-step" affordance. No confirm dialog: archiving is reversible
+        from the archive view, and Trello archives on the click too. %>
     <%# TAP TARGETS: each control here is a 44×44 button wrapping a 28×28 badge,
         rather than a 28×28 button. The badge is the only thing painted, so the
         cluster looks identical — but the boxes now tile at 44px instead of
@@ -54,10 +55,7 @@
       <% if card.completed? %>
         <%= button_to archive_card_path(card),
             method: :patch,
-            form: {
-              class: "m-0",
-              data: { turbo_confirm: "Archive this card? You can restore it from the archive view." }
-            },
+            form: { class: "m-0" },
             class: "group/tap h-11 w-11 flex items-center justify-center bg-transparent border-0 cursor-pointer rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-1",
             title: "Archive card",
             aria: { label: "Archive card" } do %>
@@ -75,10 +73,7 @@
           (tabindex="-1", aria-hidden) so it changes no visible behavior. %>
       <%= button_to archive_card_path(card),
           method: :patch,
-          form: {
-            class: "m-0 hidden",
-            data: { turbo_confirm: "Archive this card? You can restore it from the archive view." }
-          },
+          form: { class: "m-0 hidden" },
           class: "hidden",
           tabindex: "-1",
           aria: { hidden: "true" },

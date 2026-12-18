@@ -21,7 +21,7 @@ class ChecklistsController < ApplicationController
           render turbo_stream: turbo_stream.append(
             "checklists_for_#{@card.id}",
             partial: "checklists/checklist",
-            locals: { checklist: @checklist }
+            locals: { checklist: @checklist, focus_new_item: true }
           )
         end
         format.html { redirect_to @card.list.board }

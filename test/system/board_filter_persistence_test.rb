@@ -6,7 +6,7 @@ require "application_system_test_case"
 #
 # CABLE CAVEAT, and it shapes this whole file: adding a card does NOT make the
 # card appear in a system test. cards#create broadcasts the new tile and its
-# turbo_stream RESPONSE only resets the "Add a card" trigger — and broadcasts
+# turbo_stream RESPONSE only resets the composer (fresh and empty) — and broadcasts
 # don't reach the browser here (see ApplicationSystemTestCase). What IS exercised
 # is the real thing under test: a turbo_stream response landing on the page fires
 # `turbo:before-stream-render`, which is the hook the filter re-applies on.
@@ -35,10 +35,10 @@ class BoardFilterPersistenceTest < ApplicationSystemTestCase
 
     add_a_card "Added while filtered"
 
-    # The turbo_stream response has landed: the inline form is gone, replaced by
-    # the trigger. This is the `turbo:before-stream-render` the filter hooks.
-    assert_selector "#list_#{@list.id}_new_card", text: "Add a card"
-    assert_no_selector "#list_#{@list.id}_new_card textarea"
+    # The turbo_stream response has landed: the composer was swapped for a fresh,
+    # empty one (it stays open, Trello-style). This is the
+    # `turbo:before-stream-render` the filter hooks.
+    within("#list_#{@list.id}_new_card") { assert_field "card[title]", with: "" }
 
     # The actual regression guard: a stream render must not blow away the filter.
     assert_text "Has the label"
@@ -112,7 +112,7 @@ class BoardFilterPersistenceTest < ApplicationSystemTestCase
     # knowing) — the demonstrated failure mode is the request never firing at
     # all, not it firing slowly, and the generous poll below favors that.
     verified_interaction("submit the new card", effect: -> { @list.cards.exists?(title: title) }, poll: 4) do
-      find("#list_#{@list.id}_new_card input[type='submit']").click
+      find("#list_#{@list.id}_new_card button[type='submit']").click
     end
   end
 end

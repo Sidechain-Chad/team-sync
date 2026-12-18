@@ -1,0 +1,8 @@
+<%# The closed state of the bottom-of-list composer. Rendered inside the
+    list_<id>_new_card turbo-frame by lists/_list, and as the <template> that
+    cards/_composer swaps back in when it closes. %>
+<%= link_to new_list_card_path(list),
+    class: "flex items-center gap-2 w-full p-2 text-ink-500 hover:bg-surface-200 rounded text-sm font-medium transition-colors" do %>
+  <i class="fa-solid fa-plus text-xs" aria-hidden="true"></i>
+  <span>Add a card</span>
+<% end %>

@@ -10,7 +10,7 @@ Click **Add another list** at the end of a board's lists, type a name, and press
 
 ## Rename a list
 
-Click the list's name. It turns into a text field in place. Edit it and press Enter, or click away, and it saves automatically.
+Click the list's name. It turns into a text field in place. Edit it and press Enter, or click away, and it saves automatically. Press Esc to discard the edit.
 
 ## Reorder lists
 

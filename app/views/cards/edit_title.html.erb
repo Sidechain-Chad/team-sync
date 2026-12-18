@@ -7,10 +7,9 @@
 
     Both branches mirror lists/edit.html.erb, the established inline-rename
     shape in this app: autofocused field, blur saves via the `autosubmit`
-    Stimulus controller, Enter submits through that same controller. No cancel —
-    list rename has none either, and diverging here would make the two
-    inconsistent. (Esc-cancel now has a clean hook here, but adding it should
-    change card AND list rename together as its own decision.)
+    Stimulus controller, Enter submits through that same controller. Escape
+    discards the edit (Trello), via autosubmit#revert — card AND list rename
+    together, so the two stay consistent.
 
     No hidden submit button, and `once` on both forms: Enter used to fire the
     browser's implicit submission AND a blur, writing twice per keystroke. See
@@ -30,7 +29,7 @@
       <%= f.text_field :title,
           class: "w-full font-display text-xl font-bold text-ink-700 leading-tight bg-surface-0 border-2 border-brand-700 rounded-md px-2 py-1 focus:outline-none focus:ring-0",
           autofocus: true,
-          data: { action: "blur->autosubmit#submit keydown.enter->autosubmit#submit:prevent" } %>
+          data: { action: "blur->autosubmit#submit keydown.enter->autosubmit#submit:prevent keydown.esc->autosubmit#revert:stop:prevent" } %>
     <% end %>
   <% end %>
 <% else %>
@@ -45,7 +44,7 @@
       <%= f.text_field :title,
           class: "w-full text-sm font-medium text-ink-700 leading-tight bg-surface-0 border-2 border-brand-700 rounded px-1 py-0.5 focus:outline-none focus:ring-0",
           autofocus: true,
-          data: { action: "blur->autosubmit#submit keydown.enter->autosubmit#submit:prevent" } %>
+          data: { action: "blur->autosubmit#submit keydown.enter->autosubmit#submit:prevent keydown.esc->autosubmit#revert:stop:prevent" } %>
     <% end %>
   <% end %>
 <% end %>

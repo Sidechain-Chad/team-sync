@@ -22,6 +22,6 @@ Press `?` on a board to see the full list. The ones worth knowing without lookin
 - `Enter` opens the focused card.
 - `n` adds a card to the focused list.
 - `c` archives the focused card.
-- `Esc` closes whichever is open on top: the shortcuts overlay first, then the filter popover, then the card modal.
+- `Esc` closes whichever is open on top: the shortcuts overlay first, then the filter popover, then the card modal. Inside an open card, if you're typing in a field, the first `Esc` only leaves that field (a title edit is discarded, a description is kept as a draft); press it again to close the card.
 
 Shortcuts only work on the board screen. They're not active on the planner, the map, or account pages.

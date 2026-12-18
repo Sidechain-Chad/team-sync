@@ -1,20 +1,24 @@
 require "application_system_test_case"
 
-# Adding two cards in a row.
+# The bottom-of-list "Add a card" composer, held to Trello's behaviour:
 #
-# One card always worked; the SECOND one destroyed the board. cards/create's
-# turbo_stream response used `replace` on `list_<id>_new_card`, which is a
-# turbo-frame, so the frame was swapped out for a bare <a>. The next "Add a card"
-# click was then unscoped and did a full Turbo Drive visit to
-# /lists/:id/cards/new — a template consisting only of a turbo_frame_tag — so the
-# board was replaced by a lone add-card form.
+#   * Enter adds the card (the help centre has always said so; the textarea
+#     used to just insert a newline).
+#   * The composer stays open, empty and focused afterwards, so a run of cards
+#     can be typed one after another.
+#   * Escape, the close button and a click elsewhere all close it.
+#   * Enter on a blank title closes the composer, rather than a full-page
+#     redirect with a "Title cannot be blank" flash.
 #
-# Found by a system test; pinned by one. The second create is the whole point:
-# a test that adds a single card passes against the broken code.
+# Also still pins the original bug this file was written for: cards/create's
+# turbo_stream response once used `replace` on `list_<id>_new_card`, which is a
+# turbo-frame, so the frame was destroyed and the second card took the whole
+# board down with it. Every add below re-asserts that the frame survives.
 #
 # CABLE CAVEAT: the created tiles arrive by broadcast and broadcasts don't reach
-# the browser here, so this asserts the TRIGGER and the BOARD survive, plus the
-# records — never that a card appears. See ApplicationSystemTestCase.
+# the browser here, so this asserts the composer, the frame and the board
+# survive, plus the records — never that a card appears. See
+# ApplicationSystemTestCase.
 class CardCreationTest < ApplicationSystemTestCase
   setup do
     @board = boards(:one)
@@ -24,60 +28,111 @@ class CardCreationTest < ApplicationSystemTestCase
     visit board_path(@board)
   end
 
-  test "adding two cards in a row leaves the board and the trigger frame intact" do
-    assert_trigger_is_a_frame
+  test "Enter adds a card and keeps the composer open for the next one" do
+    open_composer
 
-    add_a_card "First added card"
+    type_and_press_enter "First added card"
+    assert_eventually(message: "first card was never created") { @list.cards.exists?(title: "First added card") }
 
-    # The frame must still be a frame here — this is the assertion the old code
-    # failed, and everything below only works because of it.
-    assert_trigger_is_a_frame
-    assert_board_intact
+    # The response swaps in a fresh composer: still open, empty, focused.
+    assert_composer_open_and_empty
+    assert_frame_and_board_intact
 
-    add_a_card "Second added card"
+    type_and_press_enter "Second added card"
+    assert_eventually(message: "second card was never created") { @list.cards.exists?(title: "Second added card") }
 
-    assert_trigger_is_a_frame
-    assert_board_intact
+    assert_composer_open_and_empty
+    assert_frame_and_board_intact
+    assert_equal 1, @list.cards.where(title: "First added card").count
+  end
 
-    # Both really were created: the assertions above must not be passing because
-    # the clicks quietly did nothing.
-    assert @list.cards.exists?(title: "First added card")
-    assert @list.cards.exists?(title: "Second added card")
+  test "the Add card button still works and keeps the composer open" do
+    open_composer
+    find("#list_#{@list.id}_new_card textarea").fill_in with: "Clicked card"
+
+    verified_interaction("submit the new card", effect: -> { @list.cards.exists?(title: "Clicked card") }, poll: 4) do
+      find("#list_#{@list.id}_new_card button[type='submit']").click
+    end
+
+    assert_composer_open_and_empty
+    assert_frame_and_board_intact
+  end
+
+  # Trello: Enter in an empty composer closes it (handy at the end of a run of
+  # cards: type the last one, Enter, Enter).
+  test "Enter on a blank title adds nothing and closes the composer" do
+    open_composer
+    count = @list.cards.count
+
+    find("#list_#{@list.id}_new_card textarea").send_keys("   ", :enter)
+
+    assert_trigger_shown
+    assert_frame_and_board_intact
+    sleep 0.3 # nothing to wait FOR; give a wrongly-fired request time to land
+    assert_equal count, @list.cards.count
+  end
+
+  test "Escape closes the composer back to the trigger" do
+    open_composer
+    find("#list_#{@list.id}_new_card textarea").fill_in with: "Abandoned"
+
+    press_escape
+
+    assert_trigger_shown
+    assert_frame_and_board_intact
+    refute @list.cards.exists?(title: "Abandoned")
+
+    # And it reopens: the frame is still a working frame.
+    open_composer
+  end
+
+  test "the close button closes the composer without leaving the board" do
+    open_composer
+    find("#list_#{@list.id}_new_card button[aria-label='Cancel']").click
+
+    assert_trigger_shown
+    assert_frame_and_board_intact
+  end
+
+  test "clicking elsewhere on the board closes the composer" do
+    open_composer
+    find("#board_lists").click(x: 5, y: 5)
+
+    assert_trigger_shown
+    assert_frame_and_board_intact
   end
 
   private
 
-  def assert_trigger_is_a_frame
-    # `visible: :all` is not laziness — see card_modal_close_test for the same
-    # note. Here the frame does have visible content, but keeping the selector
-    # tolerant means a failure reads as "not a frame" rather than "not visible".
-    assert_selector "turbo-frame#list_#{@list.id}_new_card", visible: :all
-    assert_selector "turbo-frame#list_#{@list.id}_new_card a", text: "Add a card"
-  end
-
-  def assert_board_intact
-    assert_selector "#board_lists"
-    assert_selector "#list_#{@list.id}_cards"
-    assert_current_path board_path(@board)
-  end
-
-  def add_a_card(title)
-    # This exact click — an anchor inside a turbo-frame, opening an inline
-    # composer — is the site directly captured misfiring during the
-    # flake-root-cause investigation: delivered to a live, non-stale element,
-    # with zero Turbo events, and no effect. Prime candidate for the retry
-    # primitive rather than a longer wait.
+  def open_composer
     verified_interaction("open the add-card composer", effect: -> { has_selector?("#list_#{@list.id}_new_card textarea") }) do
       find("#list_#{@list.id}_new_card a", text: "Add a card").click
     end
+  end
 
-    find("#list_#{@list.id}_new_card textarea").fill_in with: title
+  # Sent to the focused element without re-focusing it — the point is that the
+  # composer is ALREADY focused after opening and after each add.
+  def type_and_press_enter(text)
+    page.driver.browser.action.send_keys(text, :enter).perform
+  end
 
-    # The create renders no card (broadcast), so the record existing is the
-    # only signal the round trip finished — and it doubles as the effect
-    # predicate for the submit click, the same class of interaction.
-    verified_interaction("submit the new card", effect: -> { @list.cards.exists?(title: title) }, poll: 4) do
-      find("#list_#{@list.id}_new_card input[type='submit']").click
-    end
+  # assert_field retries, so this waits out the create response swapping in
+  # the fresh composer rather than racing it.
+  def assert_composer_open_and_empty(value: "")
+    within("#list_#{@list.id}_new_card") { assert_field "card[title]", with: value }
+    assert_equal find("#list_#{@list.id}_new_card textarea"), page.active_element,
+      "composer textarea should have focus"
+  end
+
+  def assert_trigger_shown
+    assert_selector "#list_#{@list.id}_new_card a", text: "Add a card"
+    assert_no_selector "#list_#{@list.id}_new_card textarea"
+  end
+
+  def assert_frame_and_board_intact
+    assert_selector "turbo-frame#list_#{@list.id}_new_card", visible: :all
+    assert_selector "#board_lists"
+    assert_selector "#list_#{@list.id}_cards"
+    assert_current_path board_path(@board)
   end
 end

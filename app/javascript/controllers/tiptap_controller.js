@@ -7,9 +7,15 @@ import Placeholder from '@tiptap/extension-placeholder'
 
 export default class extends Controller {
   static targets = [
-    "element", "input", "fileInput",
+    "element", "input", "fileInput", "cancel",
     "toolbar", "headingMenu", "moreMenu", "linkMenu", "imageMenu", "insertMenu"
   ]
+
+  // Optional. When set (the card description form sets it per card), Escape
+  // keeps an unsaved draft in localStorage under this key and reopening the
+  // editor restores it — Trello's "Unsaved changes" behaviour. The badge on
+  // the read-only description is description_draft_controller.js.
+  static values = { draftKey: String }
 
   connect() {
     this.editor = new Editor({
@@ -21,10 +27,22 @@ export default class extends Controller {
         Placeholder.configure({ placeholder: 'Add a more detailed description...' }),
       ],
       content: this.inputTarget.value,
+      // Trello puts the cursor in the editor as soon as it opens; without
+      // this the first keystrokes went to the page (and its shortcuts).
+      autofocus: 'end',
       onUpdate: ({ editor }) => {
         this.inputTarget.value = editor.getHTML()
       },
     })
+
+    // What "unchanged" means for the draft check below: the saved
+    // description as tiptap normalises it, captured before any draft is
+    // restored on top.
+    this.savedHTML = this.editor.getHTML()
+    this.restoreDraft()
+
+    this.boundEscape = this.handleEscape.bind(this)
+    this.element.addEventListener('keydown', this.boundEscape)
 
     // Belt-and-braces: when the form submits, copy the editor's current
     // HTML into the hidden input. onUpdate normally handles this on every
@@ -50,7 +68,78 @@ export default class extends Controller {
     }
     document.removeEventListener('mousedown', this.boundCloseMenus)
     this.element.removeEventListener('keydown', this.boundLinkShortcut)
+    this.element.removeEventListener('keydown', this.boundEscape)
     if (this.editor) this.editor.destroy()
+  }
+
+  // -- Escape / drafts (Trello) --
+  //
+  // Escape peels one layer: an open toolbar submenu closes first; otherwise
+  // the editor closes, keeping any unsaved text as a draft. Stopped here so
+  // the board's document-level Escape doesn't also close the card modal.
+  handleEscape(event) {
+    if (event.key !== 'Escape' || !this.hasCancelTarget) return
+
+    event.preventDefault()
+    event.stopPropagation()
+
+    if (this.anyMenuOpen()) {
+      this.closeAllMenus()
+      this.editor.commands.focus()
+      return
+    }
+
+    this.stashAndClose()
+  }
+
+  // Leave the editor, keeping unsaved text as a draft. Escape lands here, and
+  // so does dropdown_controller opening another popover (the tiptap:stash
+  // event, bound in the description form).
+  stashAndClose() {
+    if (!this.hasCancelTarget) return
+
+    this.saveDraft()
+
+    // Same destination as the Cancel link, but without its click handler,
+    // which discards the draft.
+    const frame = this.element.closest('turbo-frame')
+    if (frame) frame.src = this.cancelTarget.href
+  }
+
+  anyMenuOpen() {
+    return ['headingMenu', 'moreMenu', 'linkMenu', 'imageMenu', 'insertMenu'].some((name) => {
+      const has = this[`has${name.charAt(0).toUpperCase()}${name.slice(1)}Target`]
+      return has && !this[`${name}Target`].classList.contains('hidden')
+    })
+  }
+
+  saveDraft() {
+    if (!this.hasDraftKeyValue || !this.draftKeyValue) return
+
+    // An empty description and an empty editor both serialise to <p></p>,
+    // so "opened it, typed nothing" compares equal and leaves no draft.
+    const html = this.editor.getHTML()
+    if (html === this.savedHTML) {
+      localStorage.removeItem(this.draftKeyValue)
+    } else {
+      localStorage.setItem(this.draftKeyValue, html)
+    }
+  }
+
+  restoreDraft() {
+    if (!this.hasDraftKeyValue || !this.draftKeyValue) return
+
+    const draft = localStorage.getItem(this.draftKeyValue)
+    if (draft === null) return
+
+    this.editor.commands.setContent(draft, true)
+    this.inputTarget.value = this.editor.getHTML()
+    this.editor.commands.focus('end')
+  }
+
+  // Save (the form's submit) and Cancel both end the draft.
+  clearDraft() {
+    if (this.hasDraftKeyValue && this.draftKeyValue) localStorage.removeItem(this.draftKeyValue)
   }
 
   syncOnSubmit() {

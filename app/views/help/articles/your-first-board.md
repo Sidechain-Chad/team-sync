@@ -23,7 +23,7 @@ Scroll to the end of your board's lists and click **Add another list**. Type a n
 
 ## Add a card
 
-Click **Add a card** at the bottom of any list. Type a title and press Enter, or click away to cancel. The card appears at the bottom of the list, ready to open.
+Click **Add a card** at the bottom of any list. Type a title and press Enter, or click away to cancel. The card appears at the bottom of the list, ready to open, and the box stays open for the next one.
 
 ## Open a card
 
