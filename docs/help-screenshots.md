@@ -43,7 +43,10 @@ npx playwright install chromium
 
 1. Back up the development database if it has anything worth keeping
    (`pg_dump -Fc team_sync_development -f tmp/db_backups/<name>.dump`), then
-   `bin/rails db:reset` for a clean, current seed.
+   `bin/rails db:reset` for a clean, current seed. If the dev server is running
+   (so the database can't be dropped), truncate every table with
+   `RESTART IDENTITY` and run `bin/rails db:seed` instead: the shots depend on
+   fixed ids (card #11), and `db:seed:replant` doesn't reset them.
 2. `bin/rails tailwindcss:build`, then start the server on port 3000
    (`bin/rails server`). `MAPBOX_PUBLIC_TOKEN` must be set, or the card
    modal's static map is blank.
