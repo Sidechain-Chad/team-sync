@@ -6,7 +6,7 @@ position: 6
 
 ## Copy a card
 
-Open the card, click `⋯`, and choose **Copy Card**. Name it and pick a destination list, on the same board or a different one. Labels and members come with it. Checklists come too, but reset to incomplete. Comments and activity history don't copy.
+Open the card, click `⋯`, and choose **Copy Card**. Name it, then pick a list on the same board and the position in that list. Under **Keep…**, untick checklists, labels or members to leave them off the copy; kept checklists come with every item reset to incomplete. Comments and activity history don't copy.
 
 ## Copy a list
 

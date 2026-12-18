@@ -555,6 +555,36 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  # Trello's Copy card: "Keep" checkboxes and a position.
+  test "copy keeps checklists, labels and members by default" do
+    setup_copy_source
+    post copy_card_url(@card), params: { title: "Copy", list_id: @list_one.id }, as: :turbo_stream
+
+    copy = @list_one.cards.find_by!(title: "Copy")
+    assert_equal @card.checklists.count, copy.checklists.count
+    assert_equal @card.labels.to_a, copy.labels.to_a
+    assert_equal @card.members.to_a, copy.members.to_a
+  end
+
+  test "copy leaves out what was unticked" do
+    setup_copy_source
+    post copy_card_url(@card),
+         params: { title: "Lean copy", list_id: @list_one.id, keep: { checklists: "0", labels: "0", members: "1" } },
+         as: :turbo_stream
+
+    copy = @list_one.cards.find_by!(title: "Lean copy")
+    assert_equal 0, copy.checklists.count
+    assert_empty copy.labels
+    assert_equal @card.members.to_a, copy.members.to_a
+  end
+
+  test "copy lands at the chosen position" do
+    3.times { |i| @list_three.cards.create!(title: "Filler #{i}") }
+    post copy_card_url(@card), params: { title: "Top copy", list_id: @list_three.id, position: 1 }, as: :turbo_stream
+
+    assert_equal 1, @list_three.cards.find_by!(title: "Top copy").position
+  end
+
   test "modal close button defaults to the card's board with no return_to param" do
     get card_url(@card), headers: MODAL_FRAME
     assert_response :success
@@ -2131,5 +2161,13 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     sign_out user
     result
+  end
+
+  private
+
+  def setup_copy_source
+    @card.checklists.create!(title: "Steps").checklist_items.create!(content: "One")
+    @card.labels << labels(:one) unless @card.labels.include?(labels(:one))
+    @card.members << @user unless @card.members.include?(@user)
   end
 end

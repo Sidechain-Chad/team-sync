@@ -162,20 +162,53 @@
                   <div class="flex-1 text-center text-xs font-bold text-ink-500">Copy card</div>
                 </div>
 
-                <%= form_with url: copy_card_path(@card), method: :post, class: "space-y-3" do |f| %>
+                <%# Trello's Copy card: title, what to keep, and where it lands.
+                    The position select reuses move_picker_controller with no
+                    "current list", so every list offers 1..N+1, defaulting to
+                    the bottom. %>
+                <%= form_with url: copy_card_path(@card), method: :post, class: "space-y-3",
+                              data: { controller: "move-picker",
+                                      move_picker_counts_value: list_card_counts.to_json,
+                                      move_picker_current_list_id_value: 0,
+                                      move_picker_current_position_value: 0 } do |f| %>
                   <div>
                     <%= f.label :title, "Title", class: "block text-xs font-medium text-ink-500 mb-1" %>
                     <%= f.text_field :title, value: @card.title,
                         class: "w-full text-sm border border-line rounded px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-700" %>
                   </div>
 
-                  <div>
-                    <%= f.label :list_id, "List", class: "block text-xs font-medium text-ink-500 mb-1" %>
-                    <%= f.collection_select :list_id,
-                        @card.list.board.lists.order(:position),
-                        :id, :name,
-                        { selected: @card.list_id },
-                        { class: "w-full text-sm border border-line rounded px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-700" } %>
+                  <% keepable = [[:checklists, "Checklists", @card.checklists.size],
+                                 [:labels, "Labels", @card.labels.size],
+                                 [:members, "Members", @card.members.size]].select { |_, _, n| n.positive? } %>
+                  <% if keepable.any? %>
+                    <fieldset>
+                      <legend class="block text-xs font-medium text-ink-500 mb-1">Keep…</legend>
+                      <% keepable.each do |key, label, n| %>
+                        <label class="flex items-center gap-2 text-sm text-ink-700 py-0.5 cursor-pointer">
+                          <%= hidden_field_tag "keep[#{key}]", "0", id: nil %>
+                          <%= check_box_tag "keep[#{key}]", "1", true, class: "rounded border-line accent-brand-600 focus:ring-2 focus:ring-brand-700" %>
+                          <%= label %> (<%= n %>)
+                        </label>
+                      <% end %>
+                    </fieldset>
+                  <% end %>
+
+                  <div class="grid grid-cols-[1fr_5rem] gap-2">
+                    <div>
+                      <%= f.label :list_id, "List", class: "block text-xs font-medium text-ink-500 mb-1" %>
+                      <%= f.collection_select :list_id,
+                          @card.list.board.lists.order(:position),
+                          :id, :name,
+                          { selected: @card.list_id },
+                          { class: "w-full text-sm border border-line rounded px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-700",
+                            data: { move_picker_target: "listSelect", action: "change->move-picker#refreshPositions" } } %>
+                    </div>
+                    <div>
+                      <%= label_tag "card_copy_position", "Position", class: "block text-xs font-medium text-ink-500 mb-1" %>
+                      <%= select_tag "position", nil, id: "card_copy_position",
+                          data: { move_picker_target: "positionSelect" },
+                          class: "w-full text-sm border border-line rounded px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-700" %>
+                    </div>
                   </div>
 
                   <%= f.submit "Copy card",

@@ -335,7 +335,7 @@ class CardsController < ApplicationController
     return head :unprocessable_entity unless target_list
 
     begin
-      new_card = @card.copy_to(list: target_list, title: params[:title], user: current_user)
+      new_card = @card.copy_to(list: target_list, title: params[:title], user: current_user, keep: copy_keep_params)
     rescue ActiveRecord::RecordInvalid => e
       # copy_to's transaction already rolled back — nothing was persisted.
       # Same shape as #create's validation-failure redirect: back to a
@@ -359,8 +359,16 @@ class CardsController < ApplicationController
     # so rendering it in this response too would insert it twice. Only the
     # modal replace belongs in this response: it's actor-only (only the
     # copier should be looking at the new card's own modal).
-    broadcast_card_insert(new_card)
-    broadcast_list_card_count(target_list)
+    # Trello lets the copy land at a chosen position. Bottom is just the
+    # usual append; anywhere else shifts the cards below, so the whole list
+    # is re-broadcast (same as the gap inserter's mid-list create).
+    if params[:position].present? && params[:position].to_i < target_list.active_cards.count
+      new_card.insert_at(resolved_move_position(params[:position], target_list))
+      broadcast_list_replace(target_list)
+    else
+      broadcast_card_insert(new_card)
+      broadcast_list_card_count(target_list)
+    end
 
     @card = new_card
     reload_card_for_modal!
@@ -725,6 +733,13 @@ class CardsController < ApplicationController
   def board_scoped_list(list_id)
     target_list = current_user.all_lists.find(list_id)
     target_list.board_id == @card.list.board_id ? target_list : nil
+  end
+
+  # keep[checklists|labels|members] = "0" leaves that part out of a copy.
+  # Absent keys mean keep, so a copy request without the checkboxes keeps all.
+  def copy_keep_params
+    keep = params.fetch(:keep, {})
+    %i[checklists labels members].index_with { |key| keep[key] != "0" }
   end
 
   def move_params

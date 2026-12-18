@@ -235,7 +235,10 @@ class Card < ApplicationRecord
   # renders the wrong labels and breaks when the source's labels change or are
   # deleted. Board copy builds the map (see Board#copy_to) and passes it; list
   # copy is same-board only and passes nil.
-  def copy_to(list:, title:, user:, log_activity: true, label_map: nil)
+  # keep: Trello's Copy card "Keep" checkboxes. Everything is kept unless a
+  # key is passed as false; List#copy_to and Board#copy_to pass nothing.
+  def copy_to(list:, title:, user:, log_activity: true, label_map: nil, keep: {})
+    keep = { checklists: true, labels: true, members: true }.merge(keep)
     new_title = title.presence || self.title
     copy = nil
 
@@ -257,11 +260,13 @@ class Card < ApplicationRecord
       # compact: a source label with no entry in the map is dropped rather than
       # carried across as a cross-board reference. Can't happen with a map built
       # from the whole source board, but silently dropping beats silently leaking.
-      copy.label_ids = label_map ? label_ids.filter_map { |id| label_map[id] } : label_ids
-      copy.member_ids = member_ids
+      if keep[:labels]
+        copy.label_ids = label_map ? label_ids.filter_map { |id| label_map[id] } : label_ids
+      end
+      copy.member_ids = member_ids if keep[:members]
       copy.attachments.attach(attachments.map(&:blob)) if attachments.attached?
 
-      checklists.each do |checklist|
+      (keep[:checklists] ? checklists : []).each do |checklist|
         copied_checklist = copy.checklists.create!(title: checklist.title)
         checklist.checklist_items.each do |item|
           copied_checklist.checklist_items.create!(content: item.content, completed: false)
