@@ -47,4 +47,18 @@ class CardSmallBehavioursTest < ApplicationSystemTestCase
     assert_equal "@Grace Hopper ", box.value
     assert_equal box, page.active_element
   end
+
+  test "Convert to card turns a checklist item into a card in the same list" do
+    checklist = @card.checklists.create!(title: "Steps")
+    item = checklist.checklist_items.create!(content: "Becomes a card")
+    visit card_path(@card)
+
+    within("#checklist_item_#{item.id}") do
+      find("input[type='checkbox']").send_keys(:shift) # focus the row to reveal its actions
+      find("button[aria-label='Convert to card']").click
+    end
+
+    assert_no_selector "#checklist_item_#{item.id}"
+    assert @card.list.cards.exists?(title: "Becomes a card")
+  end
 end

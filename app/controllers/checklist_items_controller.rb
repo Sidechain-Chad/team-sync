@@ -103,6 +103,28 @@ class ChecklistItemsController < ApplicationController
     end
   end
 
+  # Trello's "Convert to card": the item becomes a card at the bottom of the
+  # same list and leaves the checklist. The new tile and the list's count
+  # reach every viewer by broadcast, as a card added from the composer does;
+  # the source tile's checklist badge by broadcast_card_update.
+  def convert
+    @item = @checklist.checklist_items.find(params[:id])
+    list = @card.list
+
+    new_card = list.cards.create!(title: @item.content)
+    new_card.log_activity(current_user, "created", list.name)
+    @item.destroy
+
+    Turbo::StreamsChannel.broadcast_before_to(list.board, target: "list_#{list.id}_new_card",
+                                              partial: "cards/card", locals: { card: new_card })
+    Turbo::StreamsChannel.broadcast_replace_to(list.board, target: "list_#{list.id}_card_count",
+                                               partial: "lists/card_count", locals: { list: list.reload })
+    broadcast_card_update
+
+    render turbo_stream: turbo_stream.replace(helpers.dom_id(@checklist), partial: "checklists/checklist",
+                                              locals: { checklist: @checklist.reload })
+  end
+
   def destroy
     @item = @checklist.checklist_items.find(params[:id])
     @item.destroy

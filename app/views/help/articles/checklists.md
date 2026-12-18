@@ -18,6 +18,10 @@ Click the checkbox next to any item. The checklist's progress bar and percentage
 
 To change an item's wording, click its text. It turns into a field in place: press Enter or click away to save, or Esc to discard the change.
 
+## Turn an item into a card
+
+Hover an item and click the card icon beside its delete button (**Convert to card**). The item becomes a card at the bottom of the same list and leaves the checklist.
+
 ## Hide checked items
 
 Once a checklist has a ticked item, a **Hide checked items** button appears beside its name. It hides the done items so you can see what's left; click **Show checked items** to bring them back. The choice is remembered in your browser.

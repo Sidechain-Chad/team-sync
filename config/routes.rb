@@ -112,7 +112,10 @@ Rails.application.routes.draw do
     # edit/update: Trello-style inline rename of a checklist title and inline
     # edit of an item's text (checklists/edit, checklist_items/edit).
     resources :checklists, only: [:create, :edit, :update, :destroy] do
-      resources :checklist_items, only: [:create, :edit, :update, :destroy]
+      resources :checklist_items, only: [:create, :edit, :update, :destroy] do
+        # Trello's "Convert to card".
+        member { post :convert }
+      end
     end
     resources :attachments, only: [:create, :destroy] do
       # Trello: Make cover / Remove cover on an image attachment.
