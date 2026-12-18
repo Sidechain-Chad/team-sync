@@ -9,7 +9,8 @@
 <%= render "account/shell", active: :cards, title: "Cards" do %>
 
   <% if @cards.any? %>
-    <div class="flex items-center justify-end gap-1 mb-3" role="group" aria-label="Sort cards">
+    <div class="flex items-center justify-end gap-1 mb-3" data-controller="account-cards-filter">
+    <div class="flex items-center gap-1" role="group" aria-label="Sort cards">
       <span class="text-xs text-ink-500 mr-1">Sort:</span>
       <%= link_to "Due date", account_cards_path(sort: "due"),
           class: "text-xs font-medium px-2.5 py-1 rounded-md transition-colors #{@sort == "due" ? "bg-brand-100 text-brand-fg" : "text-ink-500 hover:bg-surface-100"}",
@@ -17,6 +18,71 @@
       <%= link_to "Recently updated", account_cards_path(sort: "updated"),
           class: "text-xs font-medium px-2.5 py-1 rounded-md transition-colors #{@sort == "updated" ? "bg-brand-100 text-brand-fg" : "text-ink-500 hover:bg-surface-100"}",
           "aria-current": (@sort == "updated" ? "true" : nil) %>
+    </div>
+
+    <%# Trello's Filter cards + Clear filters (account_cards_filter_controller.js). %>
+    <div class="relative ml-2" data-controller="dropdown" data-dropdown-float-value="true" data-dropdown-align-value="end"
+         data-action="click@document->dropdown#hide">
+      <button type="button" data-dropdown-target="trigger" data-action="click->dropdown#toggle"
+              aria-haspopup="true" aria-expanded="false"
+              class="relative flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-md text-ink-700 bg-surface-200 hover:bg-surface-300 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
+        <i class="fa-solid fa-filter text-[10px]" aria-hidden="true"></i> Filter cards
+        <span data-account-cards-filter-target="badge" class="hidden absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-brand-600" aria-hidden="true"></span>
+      </button>
+      <div data-dropdown-target="menu" class="hidden absolute right-0 top-full mt-2 w-72 bg-surface-0 rounded-lg shadow-2xl ring-1 ring-hairline z-menu text-ink-700 text-left">
+        <%= render "shared/popover_header", title: "Filter cards", flush: true %>
+        <div class="p-4 space-y-4 text-sm">
+          <div>
+            <label for="account_filter_keyword" class="block text-[10px] font-bold text-ink-500 uppercase tracking-wider mb-1">Card</label>
+            <input type="search" id="account_filter_keyword" placeholder="Enter a keyword…" autocomplete="off" data-dropdown-focus
+                   data-account-cards-filter-target="keyword" data-action="input->account-cards-filter#apply"
+                   class="w-full text-sm border border-line rounded px-2 py-1.5 bg-surface-0 focus:outline-none focus:ring-2 focus:ring-brand-700">
+            <p class="mt-1 text-xs text-ink-500">Filter by card name keyword.</p>
+          </div>
+          <% groups = [["Card status", "status", [["complete", "Marked as complete"], ["incomplete", "Not marked as complete"]]],
+                       ["Due date", "due", [["none", "No dates"], ["overdue", "Overdue"], ["day", "Due in the next day"], ["week", "Due in the next seven days"], ["month", "Due in the next month"]]]] %>
+          <% groups.each do |legend, group, options| %>
+            <fieldset>
+              <legend class="text-[10px] font-bold text-ink-500 uppercase tracking-wider mb-1.5"><%= legend %></legend>
+              <% options.each do |value, label| %>
+                <label class="flex items-center gap-2 py-0.5 cursor-pointer">
+                  <input type="checkbox" value="<%= value %>" data-group="<%= group %>"
+                         data-account-cards-filter-target="checkbox" data-action="change->account-cards-filter#apply"
+                         class="rounded border-line accent-brand-600 focus:ring-2 focus:ring-brand-700">
+                  <%= label %>
+                </label>
+              <% end %>
+            </fieldset>
+          <% end %>
+          <div>
+            <label for="account_filter_board" class="block text-[10px] font-bold text-ink-500 uppercase tracking-wider mb-1">Board</label>
+            <% boards = @cards.map { |c| c.list.board }.uniq.sort_by(&:name) %>
+            <select id="account_filter_board" data-account-cards-filter-target="board" data-action="change->account-cards-filter#apply"
+                    class="w-full text-sm border border-line rounded px-2 py-1.5 bg-surface-0 focus:outline-none focus:ring-2 focus:ring-brand-700">
+              <option value="">Filter by board…</option>
+              <% boards.each do |board| %>
+                <option value="<%= board.id %>"><%= board.name %></option>
+              <% end %>
+            </select>
+          </div>
+          <fieldset>
+            <legend class="text-[10px] font-bold text-ink-500 uppercase tracking-wider mb-1.5">Activity</legend>
+            <% [["day", "Active in the last day"], ["week", "Active in the last week"], ["month", "Active in the last month"], ["year", "Active in the last year"]].each do |value, label| %>
+              <label class="flex items-center gap-2 py-0.5 cursor-pointer">
+                <input type="checkbox" value="<%= value %>" data-group="activity"
+                       data-account-cards-filter-target="checkbox" data-action="change->account-cards-filter#apply"
+                       class="rounded border-line accent-brand-600 focus:ring-2 focus:ring-brand-700">
+                <%= label %>
+              </label>
+            <% end %>
+          </fieldset>
+        </div>
+      </div>
+    </div>
+    <button type="button" disabled data-account-cards-filter-target="clear" data-action="account-cards-filter#clear"
+            class="text-xs font-medium px-2.5 py-1 rounded-md text-ink-700 hover:bg-surface-100 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
+      Clear filters
+    </button>
     </div>
   <% end %>
 
