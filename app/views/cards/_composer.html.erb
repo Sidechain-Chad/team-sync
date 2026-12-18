@@ -1,6 +1,6 @@
 <%# Trello-style bottom-of-list composer (card_composer_controller.js):
-    Enter adds, Shift+Enter is a newline, Escape / the X / a click elsewhere
-    closes. After a successful add, cards/create.turbo_stream.erb renders this
+    Enter adds, Shift+Enter adds and opens the card, Escape / the X / a click
+    elsewhere closes. After a successful add, cards/create.turbo_stream.erb renders this
     partial again, so the composer stays open and empty for the next card.
     The <template> holds the closed state so closing needs no request. %>
 <div class="bg-surface-0 p-2 rounded shadow-sm border-2 border-brand-700 my-2"
@@ -8,6 +8,8 @@
   <%= form_with(model: [list, Card.new], class: "space-y-2",
                 data: { card_composer_target: "form",
                         action: "submit->card-composer#guard turbo:submit-end->card-composer#submitted" }) do |f| %>
+    <%# Set by Shift+Enter: create the card, then open it (trello.com/shortcuts). %>
+    <%= hidden_field_tag :open, "", data: { card_composer_target: "open" } %>
 
     <%= f.text_area :title,
         rows: 2,
@@ -16,7 +18,7 @@
         aria: { label: "Card title" },
         autofocus: true,
         data: { card_composer_target: "input",
-                action: "keydown.enter->card-composer#enter keydown.esc->card-composer#close" } %>
+                action: "keydown.enter->card-composer#enter keydown.shift+enter->card-composer#enter keydown.esc->card-composer#close" } %>
 
     <div class="flex items-center gap-2">
       <%= f.button "Add card", type: "submit",

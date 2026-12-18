@@ -6,7 +6,7 @@ position: 1
 
 ## Create a card
 
-Click **Add a card** at the bottom of a list, type a title, and press Enter. It lands at the bottom of that list, ready to open, and the box stays open so you can type the next card straight away. When you're done, press Esc, press Enter on an empty box, or click away.
+Click **Add a card** at the bottom of a list, type a title, and press Enter. It lands at the bottom of that list, ready to open, and the box stays open so you can type the next card straight away. Press Shift+Enter instead to add the card and open it straight away. When you're done, press Esc, press Enter on an empty box, or click away.
 
 <div class="help-shot">
   <img src="/help-images/card-modal-light.jpg" alt="An open card with members, labels, a due date, a description, and a location" class="help-shot__img help-shot__img--light">

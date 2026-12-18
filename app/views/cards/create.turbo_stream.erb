@@ -23,6 +23,14 @@
     Same lesson as cards/show.html.erb re-declaring turbo_frame_tag "modal" — a
     replace whose target is a frame has to put the frame back. Here there is
     nothing to put back, because nothing is removed. %>
-<%= turbo_stream.update "list_#{@list.id}_new_card" do %>
-  <%= render "cards/composer", list: @list %>
+<% if params[:open].present? %>
+  <%# Shift+Enter: close the composer and open the new card (Trello). %>
+  <%= turbo_stream.update "list_#{@list.id}_new_card" do %>
+    <%= render "cards/add_card_trigger", list: @list %>
+    <div data-controller="open-card" data-open-card-url-value="<%= card_path(@card) %>"></div>
+  <% end %>
+<% else %>
+  <%= turbo_stream.update "list_#{@list.id}_new_card" do %>
+    <%= render "cards/composer", list: @list %>
+  <% end %>
 <% end %>

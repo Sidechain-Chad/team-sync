@@ -2,8 +2,9 @@ import { Controller } from "@hotwired/stimulus"
 
 // Bottom-of-list "Add a card" composer, held to Trello's behaviour:
 //
-//   * Enter adds the card (Shift+Enter is a newline, matching the gap
-//     composer in gap_insert_controller.js).
+//   * Enter adds the card. Shift+Enter adds it and opens it straight away
+//     (trello.com/shortcuts): the `open` field asks cards/create to answer
+//     with the card opened instead of a fresh composer.
 //   * Enter on a blank title closes the composer (Trello does the same), and
 //     the Add card button ignores a blank title. Neither reaches the server,
 //     whose blank branch is a full-page redirect with a flash.
@@ -18,7 +19,7 @@ import { Controller } from "@hotwired/stimulus"
 // turbo:submit-end, which covers the failure path too (on success this
 // instance is replaced anyway).
 export default class extends Controller {
-  static targets = ["form", "input", "closed"]
+  static targets = ["form", "input", "closed", "open"]
 
   connect() {
     this.submitting = false
@@ -34,12 +35,13 @@ export default class extends Controller {
   }
 
   enter(event) {
-    if (event.shiftKey || event.isComposing) return
+    if (event.isComposing) return
 
     event.preventDefault()
     if (this.submitting) return
     if (this.blank) return this.close()
 
+    this.openTarget.value = event.shiftKey ? "1" : ""
     this.formTarget.requestSubmit()
   }
 

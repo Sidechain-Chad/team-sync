@@ -46,6 +46,18 @@ class CardCreationTest < ApplicationSystemTestCase
     assert_equal 1, @list.cards.where(title: "First added card").count
   end
 
+  # trello.com/shortcuts: "shift + enter while submitting a card will open it
+  # immediately after creation".
+  test "Shift+Enter adds the card and opens it" do
+    open_composer
+    page.driver.browser.action.send_keys("Open me next").key_down(:shift).send_keys(:enter).key_up(:shift).perform
+
+    assert_eventually(message: "card never created") { @list.cards.exists?(title: "Open me next") }
+    card = @list.cards.find_by!(title: "Open me next")
+    assert_selector "#card_modal_title_#{card.id}", text: "Open me next"
+    assert_current_path card_path(card)
+  end
+
   test "the Add card button still works and keeps the composer open" do
     open_composer
     find("#list_#{@list.id}_new_card textarea").fill_in with: "Clicked card"
