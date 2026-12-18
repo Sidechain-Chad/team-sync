@@ -1,8 +1,19 @@
 <%# Rendered into the lazy turbo-frame declared in shared/_top_nav.html.erb
     (id must match so Turbo swaps the fetched content into place). %>
 <%= turbo_frame_tag "notifications_list" do %>
-  <div class="px-4 py-3 border-b border-line flex items-center justify-between">
+  <%# Trello's notifications popover: "Only show unread" (on by default,
+      remembered per browser — notification_filter_controller.js) and
+      Mark all as read. %>
+  <div data-controller="notification-filter">
+  <div class="px-4 py-3 border-b border-line flex items-center justify-between gap-3">
     <h3 class="text-sm font-semibold">Notifications</h3>
+    <label class="ml-auto flex items-center gap-1.5 text-xs text-ink-500 cursor-pointer">
+      <input type="checkbox" checked
+             data-notification-filter-target="toggle"
+             data-action="change->notification-filter#apply"
+             class="rounded border-line accent-brand-600 focus:ring-2 focus:ring-brand-700">
+      Only show unread
+    </label>
     <% if current_user.notifications.unread.exists? %>
       <%= button_to "Mark all as read", read_all_notifications_path,
           method: :patch,
@@ -17,10 +28,14 @@
         <%= render "notifications/notification", notification: notification %>
       <% end %>
     </div>
+    <div class="hidden px-4 py-10 text-center" data-notification-filter-target="empty">
+      <p class="text-sm text-ink-500">No unread notifications.</p>
+    </div>
   <% else %>
     <div class="px-4 py-12 text-center">
       <i class="fa-regular fa-bell-slash text-3xl text-ink-300 mb-3" aria-hidden="true"></i>
       <p class="text-sm text-ink-500">No notifications yet.</p>
     </div>
   <% end %>
+  </div>
 <% end %>

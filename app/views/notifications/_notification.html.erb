@@ -10,7 +10,7 @@
     same mechanism that already works for every other card-open link — and
     still updates the URL bar since it's a link-driven frame navigation. %>
 <%= link_to read_notification_path(notification),
-    data: { turbo_frame: "modal", turbo_action: "advance", turbo_prefetch: false },
+    data: { turbo_frame: "modal", turbo_action: "advance", turbo_prefetch: false, notification_read: notification.read? },
     class: "flex items-start gap-2 px-4 py-3 hover:bg-surface-200 transition-colors #{'bg-surface-50' unless notification.read?}" do %>
   <% if notification.read? %>
     <span class="w-2 shrink-0"></span>
