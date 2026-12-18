@@ -359,6 +359,25 @@ class ListsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/can&#39;t be blank|can't be blank/, response.body)
   end
 
+  # Trello shows every list's card count in its header; a WIP limit turns it
+  # into count/limit.
+  test "the board shows a list's card count even with no limit set" do
+    @list.update!(card_limit: nil)
+    active = @list.active_cards.count
+
+    get board_url(@board)
+
+    assert_select "#list_#{@list.id}_card_count:not(.hidden)", text: active.to_s
+  end
+
+  test "a list with a limit shows count/limit" do
+    @list.update!(card_limit: 9)
+
+    get board_url(@board)
+
+    assert_select "#list_#{@list.id}_card_count[data-card-limit-state=ok]", text: "#{@list.active_cards.count}/9"
+  end
+
   test "a failed turbo-stream update restores the header rather than the rejected value" do
     @list.update!(card_limit: 4)
 

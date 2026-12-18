@@ -53,6 +53,19 @@
             <h3 class="text-sm font-semibold text-ink-700">List actions</h3>
           </div>
 
+          <%# Trello's first list action: a composer at the TOP of the list
+              (list_add_card_controller.js, via the list's gap inserter). %>
+          <div class="py-1 border-b border-line">
+            <button type="button"
+                    data-controller="list-add-card"
+                    data-list-add-card-list-id-value="<%= list.id %>"
+                    data-action="click->dropdown#close click->list-add-card#open"
+                    class="w-full flex items-center gap-3 px-4 py-2 text-sm text-ink-700 hover:bg-surface-200 transition-colors text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-700">
+              <i class="fa-solid fa-plus text-ink-500 w-4 text-center" aria-hidden="true"></i>
+              <span>Add card</span>
+            </button>
+          </div>
+
           <%# --- Sort by --- one-time reorder that persists (positions are
               renumbered server-side), not a sticky sort mode. %>
           <div class="py-1">

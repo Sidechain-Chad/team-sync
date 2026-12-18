@@ -16,6 +16,10 @@ Click the list's name. It turns into a text field in place. Edit it and press En
 
 Drag a list by its header to move it left or right against the others.
 
+## Add a card at the top
+
+The list's name shows how many cards it holds. To add a card at the top of a list rather than the bottom, open **List actions** (the `⋯` beside the list's name) and choose **Add card**.
+
 ## Sort cards within a list
 
 Open the list's **List actions** menu (the `⋯` icon) and pick a sort under **Sort by**: due date, title A to Z, or newest first. This reorders the cards once. It isn't a live mode: dragging a card afterward, or adding a new one, doesn't re-sort anything.

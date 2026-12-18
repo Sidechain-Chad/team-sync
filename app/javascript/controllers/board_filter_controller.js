@@ -179,6 +179,12 @@ export default class extends Controller {
   updateListCounts(anyActive) {
     this.listCountTargets.forEach((el) => {
       el.classList.toggle("hidden", !anyActive)
+
+      // The header's plain card count (lists/_card_count) would read "3 of 7
+      // 7" beside this while filtering; hide it then. A WIP-limit pill
+      // (count/limit) stays, since the limit is information of its own.
+      const total = document.getElementById(`list_${el.dataset.listId}_card_count`)
+      if (total && !total.dataset.cardLimitState) total.classList.toggle("hidden", anyActive)
       if (!anyActive) return
 
       const container = document.getElementById(`list_${el.dataset.listId}_cards`)
