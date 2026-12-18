@@ -6,7 +6,7 @@ position: 2
 
 ## Write a comment
 
-Open a card and use the **Write a comment...** field on the right. Type your comment and send it. It appears immediately, newest at the top, mixed in with the card's activity log: card moves, completed checklist items, due-date changes, and the like all show in the same feed.
+Open a card and use the **Write a comment...** field on the right. Type your comment and press Ctrl+Enter (Cmd+Enter on a Mac), or click **Send**. Enter on its own starts a new line. If you close the card before sending, your unfinished comment is kept and will be waiting when you come back. It appears immediately, newest at the top, mixed in with the card's activity log: card moves, completed checklist items, due-date changes, and the like all show in the same feed.
 
 ## Mention someone
 

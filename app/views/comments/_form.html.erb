@@ -9,7 +9,8 @@
       class: "relative group",
       data: {
         controller: "comment-form mention-typeahead",
-        action: "click@window->comment-form#clickOutside",
+        action: "click@window->comment-form#clickOutside submit->comment-form#guard",
+        comment_form_draft_key_value: "card-comment-draft:#{card.id}",
         mention_typeahead_members_value: card.list.board.active_members.map(&:display_name).to_json
       }) do |f| %>
 
@@ -24,7 +25,7 @@
           # when the mention dropdown is open, its handler
           # stopImmediatePropagation()s on Enter/arrows/Esc so
           # comment-form#submitOnEnter never also fires on the same keypress.
-          action: "focus->comment-form#expand input->mention-typeahead#onInput keydown->mention-typeahead#onKeydown keydown->comment-form#submitOnEnter blur->mention-typeahead#onBlur"
+          action: "focus->comment-form#expand input->mention-typeahead#onInput keydown->mention-typeahead#onKeydown keydown->comment-form#submitOnEnter input->comment-form#saveDraft blur->mention-typeahead#onBlur"
         }
     %>
 
