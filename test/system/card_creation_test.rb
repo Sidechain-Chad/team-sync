@@ -58,6 +58,29 @@ class CardCreationTest < ApplicationSystemTestCase
     assert_current_path card_path(card)
   end
 
+  # Trello: "@" and "#" in the composer suggest members and labels; the
+  # chosen ones are applied to the new card and leave its title.
+  test "@ and # suggestions add a member and a label to the new card" do
+    users(:one).update!(name: "Ada Lovelace")
+    label = @board.labels.create!(color: "green", name: "Needs QA")
+    visit board_path(@board)
+    open_composer
+
+    type_keys "Fix login @Ad"
+    assert_selector "#list_#{@list.id}_new_card li", text: "Ada Lovelace"
+    type_keys :enter
+    type_keys "#Nee"
+    assert_selector "#list_#{@list.id}_new_card li", text: "Needs QA"
+    type_keys :enter
+    assert_field "card[title]", with: "Fix login @Ada Lovelace #Needs QA "
+    type_keys :enter
+
+    assert_eventually(message: "card never created") { @list.cards.exists?(title: "Fix login") }
+    card = @list.cards.find_by!(title: "Fix login")
+    assert_includes card.members, users(:one)
+    assert_includes card.labels, label
+  end
+
   test "the Add card button still works and keeps the composer open" do
     open_composer
     find("#list_#{@list.id}_new_card textarea").fill_in with: "Clicked card"
@@ -124,6 +147,10 @@ class CardCreationTest < ApplicationSystemTestCase
 
   # Sent to the focused element without re-focusing it — the point is that the
   # composer is ALREADY focused after opening and after each add.
+  def type_keys(*keys)
+    page.driver.browser.action.send_keys(*keys).perform
+  end
+
   def type_and_press_enter(text)
     page.driver.browser.action.send_keys(text, :enter).perform
   end

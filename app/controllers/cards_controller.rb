@@ -50,9 +50,20 @@ class CardsController < ApplicationController
     # create callback runs first; inserting mid-list is then a follow-up
     # #insert_at, same as any other card move.
     requested_position = card_params[:position]
-    @card = @list.cards.build(card_params.except(:position))
+    # Trello: "@Member" / "#Label" typed into the composer are applied to the
+    # new card and dropped from its title.
+    title, token_members, token_labels = extract_title_tokens(card_params[:title], @list.board)
+    @card = @list.cards.build(card_params.except(:position).merge(title: title))
 
     if @card.save
+      # Before any broadcast below, so the new tile shows them.
+      @card.members << token_members if token_members.any?
+      # Same notification as adding them from the Members picker
+      # (CardMembersController#create); deliver skips the actor themselves.
+      token_members.each do |member|
+        Notification.deliver(recipient: member, actor: current_user, notifiable: @card, action: "added_to_card")
+      end
+      @card.labels << token_labels if token_labels.any?
       @card.log_activity(current_user, "created", @list.name)
       # One call site covers BOTH branches below (gap-insert and bottom-append)
       # since it runs before they split — a card is "created" identically
@@ -744,6 +755,26 @@ class CardsController < ApplicationController
   def copy_keep_params
     keep = params.fetch(:keep, {})
     %i[checklists labels members].index_with { |key| keep[key] != "0" }
+  end
+
+  # Finds "@Name" (an active board member) and "#Label" (a label's name, or
+  # its colour if unnamed) in a new card's title, case-insensitively and only
+  # as whole tokens, so "bob@example.com" or an unknown "#tag" stay as text.
+  # Returns [title without them, members, labels]; a title that was nothing
+  # but tokens keeps its text rather than going blank.
+  def extract_title_tokens(title, board)
+    text = title.to_s
+    token = ->(prefix, word) { /(?:\A|\s)#{Regexp.escape(prefix)}#{Regexp.escape(word)}(?=\s|\z)/i }
+
+    members = board.active_members.select { |user| user.name.present? && text.match?(token.call("@", user.name)) }
+    labels = board.labels.select { |label| text.match?(token.call("#", label.name.presence || label.color)) }
+
+    stripped = text.dup
+    members.each { |user| stripped.gsub!(token.call("@", user.name), " ") }
+    labels.each { |label| stripped.gsub!(token.call("#", label.name.presence || label.color), " ") }
+    stripped = stripped.squish
+
+    [stripped.presence || text, members, labels]
   end
 
   def move_params

@@ -8,7 +8,9 @@ import { Controller } from "@hotwired/stimulus"
 // Comment#mentioned_users) — this controller only edits the textarea text.
 export default class extends Controller {
   static targets = ["textarea", "dropdown"]
-  static values  = { members: Array }
+  // trigger: the character that starts a fragment ("@" members; the add-card
+  // composer also uses label_typeahead_controller, a subclass with "#").
+  static values  = { members: Array, trigger: { type: String, default: "@" } }
 
   connect() {
     this.open = false
@@ -27,7 +29,7 @@ export default class extends Controller {
   onInput() {
     const caret = this.textareaTarget.selectionStart
     const upToCaret = this.textareaTarget.value.slice(0, caret)
-    const atIndex = upToCaret.lastIndexOf("@")
+    const atIndex = upToCaret.lastIndexOf(this.triggerValue)
 
     if (atIndex === -1) return this.close()
 
@@ -104,7 +106,7 @@ export default class extends Controller {
     const caret = textarea.selectionStart
     const before = value.slice(0, this.mentionStart)
     const after = value.slice(caret)
-    const inserted = `@${name} `
+    const inserted = `${this.triggerValue}${name} `
 
     textarea.value = before + inserted + after
     const newCaret = before.length + inserted.length
