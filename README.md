@@ -34,8 +34,8 @@ Stimulus), Tailwind CSS v4, and PostgreSQL.
 
 - Labels, multiple members per card, due date **and** a separate start date
   (together driving date ranges in the Planner), checklists with progress bars,
-  file attachments (with an automatic cover image from the first image
-  attached), and a location that plots the card on a map.
+  file attachments (the first image becomes the cover; Make cover and Remove
+  cover change it, as in Trello), and a location that plots the card on a map.
 - Comments with **@mentions** (typeahead against the board's members), merged
   live with a per-card activity log (moves, renames, due-date changes,
   completions, and more).
