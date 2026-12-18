@@ -36,3 +36,5 @@ While a card is open, the address bar shows the card's own link. Copy it to shar
 Drag a card between lists, or drag a list to reorder it against its neighbors. Both use your mouse; there's no keyboard equivalent for dragging itself, though [keyboard shortcuts](/help/finding-things) exist for opening and archiving a focused card.
 
 That's the whole loop: boards hold lists, lists hold cards, and dragging is how work moves. Everything else in TeamSync builds on top of it.
+
+To scroll a wide board sideways, press on its empty background (anywhere that isn't a list or card) and drag, or hold Shift while using your mouse wheel.
