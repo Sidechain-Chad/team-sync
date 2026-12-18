@@ -129,6 +129,38 @@ class ListsController < ApplicationController
   # "Archive all cards" (list ⋯ menu). Archives every ACTIVE card in the list
   # and logs an archived activity per card — consistent with single-card
   # archive, and honest history even though it can be many entries at once.
+  # The target picker for move_all_cards, loaded lazily into the list menu
+  # (so the board page doesn't query every list's siblings up front).
+  def move_cards
+    @list = current_user.all_lists.find(params[:id])
+    @targets = @list.board.lists.where.not(id: @list.id).order(:position)
+  end
+
+  # Trello's "Move all cards in this list": every active card, in order, to
+  # the bottom of another list on the same board (acts_as_list appends on a
+  # scope change). Quiet like archive_all_cards — one activity row per card,
+  # no notifications — and two list broadcasts rather than N moves.
+  def move_all_cards
+    @list = current_user.all_lists.find(params[:id])
+    target = @list.board.lists.find(params[:target_list_id])
+
+    unless target == @list
+      List.transaction do
+        @list.active_cards.order(:position).each do |card|
+          card.update!(list: target)
+          card.log_activity(current_user, "moved", "#{@list.name} to #{target.name}")
+        end
+      end
+      broadcast_list_replace(@list)
+      broadcast_list_replace(target)
+    end
+
+    respond_to do |format|
+      format.turbo_stream { head :no_content }
+      format.html { redirect_to board_path(@list.board) }
+    end
+  end
+
   def archive_all_cards
     @list = current_user.all_lists.find(params[:id])
 

@@ -28,6 +28,10 @@ Open the list's **List actions** menu (the `⋯` icon) and pick a sort under **S
 
 In the same **List actions** menu, set a number under **Work-in-progress limit**. Leave it blank for no limit. Going over it shows a warning badge on the list header, like `4/3`, but it never blocks you from adding another card. Treat it as a signal to yourself, not a rule TeamSync enforces.
 
+## Move every card in a list
+
+In **List actions**, under **Move all cards in this list**, click the list to move them to. Every active card moves to the bottom of that list, in the same order. Archived cards stay where they are.
+
 ## Archive every card in a list
 
 Also in **List actions**: **Archive all cards**. This archives every active card in the list in one action. It doesn't touch cards already archived, and it doesn't delete the list itself.

@@ -378,6 +378,43 @@ class ListsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#list_#{@list.id}_card_count[data-card-limit-state=ok]", text: "#{@list.active_cards.count}/9"
   end
 
+  # Trello's "Move all cards in this list".
+  test "move_all_cards moves the active cards, in order, to the bottom of the target list" do
+    target = @board.lists.create!(name: "Target")
+    target.cards.create!(title: "Already there")
+    a = @list.cards.create!(title: "A")
+    b = @list.cards.create!(title: "B")
+    kept = @list.cards.create!(title: "Archived").tap(&:archive!)
+
+    patch move_all_cards_list_url(@list), params: { target_list_id: target.id }, as: :turbo_stream
+
+    assert_response :success
+    titles = target.reload.active_cards.order(:position).pluck(:title)
+    assert_equal "Already there", titles.first
+    assert_equal [a.title, b.title], titles.last(2)
+    assert_empty @list.reload.active_cards
+    assert_equal @list.id, kept.reload.list_id
+  end
+
+  test "move_cards lists the board's other lists as targets" do
+    target = @board.lists.create!(name: "Target")
+    get move_cards_list_url(@list)
+
+    assert_response :success
+    assert_select "button", text: "Target"
+    assert_select "button", text: @list.name, count: 0
+  end
+
+  test "move_all_cards won't move into a list on another board" do
+    foreign = lists(:two) # boards(:two)
+    card = @list.cards.create!(title: "Stays")
+
+    patch move_all_cards_list_url(@list), params: { target_list_id: foreign.id }, as: :turbo_stream
+
+    assert_response :not_found
+    assert_equal @list.id, card.reload.list_id
+  end
+
   test "a failed turbo-stream update restores the header rather than the rejected value" do
     @list.update!(card_limit: 4)
 

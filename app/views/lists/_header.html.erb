@@ -127,6 +127,15 @@
             <p class="px-4 pb-2 text-[11px] text-ink-500">Copies this list's cards to the end of the board. Archived cards aren't copied.</p>
           </div>
 
+          <%# --- Move all cards in this list (Trello) --- the target lists
+              load lazily when the menu opens (lists#move_cards). %>
+          <div class="py-1 border-t border-line">
+            <div class="px-4 pt-1 pb-1 text-[11px] font-bold uppercase tracking-wide text-ink-500">Move all cards in this list</div>
+            <%= turbo_frame_tag dom_id(list, :move_cards), src: move_cards_list_path(list), loading: :lazy do %>
+              <p class="px-4 pb-2 text-xs text-ink-500">Loading lists…</p>
+            <% end %>
+          </div>
+
           <%# --- Archive all cards --- one activity per card, and a single
               full-list broadcast rather than N removes. %>
           <div class="py-1 border-t border-line">

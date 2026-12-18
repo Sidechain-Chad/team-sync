@@ -96,6 +96,8 @@ Rails.application.routes.draw do
       patch :move
       patch :sort
       patch :archive_all_cards
+      patch :move_all_cards
+      get   :move_cards # the target-list picker for move_all_cards (lazy frame)
       post  :copy
     end
     resources :cards, only: [:new, :create]
