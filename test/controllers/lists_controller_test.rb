@@ -405,6 +405,22 @@ class ListsControllerTest < ActionDispatch::IntegrationTest
     assert_select "button", text: @list.name, count: 0
   end
 
+  test "archive and unarchive a list" do
+    patch archive_list_url(@list), as: :turbo_stream
+    assert @list.reload.archived?
+    assert_not_includes @board.reload.lists, @list
+
+    patch unarchive_list_url(@list, from_archive: true)
+    assert_redirected_to archive_board_path(@board, tab: "lists")
+    assert_not @list.reload.archived?
+  end
+
+  test "archiving a list you can't see is a 404" do
+    patch archive_list_url(lists(:two)), as: :turbo_stream
+    assert_response :not_found
+    assert_not lists(:two).reload.archived?
+  end
+
   test "move_all_cards won't move into a list on another board" do
     foreign = lists(:two) # boards(:two)
     card = @list.cards.create!(title: "Stays")

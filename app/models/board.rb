@@ -2,7 +2,13 @@ class Board < ApplicationRecord
   include PgSearch::Model
 
   belongs_to :user
-  has_many :lists, -> { order(position: :asc) }, dependent: :destroy
+  # `lists` is the board as you see it: archived lists (Trello archives,
+  # never deletes) are left out, so every board render, picker and copy skips
+  # them without asking. `archived_lists` feeds the Archived items panel, and
+  # `every_list` exists so destroying a board takes archived lists too.
+  has_many :lists, -> { where(archived_at: nil).order(position: :asc) }, inverse_of: :board
+  has_many :archived_lists, -> { where.not(archived_at: nil).order(archived_at: :desc) }, class_name: "List"
+  has_many :every_list, class_name: "List", dependent: :destroy
   has_many :board_users, dependent: :destroy
   has_many :members, through: :board_users, source: :user
   has_many :labels, dependent: :destroy

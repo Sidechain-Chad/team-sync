@@ -40,9 +40,13 @@ In **List actions**, under **Move all cards in this list**, click the list to mo
 
 Also in **List actions**: **Archive all cards**. This archives every active card in the list in one action. It doesn't touch cards already archived, and it doesn't delete the list itself.
 
+## Archive a list
+
+In **List actions**, choose **Archive this list**. The list and its cards leave the board (and search and the planner) but nothing is deleted. To bring it back, open **Archived items**, switch to **Lists** and click **Send to board**; it returns at the end of the board.
+
 ## Delete a list
 
-Click the trash icon on the list header. This is permanent for the list. Its cards go with it, so archive or move anything you want to keep first.
+Click the trash icon on the list header, or **Delete** under an archived list in **Archived items**. This is permanent for the list. Its cards go with it, so archive or move anything you want to keep first.
 
 ## Copy a list
 

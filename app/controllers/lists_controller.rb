@@ -94,9 +94,35 @@ class ListsController < ApplicationController
     end
   end
 
+  # Trello's "Archive this list": off the board for everyone (broadcast),
+  # cards kept, restorable from Archived items.
+  def archive
+    @list = current_user.all_lists.find(params[:id])
+    @list.archive!
+    Turbo::StreamsChannel.broadcast_remove_to(@list.board, target: helpers.dom_id(@list))
+
+    respond_to do |format|
+      format.turbo_stream { render turbo_stream: turbo_stream.remove(@list) }
+      format.html { redirect_to board_path(@list.board) }
+    end
+  end
+
+  # "Send to board" from the Archived items panel: back at the end of the
+  # board, for everyone; the panel (from_archive) re-renders.
+  def unarchive
+    @list = current_user.all_lists.find(params[:id])
+    @list.unarchive!
+    broadcast_list_insert(@list.reload)
+
+    redirect_to params[:from_archive].present? ? archive_board_path(@list.board, tab: "lists") : board_path(@list.board)
+  end
+
   def destroy
     @list = current_user.all_lists.find(params[:id])
     @list.destroy
+
+    # From the Archived items panel (an archived list deleted for good).
+    return redirect_to archive_board_path(@list.board, tab: "lists"), status: :see_other if params[:from_archive].present?
 
     respond_to do |format|
       format.turbo_stream { render turbo_stream: turbo_stream.remove(@list) }

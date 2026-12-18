@@ -49,6 +49,7 @@ class BoardsController < ApplicationController
 
     # Trello's Archived items is a panel over the board: when asked for by
     # the board page's panel frame, answer with just that.
+    @archived_lists = @board.archived_lists.includes(:active_cards)
     render :archive_panel if turbo_frame_request_id == "board_panel"
   end
 

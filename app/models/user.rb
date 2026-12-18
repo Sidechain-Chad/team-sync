@@ -132,8 +132,11 @@ class User < ApplicationRecord
     all_boards.merge(Board.open)
   end
 
+  # Archived lists (Trello) drop out of listings too — their cards stay out
+  # of search, the planner and the account Cards page — while all_lists keeps
+  # them findable for restoring and for direct card links.
   def open_lists
-    List.where(board_id: open_boards.select(:id))
+    List.active.where(board_id: open_boards.select(:id))
   end
 
   def open_cards

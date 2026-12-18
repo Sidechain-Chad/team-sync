@@ -47,3 +47,29 @@ class ArchivedItemsPanelTest < ApplicationSystemTestCase
     assert_no_selector "#board_panel h2"
   end
 end
+
+# Trello archives lists too; Archived items > Lists sends them back.
+class ArchivedListsTest < ApplicationSystemTestCase
+  test "Archive this list, then Send to board from Archived items" do
+    board = boards(:one)
+    list = board.lists.create!(name: "Parked list")
+    sign_in_as users(:one)
+    visit board_path(board)
+
+    within("#header_list_#{list.id}") do
+      find("button[aria-label='List actions']").click
+      click_button "Archive this list"
+    end
+    assert_eventually(message: "list never archived") { list.reload.archived? }
+    assert_no_selector "#list_#{list.id}"
+
+    find("button[aria-label='Board menu']").click
+    within("[data-dropdown-target='menu']", text: "Activity") { click_link "Archived items" }
+    within("#board_panel") do
+      click_button "Lists"
+      within("li", text: "Parked list") { click_button "Send to board" }
+      assert_no_text "Parked list"
+    end
+    assert_eventually(message: "list never restored") { !list.reload.archived? }
+  end
+end

@@ -15,6 +15,28 @@ class List < ApplicationRecord
 
   validates :name, presence: true
 
+  scope :active, -> { where(archived_at: nil) }
+
+  def archived?
+    archived_at.present?
+  end
+
+  # Trello archives lists instead of deleting them. Out of the board's
+  # position order while archived; back at the end when restored.
+  def archive!
+    transaction do
+      remove_from_list
+      update!(archived_at: Time.current)
+    end
+  end
+
+  def unarchive!
+    transaction do
+      update!(archived_at: nil)
+      insert_at(board.lists.where.not(id: id).count + 1)
+    end
+  end
+
   # Soft WIP limit. nil = no limit (the default for every existing list);
   # any set value must be a positive integer. Nothing enforces it on card
   # creation — Trello doesn't either, and a hard block would fight the

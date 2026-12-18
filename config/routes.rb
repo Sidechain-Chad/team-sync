@@ -97,6 +97,9 @@ Rails.application.routes.draw do
       patch :sort
       patch :archive_all_cards
       patch :move_all_cards
+      # Trello archives lists (restored from Archived items) rather than deleting.
+      patch :archive
+      patch :unarchive
       get   :move_cards # the target-list picker for move_all_cards (lazy frame)
       # Trello's list Watch: the per-user button (lazy frame) and its toggle.
       get   :watch_status

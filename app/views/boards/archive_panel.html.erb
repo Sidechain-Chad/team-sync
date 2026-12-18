@@ -4,6 +4,7 @@
     restored cards reappear on the board by the usual broadcast. Clicking a
     card opens it, showing its archived banner. Escape or × closes the panel
     (board_panel_controller.js). %>
+<% lists_tab = params[:tab] == "lists" %>
 <%= turbo_frame_tag "board_panel" do %>
   <aside class="fixed right-0 top-14 bottom-0 z-menu w-full sm:w-[360px] bg-surface-0 shadow-2xl border-l border-line flex flex-col text-ink-700"
          aria-labelledby="board_panel_title"
@@ -16,6 +17,41 @@
       </button>
     </div>
 
+    <%# Trello's "Switch to lists": archived cards or archived lists. %>
+    <div class="flex gap-1 px-3 pt-3" role="tablist">
+      <button type="button" role="tab" data-action="board-panel#tab" data-board-panel-tab-param="cards"
+              data-board-panel-target="tabButton" data-tab="cards" aria-selected="<%= !lists_tab %>"
+              class="flex-1 text-sm font-medium rounded py-1 aria-selected:bg-surface-200 text-ink-700 hover:bg-surface-200 cursor-pointer">Cards</button>
+      <button type="button" role="tab" data-action="board-panel#tab" data-board-panel-tab-param="lists"
+              data-board-panel-target="tabButton" data-tab="lists" aria-selected="<%= lists_tab %>"
+              class="flex-1 text-sm font-medium rounded py-1 aria-selected:bg-surface-200 text-ink-700 hover:bg-surface-200 cursor-pointer">Lists</button>
+    </div>
+
+    <div data-board-panel-target="tabPanel" data-tab="lists" class="<%= "hidden" unless lists_tab %> flex-1 overflow-y-auto p-3">
+      <% if @archived_lists.empty? %>
+        <p class="text-sm text-ink-500 text-center py-8">No archived lists.</p>
+      <% else %>
+        <ul class="space-y-3">
+          <% @archived_lists.each do |list| %>
+            <li class="bg-surface-50 border border-line rounded-md p-2.5">
+              <span class="block text-sm font-medium"><%= list.name %></span>
+              <span class="block text-xs text-ink-500"><%= pluralize(list.active_cards.size, "card") %></span>
+              <div class="flex items-center gap-2 mt-1 text-xs">
+                <%= button_to "Send to board", unarchive_list_path(list, from_archive: true), method: :patch,
+                    form: { class: "inline m-0", data: { turbo_frame: "board_panel" } },
+                    class: "text-ink-500 hover:text-ink-700 underline bg-transparent border-0 p-0 cursor-pointer" %>
+                <span class="text-ink-300" aria-hidden="true">•</span>
+                <%= button_to "Delete", list_path(list, from_archive: true), method: :delete,
+                    form: { class: "inline m-0", data: { turbo_frame: "board_panel", turbo_confirm: "Delete this list and all its cards? There is no undo." } },
+                    class: "text-danger-fg-muted hover:text-danger-fg underline bg-transparent border-0 p-0 cursor-pointer" %>
+              </div>
+            </li>
+          <% end %>
+        </ul>
+      <% end %>
+    </div>
+
+    <div data-board-panel-target="tabPanel" data-tab="cards" class="<%= "hidden" if lists_tab %> flex-1 flex flex-col min-h-0">
     <div class="p-3 border-b border-line">
       <input type="search" placeholder="Search archive" aria-label="Search archive" autocomplete="off"
              autofocus
@@ -55,6 +91,7 @@
           <% end %>
         </ul>
       <% end %>
+    </div>
     </div>
   </aside>
 <% end %>
