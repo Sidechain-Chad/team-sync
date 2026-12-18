@@ -10,6 +10,8 @@ Open the card and click **Attachment** in the quick-add row. Choose a file. Imag
 
 Each attachment appears as its own row: filename, how long ago it was added, a **Download** link, and a **Delete** link.
 
+
+You can also drag files from your computer and drop them anywhere on the open card; they upload the same way.
 ## Card covers
 
 The first image you attach to a card becomes its cover automatically: a thumbnail shown on the board tile above the title. To use a different image, click **Make cover** under it in the card's **Attachments** list. To have no cover at all, click **Remove cover** under the current one; the card stays coverless until you upload another image, which then becomes the cover.

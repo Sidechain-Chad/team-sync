@@ -30,10 +30,16 @@
          aria-modal="true"
          aria-labelledby="card_modal_title_<%= @card.id %>"
          tabindex="-1"
+         data-controller="attachment-drop"
          data-modal-target="dialog"
          <%# Opened from the quick editor's Edit labels / members / dates,
              Move or Copy: modal_controller opens that popover on load. %>
          <% if %w[labels members cover dates move copy].include?(params[:picker]) %>data-open-picker="<%= params[:picker] %>"<% end %>>
+      <%# Trello: drop files on the card to attach them (attachment_drop_controller). %>
+      <div data-attachment-drop-target="overlay"
+           class="hidden pointer-events-none absolute inset-0 z-modal-panel rounded-lg border-4 border-dashed border-brand-600 bg-surface-0 opacity-95 flex items-center justify-center">
+        <p class="text-lg font-semibold text-ink-700">Drop files to attach them</p>
+      </div>
 
       <%# =========================================================== %>
       <%# HEADER — the list chip is the Move card control (Trello     %>
