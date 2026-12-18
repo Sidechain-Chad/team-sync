@@ -5,7 +5,7 @@
 <% toggle_url    = assigned ? card_label_path(card, label_id: label.id) : card_labels_path(card, label_id: label.id) %>
 <% toggle_method = assigned ? :delete : :post %>
 
-<%= turbo_frame_tag "label_row_#{label.id}" do %>
+<%= turbo_frame_tag "label_row_#{label.id}", data: { popover_search_text: "#{label.name} #{label.color}" } do %>
   <div class="flex items-center gap-2 group"
        data-controller="label-toggle">
 

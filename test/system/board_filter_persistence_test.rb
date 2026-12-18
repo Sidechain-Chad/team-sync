@@ -80,7 +80,7 @@ class BoardFilterPersistenceTest < ApplicationSystemTestCase
   private
 
   def open_filter_popover
-    verified_interaction("open the filter popover", effect: -> { has_selector?("[data-dropdown-target='menu']", text: "Filter cards") }) do
+    verified_interaction("open the filter popover", effect: -> { has_selector?("[data-dropdown-target='menu']", text: /keyword/i) }) do
       find("button[aria-label='Filter cards']").click
     end
   end
@@ -92,7 +92,7 @@ class BoardFilterPersistenceTest < ApplicationSystemTestCase
     # Close the popover so it can't intercept later clicks. Esc goes to
     # dropdown_controller's own element listener (focus is inside the popover).
     press_escape
-    assert_no_selector "[data-dropdown-target='menu']", text: "Filter cards"
+    assert_no_selector "[data-dropdown-target='menu']", text: /keyword/i
   end
 
   def add_a_card(title)

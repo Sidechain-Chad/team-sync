@@ -13,7 +13,10 @@
     breaking the next modal close ("Content missing"). Keep the two in sync. %>
 <%= turbo_frame_tag "modal", target: "_top",
       data: { controller: "modal", action: "turbo:before-render@document->modal#close" } do %>
-  <div class="fixed inset-0 z-modal flex items-center justify-center">
+  <%# Trello's card sits near the top of the window (48px) and is only as
+      tall as its content, up to the window height; below lg it keeps the
+      full-height sheet. %>
+  <div class="fixed inset-0 z-modal flex items-center lg:items-start justify-center">
 
     <%# Overlay (clicking it closes the modal, same destination as ✕) %>
     <%= link_to close_path,
@@ -22,7 +25,7 @@
     <% end %>
 
     <%# THE MODAL BOX %>
-    <div class="relative z-modal-panel bg-surface-100 w-full max-w-6xl h-[90vh] rounded-lg shadow-2xl flex flex-col text-ink-700 m-4 pointer-events-auto"
+    <div class="relative z-modal-panel bg-surface-100 w-full max-w-[1080px] h-[90vh] lg:h-auto lg:max-h-[calc(100vh-6rem)] lg:mt-12 rounded-lg shadow-2xl flex flex-col text-ink-700 m-4 pointer-events-auto"
          role="dialog"
          aria-modal="true"
          aria-labelledby="card_modal_title_<%= @card.id %>"
@@ -44,6 +47,7 @@
         %>
         <div class="relative"
              data-controller="dropdown move-picker"
+             data-dropdown-float-value="true"
              data-action="click@window->dropdown#hide"
              data-move-picker-counts-value="<%= list_card_counts.to_json %>"
              data-move-picker-current-list-id-value="<%= @card.list_id %>"
@@ -60,7 +64,7 @@
 
           <div data-dropdown-target="menu"
                class="hidden absolute left-0 top-full mt-2 w-72 bg-surface-0 border border-line rounded-lg shadow-xl z-30 p-3 flex flex-col gap-3">
-            <div class="text-center text-xs font-bold text-ink-500 border-b border-line pb-2">Move card</div>
+            <%= render "shared/popover_header", title: "Move card" %>
 
             <%= form_with model: @card, url: card_path(@card), method: :patch, class: "space-y-3" do |f| %>
               <div>
@@ -105,7 +109,7 @@
               of the ⋯ button) snaps back to the menu panel whenever the
               popover is freshly opened, so a previous "Copy card" session
               never lingers into the next open. %>
-          <div class="relative" data-controller="dropdown card-actions-menu" data-action="click@window->dropdown#hide">
+          <div class="relative" data-controller="dropdown card-actions-menu" data-dropdown-float-value="true" data-dropdown-align-value="end" data-action="click@window->dropdown#hide">
             <button type="button" data-dropdown-target="trigger"
                     data-action="click->dropdown#toggle click->card-actions-menu#reset"
                     aria-haspopup="true"
@@ -233,7 +237,7 @@
       <%# to one column below the `lg` breakpoint (conversation below  %>
       <%# content — plain document order already puts it there).      %>
       <%# =========================================================== %>
-      <div class="flex-1 grid grid-cols-1 lg:grid-cols-[1fr_400px] overflow-hidden">
+      <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[1fr_400px] lg:grid-rows-1 overflow-hidden">
 
         <%# --- LEFT COLUMN --- %>
         <div class="p-8 overflow-y-auto lg:border-r border-line">
@@ -316,7 +320,7 @@
             <div id="quick_add_row" class="ml-9 flex items-center gap-2 flex-wrap">
 
               <%# Checklist button %>
-              <div class="relative" data-controller="dropdown" data-action="click@window->dropdown#hide">
+              <div class="relative" data-controller="dropdown" data-dropdown-float-value="true" data-action="click@window->dropdown#hide">
                 <button type="button" data-dropdown-target="trigger" data-action="click->dropdown#toggle"
                         aria-haspopup="true"
                         aria-expanded="false"
@@ -325,7 +329,7 @@
                 </button>
                 <div data-dropdown-target="menu"
                      class="hidden absolute left-0 top-full mt-2 w-72 bg-surface-0 border border-line rounded-lg shadow-xl z-30 p-3 flex flex-col gap-3">
-                  <div class="text-center text-xs font-bold text-ink-500 border-b pb-2 mb-1">Add checklist</div>
+                  <%= render "shared/popover_header", title: "Add checklist" %>
                   <%# Closes (and resets to "Checklist") once the create lands, like
                       Trello; focus moves to the new checklist's Add an item. %>
                   <%= form_with model: [@card, Checklist.new], class: "space-y-3",
@@ -345,6 +349,7 @@
                   in the card body section once a location is set. %>
               <div class="relative"
                    data-controller="dropdown location-search"
+                   data-dropdown-float-value="true"
                    data-action="click@window->dropdown#hide"
                    data-location-search-card-id-value="<%= @card.id %>"
                    data-location-search-card-url-value="<%= card_path(@card) %>">
@@ -356,7 +361,7 @@
                 </button>
                 <div data-dropdown-target="menu"
                      class="hidden absolute right-0 sm:right-auto sm:left-0 top-full mt-2 w-64 sm:w-80 bg-surface-0 border border-line rounded-lg shadow-xl z-30 p-3 flex flex-col gap-2">
-                  <div class="text-center text-xs font-bold text-ink-500 border-b pb-2 mb-1">Search for a place</div>
+                  <%= render "shared/popover_header", title: "Location" %>
 
                   <input type="text"
                          data-dropdown-focus
@@ -383,7 +388,7 @@
               </div>
 
               <%# Attachment button %>
-              <div class="relative" data-controller="dropdown" data-action="click@window->dropdown#hide">
+              <div class="relative" data-controller="dropdown" data-dropdown-float-value="true" data-action="click@window->dropdown#hide">
                 <button type="button" data-dropdown-target="trigger" data-action="click->dropdown#toggle"
                         aria-haspopup="true"
                         aria-expanded="false"
@@ -392,7 +397,7 @@
                 </button>
                 <div data-dropdown-target="menu"
                      class="hidden absolute left-0 sm:left-auto sm:right-0 top-full mt-2 w-64 sm:w-80 bg-surface-0 border border-line rounded-lg shadow-xl z-30 p-3 flex flex-col gap-3">
-                  <div class="text-center text-xs font-bold text-ink-500 border-b pb-2 mb-1">Attach from computer</div>
+                  <%= render "shared/popover_header", title: "Attach" %>
                   <%= form_with model: @card, method: :patch, class: "space-y-3" do |f| %>
                     <div>
                       <%= f.file_field :attachments, multiple: true, class: "w-full text-sm text-ink-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-brand-100 file:text-brand-fg-hover hover:file:bg-brand-100" %>
@@ -437,7 +442,7 @@
                   </div>
 
                   <%# Member-picker dropdown %>
-                  <div data-controller="dropdown" data-action="click@window->dropdown#hide">
+                  <div data-controller="dropdown popover-search" data-dropdown-float-value="true" data-action="click@window->dropdown#hide">
                     <button type="button" data-dropdown-target="trigger" data-action="click->dropdown#toggle"
                             class="group/tap h-11 w-11 flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1"
                             title="Add members"
@@ -451,6 +456,13 @@
 
                     <div data-dropdown-target="menu"
                          class="hidden absolute top-10 left-0 w-72 bg-surface-0 border border-line rounded-lg shadow-xl z-30 p-3 flex flex-col gap-3">
+
+                      <%= render "shared/popover_header", title: "Members" %>
+                      <input type="text" placeholder="Search members" aria-label="Search members" autocomplete="off"
+                             data-dropdown-focus
+                             data-popover-search-target="input"
+                             data-action="input->popover-search#filter"
+                             class="w-full text-sm border border-line rounded px-2 py-1.5 bg-surface-0 focus:outline-none focus:ring-2 focus:ring-brand-700">
 
                       <%# Members already on this card %>
                       <div>
@@ -491,7 +503,7 @@
                   </div>
 
                   <%# Picker dropdown %>
-                  <div data-controller="dropdown" data-action="click@window->dropdown#hide">
+                  <div data-controller="dropdown popover-search" data-dropdown-float-value="true" data-action="click@window->dropdown#hide">
                     <button type="button" data-dropdown-target="trigger" data-action="click->dropdown#toggle"
                             class="group/tap h-11 w-11 flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1"
                             title="Add labels"
@@ -505,7 +517,12 @@
 
                     <div data-dropdown-target="menu"
                          class="hidden absolute top-10 left-0 w-72 bg-surface-0 border border-line rounded-lg shadow-xl z-30 p-3 flex flex-col gap-2">
-                      <div class="text-[10px] font-bold text-ink-500 uppercase">Labels</div>
+                      <%= render "shared/popover_header", title: "Labels" %>
+                      <input type="text" placeholder="Search labels…" aria-label="Search labels" autocomplete="off"
+                             data-dropdown-focus
+                             data-popover-search-target="input"
+                             data-action="input->popover-search#filter"
+                             class="w-full text-sm border border-line rounded px-2 py-1.5 bg-surface-0 focus:outline-none focus:ring-2 focus:ring-brand-700">
 
                       <div id="labels_list_<%= @card.list.board.id %>" class="space-y-1 max-h-64 overflow-y-auto">
                         <% @card.list.board.labels.order(:id).each do |label| %>
@@ -536,7 +553,7 @@
                   <%= render "cards/due_pill_frame", card: @card %>
 
                   <%# Picker dropdown %>
-                  <div data-controller="dropdown" data-action="click@window->dropdown#hide">
+                  <div data-controller="dropdown" data-dropdown-float-value="true" data-action="click@window->dropdown#hide">
                     <button type="button" data-dropdown-target="trigger" data-action="click->dropdown#toggle"
                             class="group/tap h-11 w-11 flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1"
                             title="Set due date"
@@ -550,6 +567,7 @@
 
                     <div data-dropdown-target="menu"
                          class="hidden absolute top-10 left-0 w-72 bg-surface-0 border border-line rounded-lg shadow-xl z-30">
+                      <%= render "shared/popover_header", title: "Dates", flush: true %>
                       <%= render "cards/due_form", card: @card %>
                     </div>
                   </div>

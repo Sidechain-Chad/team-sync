@@ -24,7 +24,8 @@ class ListMenuAddCardTest < ApplicationSystemTestCase
     assert_equal "composer", first_child
 
     page.driver.browser.action.send_keys("On top", :enter).perform
-    assert_eventually(message: "card never created") { @list.cards.exists?(title: "On top") }
-    assert_equal 1, @list.cards.find_by(title: "On top").position
+    # The create appends, then moves the card up (insert_at) as a second step,
+    # so wait for the final position rather than just the record.
+    assert_eventually(message: "card never landed at the top") { @list.cards.find_by(title: "On top")&.position == 1 }
   end
 end
