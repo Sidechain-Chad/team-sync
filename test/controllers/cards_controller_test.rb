@@ -421,6 +421,14 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_select "form[action^=?]", archive_card_path(@card), count: 0
   end
 
+  test "a card in an archived list says so" do
+    @card.list.archive!
+    get card_url(@card), headers: MODAL_FRAME
+
+    assert_response :success
+    assert_select "div", text: /This card is in an archived list\./
+  end
+
   test "archiving from the modal re-renders the modal instead of leaving the card" do
     patch archive_card_url(@card, from_modal: true), as: :turbo_stream
 
