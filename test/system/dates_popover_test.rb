@@ -42,6 +42,20 @@ class DatesPopoverTest < ApplicationSystemTestCase
     assert @card.due_date.present?
   end
 
+  test "Set due date reminder is saved with the dates" do
+    @card.update!(due_date: 3.days.from_now.change(hour: 9))
+    visit card_path(@card)
+    open_dates
+
+    within(dates_menu) do
+      assert_select "Set due date reminder", selected: "1 day before"
+      select "2 hours before", from: "Set due date reminder"
+      click_button "Save"
+    end
+
+    assert_eventually(message: "reminder never saved") { @card.reload.due_reminder_minutes == 120 }
+  end
+
   private
 
   def open_dates

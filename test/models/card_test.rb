@@ -84,6 +84,46 @@ class CardTest < ActiveSupport::TestCase
     assert_not_includes Card.due_reminder_pending, card
   end
 
+  # --- per-card reminder (Trello's "Set due date reminder") ---
+
+  test "a 2-days-before reminder picks up a card due in 36 hours" do
+    card = cards(:one)
+    card.update!(due_date: 36.hours.from_now, due_reminder_minutes: 2880)
+    assert_includes Card.due_reminder_pending, card
+  end
+
+  test "a 5-minutes-before reminder waits for a card due in an hour" do
+    card = cards(:one)
+    card.update!(due_date: 1.hour.from_now, due_reminder_minutes: 5)
+    assert_not_includes Card.due_reminder_pending, card
+  end
+
+  test "reminder None never reminds" do
+    card = cards(:one)
+    card.update!(due_date: 1.hour.from_now, due_reminder_minutes: -1)
+    assert_not_includes Card.due_reminder_pending, card
+  end
+
+  test "an at-due-time reminder catches a card that fell due since the last hourly scan" do
+    card = cards(:one)
+    card.update!(due_date: 20.minutes.ago, due_reminder_minutes: 0)
+    assert_includes Card.due_reminder_pending, card
+  end
+
+  test "changing the reminder makes the card eligible again" do
+    card = cards(:one)
+    card.update!(due_date: 1.hour.from_now)
+    card.update_column(:due_reminder_sent_at, Time.current)
+    card.update!(due_reminder_minutes: 2880)
+    assert_nil card.reload.due_reminder_sent_at
+  end
+
+  test "due_reminder_minutes only accepts Trello's options" do
+    card = cards(:one)
+    card.due_reminder_minutes = 7
+    assert_not card.valid?
+  end
+
   # --- reset-on-due-date-change ---
 
   test "changing a card's due date clears an existing due_reminder_sent_at" do

@@ -33,6 +33,16 @@
         class: "w-full text-sm border border-line rounded px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-brand-700" %>
   </div>
 
+  <%# Trello's "Set due date reminder". %>
+  <div>
+    <%= f.label :due_reminder_minutes, "Set due date reminder", class: "block text-[10px] font-bold text-ink-500 uppercase mb-1" %>
+    <%= f.select :due_reminder_minutes,
+        Card::DUE_REMINDER_OPTIONS.map { |minutes, label| [label, minutes] },
+        { selected: card.due_reminder_minutes || Card::DEFAULT_DUE_REMINDER },
+        class: "w-full text-sm border border-line rounded px-2 py-1.5 bg-surface-0 focus:outline-none focus:ring-2 focus:ring-brand-700" %>
+    <p class="mt-1 text-xs text-ink-500">Reminders are sent to everyone on or watching this card.</p>
+  </div>
+
   <label class="flex items-center gap-2 text-sm text-ink-700 cursor-pointer py-1">
     <%# accent-SUCCESS, not brand: completion is status, and the design system
         reserves brand for actions and success for status/checkmarks. %>

@@ -91,15 +91,37 @@ class Card < ApplicationRecord
 
   # Cards whose reminder is due to fire: approaching (within the window), not
   # done, not archived, and not already reminded for this due date.
+  # Trello's "Set due date reminder" options, in minutes before the due date.
+  # nil = the default (1 day before, what every card got before there was a
+  # choice); -1 = None; 0 = at the due time.
+  DUE_REMINDER_OPTIONS = {
+    -1 => "None", 0 => "At time of due date", 5 => "5 minutes before",
+    10 => "10 minutes before", 15 => "15 minutes before", 60 => "1 hour before",
+    120 => "2 hours before", 1440 => "1 day before", 2880 => "2 days before"
+  }.freeze
+  DEFAULT_DUE_REMINDER = 1440
+
+  validates :due_reminder_minutes, inclusion: { in: DUE_REMINDER_OPTIONS.keys }, allow_nil: true
+
+  # Due within the card's reminder window and not yet reminded. "At time of
+  # due date" also catches cards that fell due within the last hour, since the
+  # scan runs hourly and would otherwise always miss them.
   scope :due_reminder_pending, -> {
+    now = Time.current
+    window = "COALESCE(cards.due_reminder_minutes, #{DEFAULT_DUE_REMINDER}) * INTERVAL '1 minute'"
     active.where(completed: false, due_reminder_sent_at: nil)
-          .where(due_date: Time.current..24.hours.from_now)
+          .where("cards.due_reminder_minutes IS DISTINCT FROM -1")
+          .where(
+            "(cards.due_date >= :now AND cards.due_date <= CAST(:now AS timestamp) + #{window}) OR " \
+            "(cards.due_reminder_minutes = 0 AND cards.due_date >= :hour_ago AND cards.due_date < :now)",
+            now: now, hour_ago: now - 1.hour
+          )
   }
 
   # When the due date changes, the card becomes eligible for a fresh reminder.
   # update_column (used by the scan to stamp sent_at) skips callbacks, so this
   # never fights the scan.
-  before_save :clear_due_reminder, if: :will_save_change_to_due_date?
+  before_save :clear_due_reminder, if: -> { will_save_change_to_due_date? || will_save_change_to_due_reminder_minutes? }
   def clear_due_reminder
     self.due_reminder_sent_at = nil
   end

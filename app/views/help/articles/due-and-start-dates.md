@@ -26,4 +26,4 @@ Open the popover and click **Remove**. This clears both the due and start date t
 
 ## Due-soon reminders
 
-TeamSync can notify people when a card they're on is coming due. In the seeded development environment and in a deployment without the background worker enabled, this scan never runs, so due-soon notifications won't arrive even though the preference for them exists. See [Watching and notifications](/help/watching-and-notifications).
+TeamSync can notify people when a card they're on is coming due. In the **Dates** popover, **Set due date reminder** chooses when: from **At time of due date** to **2 days before**, or **None**. The default is 1 day before. Reminders go to everyone on or watching the card, and changing the due date or the reminder makes the card eligible for a fresh one. In the seeded development environment and in a deployment without the background worker enabled, this scan never runs, so due-soon notifications won't arrive even though the preference for them exists. See [Watching and notifications](/help/watching-and-notifications).

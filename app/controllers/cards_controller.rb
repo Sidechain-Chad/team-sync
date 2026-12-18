@@ -872,7 +872,7 @@ class CardsController < ApplicationController
 
   def card_params
     params.require(:card).permit(
-      :title, :description, :due_date, :start_date, :completed, :list_id, :position,
+      :title, :description, :due_date, :start_date, :due_reminder_minutes, :completed, :list_id, :position,
       :latitude, :longitude, :location_name, :location_address,
       attachments: []
     )
