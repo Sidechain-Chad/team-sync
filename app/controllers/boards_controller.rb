@@ -174,7 +174,9 @@ class BoardsController < ApplicationController
   # removing stay owner-only (BoardUsersController#set_board); everyone else
   # sees the member list.
   def share
+    # The owner is listed once, as Admin, even if a stray member row exists.
     @memberships = @board.board_users.includes(user: { avatar_attachment: :blob })
+                         .where.not(user_id: @board.user_id)
   end
 
   def update

@@ -26,7 +26,9 @@
 
   <%# ===== BOARD HEADER ===== Trello-style title + action cluster.
       Title on the left (with dropdown), actions and members on the right. %>
-  <div class="flex-shrink-0 px-4 pt-4 pb-3 flex items-center justify-between gap-4">
+  <%# Wraps at narrow widths (375px): the name keeps its own row rather than
+      being squeezed to nothing beside the action cluster. %>
+  <div class="flex-shrink-0 px-4 pt-4 pb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
 
     <%# ===== LEFT: board name — click to rename in place (Trello) ===== %>
     <%= render "boards/title", board: @board %>
@@ -39,7 +41,7 @@
 
       <%# Automation / lightning — placeholder %>
       <button type="button"
-              class="h-11 w-11 flex items-center justify-center rounded hover:bg-white/20 transition-colors text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-1"
+              class="hidden sm:flex h-11 w-11 items-center justify-center rounded hover:bg-white/20 transition-colors text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-1"
               title="Automation (coming soon)"
               aria-label="Automation (coming soon)">
         <i class="fa-solid fa-bolt text-sm" aria-hidden="true"></i>
@@ -47,7 +49,7 @@
 
       <%# Power-Ups / plug — placeholder %>
       <button type="button"
-              class="h-11 w-11 flex items-center justify-center rounded hover:bg-white/20 transition-colors text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-1"
+              class="hidden sm:flex h-11 w-11 items-center justify-center rounded hover:bg-white/20 transition-colors text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-1"
               title="Power-Ups (coming soon)"
               aria-label="Power-Ups (coming soon)">
         <i class="fa-solid fa-plug text-sm" aria-hidden="true"></i>
@@ -58,7 +60,7 @@
 
       <%# Members — real avatars from board.members. Owner first, then
           shared members. Capped at 3 visible plus a +N indicator. %>
-      <div class="flex items-center -space-x-1.5 ml-2">
+      <div class="hidden sm:flex items-center -space-x-1.5 ml-2">
         <% members = ([@board.user] + @board.members.to_a).uniq %>
         <% members.first(3).each do |user| %>
           <%= render "shared/avatar", user: user, size: "h-7 w-7", text_size: "text-[10px]", css_class: "ring-2 ring-white/30", title: user.display_name %>
@@ -71,7 +73,7 @@
         <% end %>
       </div>
 
-      <%# Share — routes to the existing members section on edit page %>
+      <%# Share — Trello's Share board dialog (boards/share, modal frame) %>
       <%= link_to share_board_path(@board),
           data: { turbo_frame: "modal" },
           class: "ml-2 flex items-center gap-1.5 px-3 py-1.5 bg-white/20 hover:bg-white/30 backdrop-blur-sm rounded text-white text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-1" do %>
@@ -80,7 +82,7 @@
       <% end %>
 
       <%# Board menu (Trello: "…" at the right end of the header). %>
-      <div class="relative" data-controller="dropdown" data-action="click@document->dropdown#hide">
+      <div class="relative" data-controller="dropdown" data-dropdown-float-value="true" data-dropdown-align-value="end" data-action="click@document->dropdown#hide">
         <button type="button"
                 data-dropdown-target="trigger"
                 data-action="click->dropdown#toggle"
