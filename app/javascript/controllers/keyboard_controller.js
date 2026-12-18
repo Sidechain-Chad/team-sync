@@ -260,9 +260,12 @@ export default class extends Controller {
     return document.getElementById(`card_${cardId}`)
   }
 
+  // Only a CARD modal has a card: other dialogs in the modal frame (Share
+  // board) are labelled differently and must not get card shortcuts.
   modalCardId() {
     const dialog = this.modalFrame()?.querySelector('[data-modal-target="dialog"]')
-    return dialog?.getAttribute("aria-labelledby")?.replace("card_modal_title_", "") || null
+    const label = dialog?.getAttribute("aria-labelledby") || ""
+    return label.startsWith("card_modal_title_") ? label.replace("card_modal_title_", "") : null
   }
 
   // ---- card actions ----

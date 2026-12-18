@@ -12,7 +12,11 @@ Inviting at creation time has a real limit: it only works for people who already
 
 ## Set a background
 
-Open the board, click its name to open the board menu, and choose **Edit board details**. Under **Board background**, choose a file and save. There's a **Remove current background** checkbox if you want to clear it. Until you set one, TeamSync fills the space with a generated gradient, deterministic per board rather than random, so the same board always gets the same one.
+Open the board, click `⋯` at the right end of its header to open the board menu, and choose **Edit board details**. Under **Board background**, choose a file and save. There's a **Remove current background** checkbox if you want to clear it. Until you set one, TeamSync fills the space with a generated gradient, deterministic per board rather than random, so the same board always gets the same one.
+
+## Rename a board
+
+Click the board's name in its header. It turns into a text field in place: press Enter or click away to save, or Esc to discard the change.
 
 ## Star a board
 

@@ -22,7 +22,8 @@ class DropdownKeyboardTest < ApplicationSystemTestCase
 
     # The board-title dropdown: a plain trigger/menu pair with aria-expanded,
     # and no popover-specific behaviour layered on top.
-    @trigger = find("button[data-dropdown-target='trigger']", text: @board.name)
+    # The board menu (Trello: "…" at the right end of the board header).
+    @trigger = find("button[aria-label='Board menu']")
   end
 
   test "Escape closes an open dropdown and returns focus to the trigger" do
@@ -32,7 +33,7 @@ class DropdownKeyboardTest < ApplicationSystemTestCase
 
     press_escape
 
-    assert_no_selector "[data-dropdown-target='menu']", text: "Board menu"
+    assert_no_selector "[data-dropdown-target='menu']", text: "Archived items"
     assert_equal "false", @trigger[:"aria-expanded"]
     assert focused?(@trigger), "focus was not returned to the trigger"
   end
@@ -45,7 +46,7 @@ class DropdownKeyboardTest < ApplicationSystemTestCase
     # it means the click cannot accidentally open a card or follow a link, and
     # focus provably lands somewhere that is NOT the trigger.
     outside = find("button[aria-label='Automation (coming soon)']")
-    verified_interaction("click outside the open dropdown", effect: -> { has_no_selector?("[data-dropdown-target='menu']", text: "Board menu") }) do
+    verified_interaction("click outside the open dropdown", effect: -> { has_no_selector?("[data-dropdown-target='menu']", text: "Archived items") }) do
       outside.click
     end
 
@@ -60,7 +61,7 @@ class DropdownKeyboardTest < ApplicationSystemTestCase
     open_dropdown
     assert_equal "true", @trigger[:"aria-expanded"]
 
-    verified_interaction("re-click trigger to close the dropdown", effect: -> { has_no_selector?("[data-dropdown-target='menu']", text: "Board menu") }) do
+    verified_interaction("re-click trigger to close the dropdown", effect: -> { has_no_selector?("[data-dropdown-target='menu']", text: "Archived items") }) do
       @trigger.click
     end
 
@@ -71,7 +72,7 @@ class DropdownKeyboardTest < ApplicationSystemTestCase
   private
 
   def open_dropdown
-    verified_interaction("open the board-title dropdown", effect: -> { has_selector?("[data-dropdown-target='menu']", text: "Board menu") }) do
+    verified_interaction("open the board-title dropdown", effect: -> { has_selector?("[data-dropdown-target='menu']", text: "Archived items") }) do
       @trigger.click
     end
   end

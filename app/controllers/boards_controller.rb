@@ -2,7 +2,7 @@ class BoardsController < ApplicationController
   include BoardPage
 
   before_action :authenticate_user!
-  before_action :set_board, only: [:show, :edit, :update, :archive, :activity, :map]
+  before_action :set_board, only: [:show, :edit, :update, :archive, :activity, :map, :edit_title, :share]
   # Closing/reopening a board is owner-only, the same policy #destroy uses — a
   # shared member can view and use a board but not close it out from under its
   # owner.
@@ -162,7 +162,31 @@ class BoardsController < ApplicationController
     # Renders the settings form
   end
 
+  # Inline rename from the board header (boards/edit_title).
+  def edit_title
+  end
+
+  # Trello's "Share board" dialog, loaded into the modal frame. Inviting and
+  # removing stay owner-only (BoardUsersController#set_board); everyone else
+  # sees the member list.
+  def share
+    @memberships = @board.board_users.includes(user: { avatar_attachment: :blob })
+  end
+
   def update
+    if params[:inline].present?
+      # The header's inline rename: answer with the title frame, from the DB
+      # on failure so a rejected (blank) name is never left on screen. 200
+      # either way — the form is frame-targeted, and Turbo drops a 4xx
+      # turbo-stream response for those.
+      flash.now[:alert] = @board.errors.full_messages.to_sentence unless @board.update(params.require(:board).permit(:name))
+      @board.reload if flash.now[:alert]
+
+      streams = [turbo_stream.replace(helpers.dom_id(@board, :title), partial: "boards/title", locals: { board: @board })]
+      streams << turbo_stream.replace("flash", partial: "shared/flash") if flash.now[:alert]
+      return render turbo_stream: streams
+    end
+
     if @board.update(board_params)
       if params.dig(:board, :remove_background) == "1" && params.dig(:board, :background).blank?
         @board.background.purge_later

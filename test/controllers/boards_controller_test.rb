@@ -23,6 +23,41 @@ class BoardsControllerTest < ActionDispatch::IntegrationTest
     ActiveJob::Base.queue_adapter = @old_queue_adapter
   end
 
+  # --- Trello-style header: inline rename and the Share dialog ---
+
+  test "the board name renames inline through the title frame" do
+    patch board_url(@board, inline: true), params: { board: { name: "Renamed" } }, as: :turbo_stream
+
+    assert_response :success
+    assert_match(/target="title_board_#{@board.id}"/, response.body)
+    assert_equal "Renamed", @board.reload.name
+  end
+
+  test "a blank inline rename is refused and the old name kept" do
+    patch board_url(@board, inline: true), params: { board: { name: " " } }, as: :turbo_stream
+
+    assert_response :success
+    assert_equal "Test Board", @board.reload.name
+  end
+
+  # One request per test: sign_in only covers the next request, and a 404
+  # doesn't write the session cookie, so a second request would be signed out.
+  test "edit_title is 404 on a board you can't see" do
+    get edit_title_board_url(boards(:two))
+    assert_response :not_found
+  end
+
+  test "share is 404 on a board you can't see" do
+    get share_board_url(boards(:two))
+    assert_response :not_found
+  end
+
+  test "an inline rename is 404 on a board you can't see" do
+    patch board_url(boards(:two), inline: true), params: { board: { name: "Nope" } }, as: :turbo_stream
+    assert_response :not_found
+    assert_not_equal "Nope", boards(:two).reload.name
+  end
+
   test "should toggle favorite via patch" do
     assert_difference "BoardFavorite.count", 1 do
       patch toggle_favorite_board_url(@board), as: :turbo_stream

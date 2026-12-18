@@ -28,28 +28,74 @@
       Title on the left (with dropdown), actions and members on the right. %>
   <div class="flex-shrink-0 px-4 pt-4 pb-3 flex items-center justify-between gap-4">
 
-    <%# ===== LEFT: title + dropdown ===== %>
-    <div class="relative inline-block"
-         data-controller="dropdown"
-         data-action="click@document->dropdown#hide">
+    <%# ===== LEFT: board name — click to rename in place (Trello) ===== %>
+    <%= render "boards/title", board: @board %>
 
+    <%# ===== RIGHT: header action cluster ===== %>
+    <div class="flex items-center gap-1">
+
+      <%# Filter — real, client-side (board_filter_controller.js) %>
+      <%= render "boards/filter_popover", board: @board %>
+
+      <%# Automation / lightning — placeholder %>
       <button type="button"
-              data-dropdown-target="trigger"
-              data-action="click->dropdown#toggle"
-              aria-haspopup="true"
-              aria-expanded="false"
-              class="group flex items-center gap-2 text-white font-bold text-lg px-2 py-1 rounded-md hover:bg-white/15 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-1">
-        <span class="font-display"><%= @board.name %></span>
-        <i class="fa-solid fa-chevron-down text-[10px] opacity-80 group-hover:opacity-100" aria-hidden="true"></i>
+              class="h-11 w-11 flex items-center justify-center rounded hover:bg-white/20 transition-colors text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-1"
+              title="Automation (coming soon)"
+              aria-label="Automation (coming soon)">
+        <i class="fa-solid fa-bolt text-sm" aria-hidden="true"></i>
       </button>
 
-      <%# Menu — hidden until toggle. Pinned to the button's lower-left edge. %>
-      <div data-dropdown-target="menu"
-           class="hidden absolute left-0 top-full mt-2 w-72 bg-surface-0 rounded-lg shadow-2xl ring-1 ring-hairline z-menu overflow-hidden">
+      <%# Power-Ups / plug — placeholder %>
+      <button type="button"
+              class="h-11 w-11 flex items-center justify-center rounded hover:bg-white/20 transition-colors text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-1"
+              title="Power-Ups (coming soon)"
+              aria-label="Power-Ups (coming soon)">
+        <i class="fa-solid fa-plug text-sm" aria-hidden="true"></i>
+      </button>
 
-        <div class="px-4 py-3 border-b border-line">
-          <h3 class="text-sm font-semibold text-ink-700">Board menu</h3>
-        </div>
+      <%# Star — real, toggles favorite state %>
+      <%= render "boards/star_button", board: @board %>
+
+      <%# Members — real avatars from board.members. Owner first, then
+          shared members. Capped at 3 visible plus a +N indicator. %>
+      <div class="flex items-center -space-x-1.5 ml-2">
+        <% members = ([@board.user] + @board.members.to_a).uniq %>
+        <% members.first(3).each do |user| %>
+          <%= render "shared/avatar", user: user, size: "h-7 w-7", text_size: "text-[10px]", css_class: "ring-2 ring-white/30", title: user.display_name %>
+        <% end %>
+        <% if members.size > 3 %>
+          <div class="h-7 w-7 rounded-full bg-white/20 text-white flex items-center justify-center text-[10px] font-bold ring-2 ring-white/30"
+               title="<%= members.size - 3 %> more members">
+            +<%= members.size - 3 %>
+          </div>
+        <% end %>
+      </div>
+
+      <%# Share — routes to the existing members section on edit page %>
+      <%= link_to share_board_path(@board),
+          data: { turbo_frame: "modal" },
+          class: "ml-2 flex items-center gap-1.5 px-3 py-1.5 bg-white/20 hover:bg-white/30 backdrop-blur-sm rounded text-white text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-1" do %>
+        <i class="fa-solid fa-user-plus text-xs" aria-hidden="true"></i>
+        <span>Share</span>
+      <% end %>
+
+      <%# Board menu (Trello: "…" at the right end of the header). %>
+      <div class="relative" data-controller="dropdown" data-action="click@document->dropdown#hide">
+        <button type="button"
+                data-dropdown-target="trigger"
+                data-action="click->dropdown#toggle"
+                aria-haspopup="true"
+                aria-expanded="false"
+                aria-label="Board menu"
+                title="Menu"
+                class="h-11 w-11 flex items-center justify-center rounded hover:bg-white/20 transition-colors text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-1">
+          <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
+        </button>
+
+      <div data-dropdown-target="menu"
+           class="hidden absolute right-0 top-full mt-2 w-72 bg-surface-0 rounded-lg shadow-2xl ring-1 ring-hairline z-menu overflow-hidden max-h-[80vh] overflow-y-auto">
+
+        <%= render "shared/popover_header", title: "Menu", flush: true %>
 
         <div class="py-1">
           <%# Edit board name + cover %>
@@ -134,54 +180,7 @@
         <% end %>
 
       </div>
-    </div>
-
-    <%# ===== RIGHT: header action cluster ===== %>
-    <div class="flex items-center gap-1">
-
-      <%# Filter — real, client-side (board_filter_controller.js) %>
-      <%= render "boards/filter_popover", board: @board %>
-
-      <%# Automation / lightning — placeholder %>
-      <button type="button"
-              class="h-11 w-11 flex items-center justify-center rounded hover:bg-white/20 transition-colors text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-1"
-              title="Automation (coming soon)"
-              aria-label="Automation (coming soon)">
-        <i class="fa-solid fa-bolt text-sm" aria-hidden="true"></i>
-      </button>
-
-      <%# Power-Ups / plug — placeholder %>
-      <button type="button"
-              class="h-11 w-11 flex items-center justify-center rounded hover:bg-white/20 transition-colors text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-1"
-              title="Power-Ups (coming soon)"
-              aria-label="Power-Ups (coming soon)">
-        <i class="fa-solid fa-plug text-sm" aria-hidden="true"></i>
-      </button>
-
-      <%# Star — real, toggles favorite state %>
-      <%= render "boards/star_button", board: @board %>
-
-      <%# Members — real avatars from board.members. Owner first, then
-          shared members. Capped at 3 visible plus a +N indicator. %>
-      <div class="flex items-center -space-x-1.5 ml-2">
-        <% members = ([@board.user] + @board.members.to_a).uniq %>
-        <% members.first(3).each do |user| %>
-          <%= render "shared/avatar", user: user, size: "h-7 w-7", text_size: "text-[10px]", css_class: "ring-2 ring-white/30", title: user.display_name %>
-        <% end %>
-        <% if members.size > 3 %>
-          <div class="h-7 w-7 rounded-full bg-white/20 text-white flex items-center justify-center text-[10px] font-bold ring-2 ring-white/30"
-               title="<%= members.size - 3 %> more members">
-            +<%= members.size - 3 %>
-          </div>
-        <% end %>
       </div>
-
-      <%# Share — routes to the existing members section on edit page %>
-      <%= link_to edit_board_path(@board, anchor: "members"),
-          class: "ml-2 flex items-center gap-1.5 px-3 py-1.5 bg-white/20 hover:bg-white/30 backdrop-blur-sm rounded text-white text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-1" do %>
-        <i class="fa-solid fa-user-plus text-xs" aria-hidden="true"></i>
-        <span>Share</span>
-      <% end %>
 
     </div>
   </div>

@@ -1,0 +1,9 @@
+<%# The board's name in its header. Trello: click it to rename in place
+    (boards/edit_title — Enter or blur saves, Escape discards). %>
+<%= turbo_frame_tag dom_id(board, :title), class: "min-w-0" do %>
+  <%= link_to edit_title_board_path(board),
+      title: "Rename board",
+      class: "block truncate text-white font-bold text-lg px-2 py-1 rounded-md no-underline hover:bg-white/15 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-1" do %>
+    <h1 class="font-display truncate"><%= board.name %></h1>
+  <% end %>
+<% end %>

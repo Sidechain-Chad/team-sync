@@ -1,0 +1,12 @@
+<%# Inline board rename — same rules as card, list and checklist renames:
+    Enter or blur saves (autosubmit, `once`), Escape discards (revert). %>
+<%= turbo_frame_tag dom_id(@board, :title), class: "min-w-0" do %>
+  <%= form_with(model: @board, url: board_path(@board, inline: true), method: :patch,
+                data: { controller: "autosubmit", autosubmit_once_value: true }) do |f| %>
+    <%= f.text_field :name,
+        autofocus: true,
+        aria: { label: "Board name" },
+        class: "font-display font-bold text-lg text-ink-700 bg-surface-0 border-2 border-brand-700 rounded-md px-2 py-0.5 focus:outline-none focus:ring-0",
+        data: { action: "blur->autosubmit#submit keydown.enter->autosubmit#submit:prevent keydown.esc->autosubmit#revert:stop:prevent" } %>
+  <% end %>
+<% end %>

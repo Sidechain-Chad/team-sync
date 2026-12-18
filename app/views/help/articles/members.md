@@ -6,13 +6,13 @@ position: 1
 
 ## Add a member to a board
 
-Open the board menu, choose **Edit board details**, and scroll to **Team Members**. Type an email and click **Invite**.
+Click **Share** in the board's header. Type an email and click **Share**. The same dialog lists everyone on the board and, for the board's owner, has a **Remove** button beside each member.
 
 This only works if that email already belongs to a TeamSync account. There's no invitation flow: nobody receives a signup link, and the person isn't notified that they've been added. If the email doesn't match an existing account, TeamSync tells you it couldn't find one. Share access another way first if the person you want doesn't have an account yet.
 
 ## Remove a member from a board
 
-On the same **Team Members** list, click **Remove** next to their name. Removing someone from a board also removes them from every card on it; it doesn't unassign them card by card first.
+In the **Share** dialog (or the **Team Members** list on the Edit page), click **Remove** next to their name. Removing someone from a board also removes them from every card on it; it doesn't unassign them card by card first.
 
 ## Add a member to a card
 

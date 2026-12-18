@@ -67,6 +67,10 @@ Rails.application.routes.draw do
       get :archive
       get :activity
       get :map
+      # Trello-style header: inline rename of the board name, and the Share
+      # dialog (loads into the modal frame).
+      get :edit_title
+      get :share
       patch :toggle_favorite
       # Per-board subscription, widening Card#subscribers for every card on the
       # board. Named like cards#toggle_watch, the closest precedent — same
