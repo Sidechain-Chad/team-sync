@@ -161,6 +161,30 @@ class BoardShortcutsTest < ApplicationSystemTestCase
     within("#card_#{@first.id}") { assert_text "Design" }
   end
 
+  test "a number key works for a label created after the page loaded" do
+    @board.labels.where(color: "sky").destroy_all
+    visit board_path(@board)
+
+    # Create a sky label from a card, without reloading the board.
+    hover_card @first
+    press "l"
+    click_link "Create a new label"
+    within("#new_label_row") do
+      fill_in "label[name]", with: "Fresh"
+      find("input[aria-label='Sky']", visible: :all).ancestor("label").click
+      click_button "Create"
+    end
+    assert_eventually(message: "label never created") { @board.labels.exists?(color: "sky", name: "Fresh") }
+    press_escape
+    press_escape
+    assert_no_selector "[data-modal-target='dialog']"
+
+    hover_card @second
+    press "7" # sky
+    sky = @board.labels.find_by!(color: "sky")
+    assert_eventually(message: "sky never applied") { @second.reload.labels.include?(sky) }
+  end
+
   private
 
   def hover_card(card)
