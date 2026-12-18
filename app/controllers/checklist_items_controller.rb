@@ -56,6 +56,11 @@ class ChecklistItemsController < ApplicationController
     end
   end
 
+  # Inline edit of an item's text (Trello: click the item).
+  def edit
+    @item = @checklist.checklist_items.find(params[:id])
+  end
+
   def update
     @item = @checklist.checklist_items.find(params[:id])
     was_completed = @item.completed
@@ -64,6 +69,11 @@ class ChecklistItemsController < ApplicationController
       if !was_completed && @item.completed
         @checklist.card.log_activity(current_user, "completed_checklist_item", @item.content)
       end
+    else
+      # Only reachable from the text edit (a blank item). Re-read so the row
+      # renders the item as it stands rather than the rejected blank.
+      flash.now[:alert] = @item.errors.full_messages.to_sentence
+      @item.reload
     end
 
     # After the update, never before: a broadcast that fires with pre-mutation
@@ -74,7 +84,7 @@ class ChecklistItemsController < ApplicationController
       format.turbo_stream do
         # Replace both the item (for the strikethrough style) and the
         # parent checklist (for the progress bar update).
-        render turbo_stream: [
+        streams = [
           turbo_stream.replace(
             helpers.dom_id(@item),
             partial: "checklist_items/checklist_item",
@@ -86,6 +96,8 @@ class ChecklistItemsController < ApplicationController
             locals: { checklist: @checklist.reload }
           )
         ]
+        streams << turbo_stream.replace("flash", partial: "shared/flash") if flash.now[:alert]
+        render turbo_stream: streams
       end
       format.html { redirect_to @checklist.card.list.board }
     end

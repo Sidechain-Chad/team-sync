@@ -100,13 +100,13 @@ Rails.application.routes.draw do
   # Cards (Top level access)
   resources :cards, only: [:edit, :update, :destroy, :show] do
     resources :members, only: [:create, :destroy], controller: 'card_members', param: :user_id
-    resources :comments, only: [:create, :destroy]
+    resources :comments, only: [:create, :edit, :update, :destroy]
     resources :labels, only: [:create, :destroy], controller: 'card_labels', param: :label_id
     
-    # No :update — a checklist title has no rename UI, so the action was dead
-    # code with an unchecked save in it (see ChecklistsController).
-    resources :checklists, only: [:create, :destroy] do
-      resources :checklist_items, only: [:create, :update, :destroy]
+    # edit/update: Trello-style inline rename of a checklist title and inline
+    # edit of an item's text (checklists/edit, checklist_items/edit).
+    resources :checklists, only: [:create, :edit, :update, :destroy] do
+      resources :checklist_items, only: [:create, :edit, :update, :destroy]
     end
     resources :attachments, only: [:create, :destroy]
 

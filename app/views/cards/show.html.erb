@@ -639,6 +639,10 @@
           <%# Feed (Comments + Activities) stream %>
           <div class="flex-1 overflow-y-auto pr-2 space-y-4 transition-all">
             <%= turbo_stream_from @card %>
+            <%# Who is looking, for comment_owner_controller.js: comments are
+                broadcast without a session, so they can't know. Kept OUTSIDE
+                #activities_and_comments (see the :only-child note below). %>
+            <div id="comment_viewer" data-user-id="<%= current_user.id %>" hidden></div>
             <div id="activities_and_comments" class="space-y-4">
               <%# Rendered UNCONDITIONALLY — deliberately no `if @feed.empty?`.
                   This div is the broadcast_prepend_to target for both Comment and

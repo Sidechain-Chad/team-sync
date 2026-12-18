@@ -87,6 +87,28 @@ class ChecklistsController < ApplicationController
     end
   end
 
+  # Inline rename (Trello: click the checklist title). Same shape as the card
+  # and list title edits: checklists/edit swaps the title frame for a field.
+  def edit
+    @checklist = @card.checklists.find(params[:id])
+  end
+
+  def update
+    @checklist = @card.checklists.find(params[:id])
+    flash.now[:alert] = @checklist.errors.full_messages.to_sentence unless @checklist.update(title: params.dig(:checklist, :title))
+
+    # Failure re-reads so the frame shows the title as it stands, never the
+    # rejected value. 200 either way: the form submits from inside a frame, and
+    # Turbo drops a 4xx turbo-stream response for a frame-targeted submission.
+    @checklist.reload if flash.now[:alert]
+
+    streams = [
+      turbo_stream.replace(helpers.dom_id(@checklist, :title), partial: "checklists/title", locals: { checklist: @checklist })
+    ]
+    streams << turbo_stream.replace("flash", partial: "shared/flash") if flash.now[:alert]
+    render turbo_stream: streams
+  end
+
   private
 
   # broadcast_card_update comes from BroadcastsCardUpdates. No double render:

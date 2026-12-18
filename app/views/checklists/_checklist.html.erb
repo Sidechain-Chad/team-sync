@@ -2,9 +2,9 @@
 <%= turbo_frame_tag dom_id(checklist) do %>
   <div class="ml-9 mb-8">
     <div class="flex items-center justify-between mb-2">
-      <div class="flex items-center gap-3">
-        <i class="fa-solid fa-square-check text-ink-500 text-lg"></i>
-        <h3 class="font-bold text-lg text-ink-700"><%= checklist.title %></h3>
+      <div class="flex items-center gap-3 min-w-0">
+        <i class="fa-solid fa-square-check text-ink-500 text-lg" aria-hidden="true"></i>
+        <%= render "checklists/title", checklist: checklist %>
       </div>
       <%= button_to "Delete",
           card_checklist_path(checklist.card, checklist),

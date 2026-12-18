@@ -16,9 +16,11 @@ Each checklist has its own **Add item** field at the bottom. Type an item and pr
 
 Click the checkbox next to any item. The checklist's progress bar and percentage update immediately.
 
+To change an item's wording, click its text. It turns into a field in place: press Enter or click away to save, or Esc to discard the change.
+
 ## Rename a checklist
 
-You can't. Checklists have no rename control once created, so if the name needs to change, delete it and add a new one with the items re-entered.
+Click the checklist's name. It turns into a text field in place: press Enter or click away to save, or Esc to discard the change.
 
 ## Delete a checklist
 

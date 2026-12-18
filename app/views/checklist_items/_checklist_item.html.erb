@@ -15,9 +15,11 @@
           data: { action: "change->autosubmit#submit" },
           class: "h-4 w-4 rounded border-line accent-success-600 focus:ring-brand-700",
           aria: { label: "Mark \"#{checklist_item.content}\" as #{checklist_item.completed? ? 'incomplete' : 'complete'}" } %>
-      <span class="text-sm <%= checklist_item.completed? ? 'line-through text-ink-300' : 'text-ink-700' %> flex-1">
-        <%= checklist_item.content %>
-      </span>
+      <%# Click the text to edit it in place (checklist_items/edit), like Trello. %>
+      <%= link_to checklist_item.content,
+          edit_card_checklist_checklist_item_path(checklist_item.checklist.card, checklist_item.checklist, checklist_item),
+          title: "Edit item",
+          class: "text-sm #{checklist_item.completed? ? 'line-through text-ink-300' : 'text-ink-700'} flex-1 no-underline rounded px-1 -mx-1 hover:bg-surface-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
     <% end %>
     <%= button_to card_checklist_checklist_item_path(checklist_item.checklist.card, checklist_item.checklist, checklist_item),
         method: :delete,

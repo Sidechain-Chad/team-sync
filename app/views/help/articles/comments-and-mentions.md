@@ -14,9 +14,11 @@ Type `@` followed by a few letters of a board member's name, and a list of match
 
 Only board members show up in the mention list. You can't mention someone who isn't on the board the card belongs to.
 
-## Delete a comment
+## Edit or delete a comment
 
-You can delete your own comments. Look for **Delete** on a comment you wrote; it isn't available on anyone else's.
+Your own comments show **Edit** and **Delete** underneath; other people's don't.
+
+**Edit** turns the comment into a text box in place. Press Ctrl+Enter (Cmd+Enter on a Mac) or click **Save** to keep the change, which marks the comment *(edited)* for everyone. Press Esc or click **Discard changes** to leave it as it was. **Delete** removes the comment for everyone and can't be undone.
 
 ## Hide the feed
 
