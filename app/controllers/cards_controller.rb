@@ -541,6 +541,14 @@ class CardsController < ApplicationController
     broadcast_list_card_count(@card.list)
 
     respond_to do |format|
+      # From inside the card (Trello): stay on it, now showing the archived
+      # banner. The board tile still goes away by the broadcast above.
+      if params[:from_modal].present?
+        format.turbo_stream do
+          reload_card_for_modal!
+          render turbo_stream: turbo_stream.replace("modal", template: "cards/show")
+        end
+      end
       format.html { redirect_to board_path(@card.list.board) }
     end
   end
@@ -687,6 +695,12 @@ class CardsController < ApplicationController
     # both of which live inside that container.
     broadcast_card_insert(@card)
     broadcast_list_card_count(@card.list)
+
+    # From the archived card's own banner or menu: stay on the card.
+    if params[:from_modal].present? && request.format.turbo_stream?
+      reload_card_for_modal!
+      return render turbo_stream: turbo_stream.replace("modal", template: "cards/show")
+    end
 
     # If the request came from the archive page, return there so the
     # user can keep restoring cards. Otherwise back to the board.

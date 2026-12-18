@@ -403,9 +403,30 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   test "modal has exactly one archive control, inside the header's card-actions menu" do
     get card_url(@card), headers: MODAL_FRAME
     assert_response :success
-    assert_select "#card_actions_menu form[action=?]", archive_card_path(@card), count: 1
-    assert_select "form[action=?]", archive_card_path(@card), count: 1
+    # from_modal: the archive re-renders this modal with the archived banner
+    # rather than leaving the card (Trello).
+    assert_select "#card_actions_menu form[action=?]", archive_card_path(@card, from_modal: true), count: 1
+    assert_select "form[action^=?]", archive_card_path(@card), count: 1
     assert_select "button[aria-label=?]", "Card actions", count: 1
+  end
+
+  test "an archived card's modal shows the archived banner with Send to board and Delete" do
+    @card.archive!
+    get card_url(@card), headers: MODAL_FRAME
+
+    assert_response :success
+    assert_select "div", text: /This card is archived\./
+    assert_select "form[action=?]", unarchive_card_path(@card, from_modal: true), minimum: 1
+    assert_select "form[action=?]", card_path(@card), minimum: 1
+    assert_select "form[action^=?]", archive_card_path(@card), count: 0
+  end
+
+  test "archiving from the modal re-renders the modal instead of leaving the card" do
+    patch archive_card_url(@card, from_modal: true), as: :turbo_stream
+
+    assert_response :success
+    assert_match(/<turbo-stream action="replace" target="modal"/, response.body)
+    assert_match(/This card is archived\./, response.body)
   end
 
   test "modal quick-add row (Checklist, Location, Attachment) lives in the left column" do

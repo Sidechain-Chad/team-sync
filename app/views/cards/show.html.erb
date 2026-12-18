@@ -126,19 +126,22 @@
                   <i class="fa-solid fa-copy w-4 text-center" aria-hidden="true"></i> Copy Card
                 </button>
 
-                <%# data-turbo-frame="_top" breaks this form out of the
-                    enclosing "modal" frame so the redirect performs a full
-                    top-level visit — same escape hatch as other modal
-                    actions that leave the card. Without it, Turbo
-                    scopes the response to the "modal" frame and logs a
-                    console warning when it can't find a matching (non-empty)
-                    frame in the redirected board page. No confirm: archiving is
-                    reversible, and Trello archives on the click. %>
-                <%= button_to archive_card_path(@card),
-                    method: :patch,
-                    class: "w-full text-left bg-surface-0 hover:bg-warn-100 hover:text-warn-700 text-ink-700 px-4 py-2.5 text-sm font-medium transition flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-inset",
-                    form: { data: { turbo_frame: "_top" } } do %>
-                  <i class="fa-solid fa-box-archive w-4 text-center" aria-hidden="true"></i> Archive Card
+                <%# Trello: archiving from the card keeps it open, showing the
+                    archived banner (CardsController#archive's from_modal
+                    branch re-renders this modal). No confirm: archiving is
+                    reversible. Once archived, the same slot sends it back. %>
+                <% if @card.archived? %>
+                  <%= button_to unarchive_card_path(@card, from_modal: true),
+                      method: :patch,
+                      class: "w-full text-left bg-surface-0 hover:bg-surface-200 text-ink-700 px-4 py-2.5 text-sm font-medium transition flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-inset" do %>
+                    <i class="fa-solid fa-rotate-left w-4 text-center" aria-hidden="true"></i> Send to board
+                  <% end %>
+                <% else %>
+                  <%= button_to archive_card_path(@card, from_modal: true),
+                      method: :patch,
+                      class: "w-full text-left bg-surface-0 hover:bg-warn-100 hover:text-warn-700 text-ink-700 px-4 py-2.5 text-sm font-medium transition flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-inset" do %>
+                    <i class="fa-solid fa-box-archive w-4 text-center" aria-hidden="true"></i> Archive Card
+                  <% end %>
                 <% end %>
               </div>
 
@@ -202,6 +205,22 @@
         <%# --- LEFT COLUMN --- %>
         <div class="p-8 overflow-y-auto lg:border-r border-line">
           <div class="space-y-8">
+
+            <%# Trello's archived banner: the card stays viewable, with the
+                two ways out. Delete is permanent, so it confirms. %>
+            <% if @card.archived? %>
+              <div class="flex flex-wrap items-center gap-3 rounded-md bg-warn-100 text-warn-700 px-4 py-3 text-sm font-semibold">
+                <i class="fa-solid fa-box-archive" aria-hidden="true"></i>
+                <span class="flex-1">This card is archived.</span>
+                <%= button_to "Send to board", unarchive_card_path(@card, from_modal: true),
+                    method: :patch,
+                    class: "bg-surface-0 hover:bg-surface-200 text-ink-700 px-3 py-1.5 rounded text-sm font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
+                <%= button_to "Delete", card_path(@card),
+                    method: :delete,
+                    form: { data: { turbo_confirm: "Delete this card? Everything on it goes too, and there is no undo.", turbo_frame: "_top" } },
+                    class: "bg-danger-600 hover:opacity-90 text-white px-3 py-1.5 rounded text-sm font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
+              </div>
+            <% end %>
 
             <%# 1. Title + complete-toggle (Trello position: left of the title) %>
             <div class="flex items-start gap-4">

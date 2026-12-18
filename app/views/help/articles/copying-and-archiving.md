@@ -18,11 +18,11 @@ Open the board menu and choose **Copy board**. TeamSync copies the board's lists
 
 ## Archive a card
 
-Open the card, click `⋯`, and choose **Archive Card**. An archived card disappears from its list and from the board, but the record isn't deleted.
+Open the card, click `⋯`, and choose **Archive Card**, or press `c` with the card open or under your mouse. An archived card disappears from its list and from the board, but the record isn't deleted. If you archived it from inside the card, the card stays open with a **This card is archived** banner, so you can change your mind straight away.
 
 ## Restore an archived card
 
-Open the board menu and choose **Archived items**. Find the card and click **Restore**. It goes back to its original list.
+Open the board menu and choose **Archived items**. Find the card and click **Restore**. It goes back to its original list. From an archived card itself (opened from the archive, a notification or a link), click **Send to board** in its banner, or **Delete** to remove it for good.
 
 ## Permanently delete an archived card
 
