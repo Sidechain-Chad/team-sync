@@ -20,6 +20,6 @@ Open the card and, under **Members**, click the **+** button. The picker splits 
 
 ## Remove a member from a card
 
-Click their avatar under **Members** on the open card, or use the same picker. Either way, this only removes them from the card, not from the board.
+Click their avatar under **Members** on the card. A small profile card opens with their name; click **Remove from card**. You can also open the **+** picker and click them under **Card members**.
 
-Board membership and card membership are two different lists. Being on the board doesn't put you on every card, and being on a card doesn't require any special role beyond ordinary board membership. Every member of a board has the same permissions on it; only the board's creator is treated differently, and only for closing, reopening, deleting the board, and managing who's on it.
+This only removes them from the card, not from the board. Board membership and card membership are two different lists. Being on the board doesn't put you on every card, and being on a card doesn't require any special role beyond ordinary board membership. Every member of a board has the same permissions on it; only the board's creator is treated differently, and only for closing, reopening, deleting the board, and managing who's on it.
