@@ -1,5 +1,6 @@
 class CardsController < ApplicationController
   include BroadcastsCardUpdates
+  include BoardPage
 
   before_action :authenticate_user!
   before_action :set_card, only: [:show, :edit, :update, :destroy, :move, :copy, :edit_description, :update_description, :edit_title, :update_title, :archive, :unarchive, :toggle_complete, :toggle_watch]
@@ -17,8 +18,20 @@ class CardsController < ApplicationController
                         )
                         .find(params[:id])
 
-    @feed = (@card.comments + @card.activities).sort_by(&:created_at).reverse
     resolve_return_to!
+
+    # Opened directly (address bar, shared link, reload, Back/Forward without
+    # a cached page) rather than into the modal frame: answer with the card's
+    # BOARD page, whose layout modal frame then loads this same URL as a frame
+    # request. Trello: a card URL always shows the card over its board. It
+    # used to render the modal over an empty page.
+    unless turbo_frame_request?
+      prepare_board_page(@card.list.board)
+      @open_card_src = card_path(@card, request.query_parameters.slice("return_to", "sort"))
+      return render "boards/show"
+    end
+
+    @feed = (@card.comments + @card.activities).sort_by(&:created_at).reverse
   end
 
   def edit

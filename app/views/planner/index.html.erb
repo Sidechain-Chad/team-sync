@@ -144,7 +144,7 @@
                   <% segment = planner_segment(card, day) %>
                   <% shows_title = planner_segment_shows_title?(card, day) %>
                   <%= link_to card_path(card),
-                      data: { turbo_frame: "modal", planner_segment: segment, planner_lane: lane_index },
+                      data: { turbo_frame: "modal", turbo_action: "advance", planner_segment: segment, planner_lane: lane_index },
                       class: "block text-[11px] leading-tight px-1.5 py-1 truncate hover:opacity-80 transition-opacity cursor-pointer #{planner_chip_or_bar_classes(card, day)}",
                       title: "#{card.title} — #{card.list.board.name} · #{card.start_date.strftime('%b %-d')}–#{card.due_date.strftime('%b %-d')}#{card.location? ? " · #{card.location_name}" : ''}" do %>
                     <% if shows_title %>
@@ -167,7 +167,7 @@
 
               <% point_cards.each do |card| %>
                 <%= link_to card_path(card),
-                    data: { turbo_frame: "modal" },
+                    data: { turbo_frame: "modal", turbo_action: "advance" },
                     class: "block text-[11px] leading-tight px-1.5 py-1 truncate hover:opacity-80 transition-opacity cursor-pointer #{planner_chip_or_bar_classes(card, day)}",
                     title: "#{card.title} — #{card.list.board.name}#{card.date_range? ? " · #{card.start_date.strftime('%b %-d')}–#{card.due_date.strftime('%b %-d')}" : ''}#{card.location? ? " · #{card.location_name}" : ''}" do %>
                   <% if card.location? %>

@@ -12,6 +12,11 @@ module ActiveSupport
 
     # Add more helper methods to be used by all tests here...
 
+    # What the browser sends when a card link loads into the modal frame.
+    # Without it, CardsController#show answers with the card's whole BOARD page
+    # (a card URL opened directly), not the modal markup.
+    MODAL_FRAME = { "Turbo-Frame" => "modal" }.freeze
+
     # Counts SQL queries executed inside the block, excluding schema/
     # transaction chatter.
     def count_queries(&block)

@@ -1,4 +1,6 @@
 class BoardsController < ApplicationController
+  include BoardPage
+
   before_action :authenticate_user!
   before_action :set_board, only: [:show, :edit, :update, :archive, :activity, :map]
   # Closing/reopening a board is owner-only, the same policy #destroy uses — a
@@ -35,27 +37,7 @@ class BoardsController < ApplicationController
   end
 
   def show
-    # Preload the header's member-strip avatars onto the already-loaded
-    # @board — a fixed cost (owner + members, independent of card count),
-    # not a per-card N+1 like the includes below.
-    ActiveRecord::Associations::Preloader.new(
-      records: [@board],
-      associations: { user: { avatar_attachment: :blob }, members: { avatar_attachment: :blob } }
-    ).call
-
-    # Eager-load everything the board view needs so each card on the page
-    # doesn't fire its own queries for labels, members, checklist items, etc.
-    # Comments aren't loaded here — the card partial only needs the count,
-    # which reads from Card#comments_count (a counter cache), not the rows.
-    @lists = @board.lists
-                   .includes(active_cards: Card::BOARD_PAGE_INCLUDES)
-                   .order(:position)
-
-    # Stash the most recently viewed board id in session. The planner
-    # uses this to offer a "back to <board>" link, since /planner has no
-    # inherent board context of its own.
-    session[:last_board_id] = @board.id
-    track_recent_board(@board)
+    prepare_board_page(@board)
   end
 
   def archive
@@ -331,19 +313,6 @@ class BoardsController < ApplicationController
   # is fully determined and identical across requests.
   def feed_sort_key(row)
     [row.created_at, row.class.name, row.id]
-  end
-
-  RECENT_BOARDS_LIMIT = 6
-
-  # Session-scoped LRU of recently visited board ids, most-recent first.
-  # Per-browser and cleared on logout — acceptable for now. If cross-device
-  # recency is ever wanted, upgrade path is a `board_visits` table instead
-  # of this session list.
-  def track_recent_board(board)
-    ids = session[:recent_board_ids] || []
-    ids = ids.reject { |id| id == board.id }
-    ids.unshift(board.id)
-    session[:recent_board_ids] = ids.first(RECENT_BOARDS_LIMIT)
   end
 
   # Starred section for #index and #toggle_favorite. One definition so the two

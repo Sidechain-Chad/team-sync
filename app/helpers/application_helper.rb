@@ -1,4 +1,12 @@
 module ApplicationHelper
+  # True on the board canvas: BoardsController#show, and a card URL opened
+  # directly, which CardsController#show answers with the same board page
+  # (card modal on top, Trello-style). Use this rather than checking
+  # controller_name/action_name, which would miss the second case.
+  def board_page?
+    @board_page || (controller_name == "boards" && action_name == "show")
+  end
+
   # The value for <html data-theme="...">, resolved SERVER-SIDE so the correct
   # theme is in the first byte of the response. Doing this in JS instead is the
   # classic dark-mode flash: the browser paints the light palette, then a script

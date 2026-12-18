@@ -47,10 +47,13 @@
       <%= yield %>
     </main>
 
-    <% if controller_name == "boards" && %w[show map].include?(action_name) %>
+    <% if board_page? || (controller_name == "boards" && action_name == "map") %>
       <%= render "shared/bottom_nav" %>
     <% end %>
 
-    <%= turbo_frame_tag "modal", target: "_top", data: { controller: "modal", action: "turbo:before-render@document->modal#close" } %>
+    <%# @open_card_src is set when a card URL is opened directly
+        (CardsController#show renders the board page): the frame then loads
+        that card straight away, so the card appears over its board. %>
+    <%= turbo_frame_tag "modal", src: @open_card_src, target: "_top", data: { controller: "modal", action: "turbo:before-render@document->modal#close" } %>
   </body>
 </html>

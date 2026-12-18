@@ -151,7 +151,7 @@ export default class extends Controller {
             ${c.meta ? `<div class="text-xs text-ink-500 mb-0.5">${this.escape(c.meta)}</div>` : ""}
             <div class="font-semibold text-sm text-ink-700 mb-1">${this.escape(c.title)}</div>
             ${c.address ? `<div class="text-xs text-ink-500 mb-2">${this.escape(c.address)}</div>` : ""}
-            <a href="${c.url}" data-turbo-frame="modal"
+            <a href="${c.url}" data-turbo-frame="modal" data-turbo-action="advance"
                class="text-xs text-brand-600 hover:text-brand-700 font-medium">Open card &rarr;</a>
           </div>
         `)

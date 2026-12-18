@@ -100,7 +100,7 @@
     <%# ============ COVER IMAGE (separate link) ============ %>
     <% if (cover_url = card_cover_url(card)) %>
       <%= link_to card_path(card),
-          data: { turbo_frame: "modal" },
+          data: { turbo_frame: "modal", turbo_action: "advance" },
           class: "block bg-surface-200" do %>
         <%= image_tag cover_url, class: "w-full h-[100px] object-cover block", loading: "lazy" %>
       <% end %>
@@ -112,7 +112,7 @@
       <%# Labels + due (separate link) %>
       <% if card.labels.any? || card.due_date.present? %>
         <%= link_to card_path(card),
-            data: { turbo_frame: "modal" },
+            data: { turbo_frame: "modal", turbo_action: "advance" },
             class: "block no-underline text-inherit mb-2" do %>
           <div class="flex flex-wrap gap-1">
             <%= render "cards/label_pills", card: card %>
@@ -180,7 +180,7 @@
 
       <%# Description + bottom strip (separate link) %>
       <%= link_to card_path(card),
-          data: { turbo_frame: "modal" },
+          data: { turbo_frame: "modal", turbo_action: "advance" },
           class: "block no-underline text-inherit" do %>
 
         <% if card.description.present? %>

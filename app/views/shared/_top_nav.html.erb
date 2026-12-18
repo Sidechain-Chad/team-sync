@@ -167,7 +167,7 @@
             dispatches a window CustomEvent the board-canvas element picks
             up via its own data-action (shortcuts:open@window->keyboard#openHelp);
             no second copy of the overlay, no new toggle logic. %>
-        <% if controller_name == "boards" && action_name == "show" %>
+        <% if board_page? %>
           <button type="button"
                   data-controller="shortcuts-launcher"
                   data-action="click->dropdown#close click->shortcuts-launcher#open"

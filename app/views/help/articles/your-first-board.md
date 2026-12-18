@@ -27,7 +27,9 @@ Click **Add a card** at the bottom of any list. Type a title and press Enter, or
 
 ## Open a card
 
-Click anywhere on a card except its title or the small controls at the edges. This opens the card modal: the full detail view where you set dates, add labels, write a description, and everything else. See [Creating and editing cards](/help/creating-and-editing-cards) for what's in there.
+Click anywhere on a card except the small controls that appear at its top-right corner. This opens the card modal: the full detail view where you set dates, add labels, write a description, and everything else. See [Creating and editing cards](/help/creating-and-editing-cards) for what's in there.
+
+While a card is open, the address bar shows the card's own link. Copy it to share or bookmark the card: opening it shows the card over its board. Your browser's Back button closes the card again.
 
 ## Move things around
 

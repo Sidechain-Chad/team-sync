@@ -52,7 +52,7 @@
                     this row represents (starts / in progress / due) — nil, and so
                     omitted, for a point. %>
                 <%= link_to card_path(card),
-                    data: { turbo_frame: "modal", agenda_role: planner_agenda_role(card, day) },
+                    data: { turbo_frame: "modal", turbo_action: "advance", agenda_role: planner_agenda_role(card, day) },
                     class: "block p-2 rounded bg-surface-0 border border-line hover:border-ink-300 hover:bg-surface-50 transition group" do %>
                   <div class="flex items-start gap-2">
                     <%# Color stripe from first label (or gray if none) %>
