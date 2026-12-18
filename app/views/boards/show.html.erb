@@ -20,6 +20,8 @@
      <% if bg_url %>style="background-image: linear-gradient(rgba(0,0,0,.28), rgba(0,0,0,.28)), url('<%= bg_url %>'); background-size: cover; background-position: center; background-attachment: fixed;"<% end %>
      data-controller="board-filter keyboard"
      data-board-filter-user-id-value="<%= current_user.id %>"
+     data-keyboard-user-id-value="<%= current_user.id %>"
+     data-keyboard-labels-value="<%= @board.labels.sort_by(&:id).map { |l| { id: l.id, color: l.color } }.to_json %>"
      data-action="shortcuts:open@window->keyboard#openHelp">
 
   <%# ===== BOARD HEADER ===== Trello-style title + action cluster.

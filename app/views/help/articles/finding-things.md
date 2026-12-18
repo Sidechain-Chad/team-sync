@@ -16,14 +16,18 @@ Filtering only changes what's visible on screen; nothing about the cards changes
 
 ## Keyboard shortcuts
 
-Press `?` on a board to see the full list. The ones worth knowing without looking it up:
+Press `?` on a board to see the full list. They follow Trello's: card shortcuts act on the card under your mouse pointer, or the card you've selected with the arrow keys, or the card you have open.
 
-- `/` focuses search.
-- `f` opens the filter popover.
-- Arrow keys move a focus ring between cards, within a list or across to the next one.
-- `Enter` opens the focused card.
-- `n` adds a card to the focused list.
-- `c` archives the focused card.
-- `Esc` closes whichever is open on top: the shortcuts overlay first, then the filter popover, then the card modal. Inside an open card, if you're typing in a field, the first `Esc` only leaves that field (a title edit is discarded, a description is kept as a draft); press it again to close the card.
+- `/` focuses search, and `b` opens the board switcher.
+- `f` opens the filter with its keyword field focused; `q` shows only your cards and `x` clears every filter.
+- Arrow keys (or `j` and `k`) select cards, within a list or across to the next one. `Enter` opens the selected card.
+- `n` opens a new card right after the selected one. `e` edits its title.
+- `Space` assigns or unassigns you. `l`, `m` and `d` open the card at its labels, members or due date.
+- Number keys `1` to `0` toggle the label of that colour: green, yellow, orange, red, purple, blue, sky, lime, pink, black.
+- `s` watches or unwatches the card. `c` archives it.
+- `,` and `.` move the card to the bottom of the list on its left or right; `<` and `>` move it to the top.
+- `;` shows or hides label names on the board.
+- In an open card, the left and right arrows open the previous and next card in the list, `t` edits the title and `-` adds a checklist.
+- `Esc` closes whichever is open on top: the shortcuts overlay first, then a popover or the filter, then the card. Inside an open card, if you're typing in a field, the first `Esc` only leaves that field (a title edit is discarded, a description is kept as a draft); press it again to close the card.
 
 Shortcuts only work on the board screen. They're not active on the planner, the map, or account pages.
