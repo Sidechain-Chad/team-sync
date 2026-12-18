@@ -26,7 +26,7 @@ Press `?` on a board to see the full list. They follow Trello's: card shortcuts 
 - Number keys `1` to `0` toggle the label of that colour: green, yellow, orange, red, purple, blue, sky, lime, pink, black.
 - `s` watches or unwatches the card. `c` archives it.
 - `,` and `.` move the card to the bottom of the list on its left or right; `<` and `>` move it to the top.
-- `;` shows or hides label names on the board.
+- `;` shows or hides label names on the board. Clicking any label on a card tile does the same.
 - In an open card, the left and right arrows open the previous and next card in the list, `t` edits the title and `-` adds a checklist.
 - `Esc` closes whichever is open on top: the shortcuts overlay first, then a popover or the filter, then the card. Inside an open card, if you're typing in a field, the first `Esc` only leaves that field (a title edit is discarded, a description is kept as a draft); press it again to close the card.
 

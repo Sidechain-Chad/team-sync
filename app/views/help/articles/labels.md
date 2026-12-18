@@ -10,6 +10,8 @@ Every new board starts with ten labels, one per color, unnamed until you rename 
 
 Open the card, and under **Labels** click the **+** button. Pick any existing label from the list to attach it. Click it again to remove it.
 
+
+Inside an open card you can also click one of its labels to open the same picker, and click its due date to open **Dates**.
 ## Rename a label or give it a color name
 
 In the same label picker, click the pencil next to a label to edit its name and color. Unnamed labels still work as filters and still show as colored pills; naming them just makes them easier to tell apart at a glance.

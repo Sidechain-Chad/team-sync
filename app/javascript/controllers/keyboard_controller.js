@@ -50,6 +50,17 @@ export default class extends Controller {
     this.element.addEventListener("mouseleave", this.boundClearHover)
 
     this.element.classList.toggle("labels-collapsed", localStorage.getItem(LABELS_COLLAPSED_KEY) === "1")
+
+    // Trello: clicking a label on a tile toggles label names (like `;`)
+    // rather than opening the card. Capture phase, so the tile's link (and
+    // Turbo) see a prevented click.
+    this.boundLabelClick = (event) => {
+      if (!event.target.closest?.("#board_lists [data-label-pill]")) return
+      event.preventDefault()
+      event.stopPropagation()
+      this.toggleLabelNames()
+    }
+    this.element.addEventListener("click", this.boundLabelClick, true)
   }
 
   disconnect() {
@@ -57,6 +68,7 @@ export default class extends Controller {
     this.element.removeEventListener("mouseover", this.boundTrackHover)
     this.element.removeEventListener("mouseleave", this.boundClearHover)
     document.removeEventListener("mousemove", this.boundClearSticky)
+    this.element.removeEventListener("click", this.boundLabelClick, true)
   }
 
   // Ids, not elements: tiles are replaced by broadcasts all the time.

@@ -501,7 +501,9 @@
                 <div class="relative flex items-center gap-1 flex-wrap">
 
                   <%# Existing label pills %>
-                  <div id="card_labels_pills_<%= @card.id %>" class="flex flex-wrap gap-1">
+                  <div id="card_labels_pills_<%= @card.id %>" class="flex flex-wrap gap-1 cursor-pointer"
+                       data-controller="picker-proxy" data-picker-proxy-button-value="Add labels"
+                       data-action="click->picker-proxy#open">
                     <%= render "cards/label_pills", card: @card %>
                   </div>
 
@@ -553,7 +555,10 @@
                 <div class="flex items-center gap-2">
 
                   <%# Existing pill (or "None" placeholder) %>
-                  <%= render "cards/due_pill_frame", card: @card %>
+                  <div class="cursor-pointer" data-controller="picker-proxy" data-picker-proxy-button-value="Set due date"
+                       data-action="click->picker-proxy#open">
+                    <%= render "cards/due_pill_frame", card: @card %>
+                  </div>
 
                   <%# Picker dropdown %>
                   <div data-controller="dropdown" data-dropdown-float-value="true" data-action="click@window->dropdown#hide">
