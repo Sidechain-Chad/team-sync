@@ -16,17 +16,18 @@
 #   * Assumes an empty database (`db:reset`). The cleanup below only exists so
 #     a bare `db:seed` on a dirty database is also repeatable.
 #
-# BOARD after_create CALLBACKS: Board seeds ten default labels and three default
-# lists ("To Do"/"Doing"/"Done") on create. Both are deliberate app behaviour, so
-# this file works WITH them:
-#   * Labels — the default ten (colour, no name) are kept on every board; three
-#     boards rename a few of them, so both named and unnamed labels are
-#     exercised in the picker.
-#   * Lists — kept as-is on the boards where "To Do/Doing/Done" is genuinely what
-#     we want (Design System, Q2 Retrospective, Personal Errands); explicitly
-#     destroyed and replaced on the boards that need a specific pipeline
-#     (Product Launch, Marketing Site). Same `lists.destroy_all` dance
-#     Board#copy_to does for the same reason.
+# BOARD after_create CALLBACK: Board seeds ten default labels on create
+# (deliberate app behaviour). The default ten (colour, no name) are kept on
+# every board; three boards rename a few of them, so both named and unnamed
+# labels are exercised in the picker.
+#
+# Lists: new boards start EMPTY (Trello behaviour), so every board's lists are
+# created here — "To Do/Doing/Done" (to_do_doing_done) where that's genuinely
+# what we want (Design System, Q2 Retrospective, Personal Errands), a specific
+# pipeline on Product Launch and Marketing Site.
+def to_do_doing_done(board)
+  ["To Do", "Doing", "Done"].each_with_index.map { |name, i| board.lists.create!(name: name, position: i + 1) }
+end
 
 # ---------------------------------------------------------------------------
 # Attachment guard
@@ -137,8 +138,7 @@ launch_labels = launch.labels.index_by(&:color)
 end
 label = ->(color) { launch_labels[color] }
 
-# Custom pipeline — the default To Do/Doing/Done isn't the structure we want.
-launch.lists.destroy_all
+# Custom pipeline rather than To Do/Doing/Done.
 backlog  = launch.lists.create!(name: "Backlog",     position: 1)
 design   = launch.lists.create!(name: "Design",      position: 2)
 progress = launch.lists.create!(name: "In Progress", position: 3, card_limit: 3) # deliberately OVER limit below
@@ -330,7 +330,7 @@ design_system = Board.create!(name: "Design System", user: demo)
 design_system.board_users.create!(user: grace)
 BoardFavorite.create!(board: design_system, user: demo)
 
-ds_todo, ds_doing, ds_done = design_system.lists.order(:position).to_a # "To Do" / "Doing" / "Done"
+ds_todo, ds_doing, ds_done = to_do_doing_done(design_system)
 ds_labels = design_system.labels.index_by(&:color)
 ds_labels["orange"].update!(name: "Component")
 ds_labels["lime"].update!(name: "Docs")
@@ -362,7 +362,6 @@ puts "Creating board: Marketing Site (owned by Grace, shared with demo)..."
 marketing = Board.create!(name: "Marketing Site", user: grace)
 [demo, ada].each { |u| marketing.board_users.create!(user: u) }
 
-marketing.lists.destroy_all
 mk_ideas   = marketing.lists.create!(name: "Ideas",     position: 1)
 mk_writing = marketing.lists.create!(name: "Writing",   position: 2)
 mk_live    = marketing.lists.create!(name: "Published", position: 3)
@@ -407,7 +406,7 @@ Comment.create!(card: mk_case, user: grace,
 # ===========================================================================
 puts "Creating board: Q2 Retrospective (closed)..."
 retro = Board.create!(name: "Q2 Retrospective", user: demo)
-retro_todo, retro_doing, retro_done = retro.lists.order(:position).to_a # keeps the defaults
+retro_todo, retro_doing, retro_done = to_do_doing_done(retro)
 Card.create!(list: retro_todo,  title: "What should we stop doing?",
              description: "Collected from the team survey.")
 Card.create!(list: retro_doing, title: "Action: shorten the release checklist",
@@ -423,7 +422,7 @@ retro.close!
 # ===========================================================================
 puts "Creating board: Personal Errands..."
 errands = Board.create!(name: "Personal Errands", user: demo)
-er_todo, er_doing, _er_done = errands.lists.order(:position).to_a # keeps the defaults
+er_todo, er_doing, _er_done = to_do_doing_done(errands)
 Card.create!(list: er_todo,  title: "Renew domain registration", due_date: NEXT_WEEK)
 Card.create!(list: er_todo,  title: "Book dentist")
 Card.create!(list: er_doing, title: "Replace laptop battery",
