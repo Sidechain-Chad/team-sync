@@ -23,6 +23,23 @@ class AttachmentsController < ApplicationController
     end
   end
 
+  # Trello's Make cover / Remove cover. Re-renders the modal (the attachment
+  # list shows which image is the cover) and broadcasts the tile, whose cover
+  # image changes for everyone.
+  def make_cover
+    @card = current_user.all_cards.find(params[:card_id])
+    attachment = @card.attachments.find(params[:id])
+    @card.update!(cover_attachment_id: attachment.id, cover_removed: false) if attachment.image?
+    cover_changed
+  end
+
+  def remove_cover
+    @card = current_user.all_cards.find(params[:card_id])
+    @card.attachments.find(params[:id]) # scope check: it must be this card's
+    @card.update!(cover_attachment_id: nil, cover_removed: true)
+    cover_changed
+  end
+
   def destroy
     # Scope through current_user.all_cards so users can't pass an
     # attachment id from a different user's board.
@@ -59,4 +76,24 @@ class AttachmentsController < ApplicationController
   # No double render: neither action's own response includes the board tile
   # (#create returns JSON for the tiptap editor, #destroy removes one attachment
   # row).
+  private
+
+  def cover_changed
+    broadcast_card_update
+    reload_card_for_modal!
+    render turbo_stream: turbo_stream.replace("modal", template: "cards/show")
+  end
+
+  # Same eager load as CardsController#reload_card_for_modal! — the modal
+  # template needs the card's board, labels, members, checklists and feed.
+  def reload_card_for_modal!
+    @card = current_user.all_cards
+                        .includes(:labels, { members: { avatar_attachment: :blob } },
+                                  { list: { board: [:labels, { members: { avatar_attachment: :blob } }, { user: { avatar_attachment: :blob } }] } },
+                                  { checklists: :checklist_items },
+                                  { comments: { user: { avatar_attachment: :blob } } },
+                                  { activities: { user: { avatar_attachment: :blob } } })
+                        .find(@card.id)
+    @feed = (@card.comments + @card.activities).sort_by(&:created_at).reverse
+  end
 end

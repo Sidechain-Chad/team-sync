@@ -264,7 +264,16 @@ class Card < ApplicationRecord
         copy.label_ids = label_map ? label_ids.filter_map { |id| label_map[id] } : label_ids
       end
       copy.member_ids = member_ids if keep[:members]
-      copy.attachments.attach(attachments.map(&:blob)) if attachments.attached?
+      if attachments.attached?
+        copy.attachments.attach(attachments.map(&:blob))
+        # Same cover on the copy: the copied attachment sharing the cover's blob.
+        if cover_removed?
+          copy.update_column(:cover_removed, true)
+        elsif (cover = cover_image)
+          copied_cover = copy.attachments_attachments.reload.find { |att| att.blob_id == cover.blob_id }
+          copy.update_column(:cover_attachment_id, copied_cover.id) if copied_cover
+        end
+      end
 
       (keep[:checklists] ? checklists : []).each do |checklist|
         copied_checklist = copy.checklists.create!(title: checklist.title)
@@ -336,12 +345,25 @@ class Card < ApplicationRecord
     days.uniq.sort
   end
 
-  # Returns the first attached image, used as the card cover on the board.
-  # Skips non-image attachments (PDFs, docs etc.) so a non-image first attachment
-  # doesn't suppress the cover from a later image.
+  # The card's cover (Trello). Make cover pins an image (cover_attachment_id);
+  # Remove cover means none (cover_removed); otherwise the first image is the
+  # cover, as it always was. Resolved in Ruby against the (board-page
+  # eager-loaded) attachments, so no query per tile. A pinned attachment that
+  # has since been deleted falls back to the first image.
   def cover_image
-    return nil unless attachments.attached?
-    attachments.find { |att| att.image? }
+    return nil if cover_removed? || !attachments.attached?
+
+    images = attachments.select(&:image?)
+    images.find { |att| att.id == cover_attachment_id } || images.first
+  end
+
+  # Trello: after Remove cover, the next image uploaded becomes the cover.
+  # Called by CardAttachmentService with the attachments it just added.
+  def adopt_cover_from!(new_attachments)
+    return unless cover_removed?
+
+    image = new_attachments.find(&:image?)
+    update_columns(cover_attachment_id: image.id, cover_removed: false) if image
   end
 
   private

@@ -112,7 +112,13 @@ Rails.application.routes.draw do
     resources :checklists, only: [:create, :edit, :update, :destroy] do
       resources :checklist_items, only: [:create, :edit, :update, :destroy]
     end
-    resources :attachments, only: [:create, :destroy]
+    resources :attachments, only: [:create, :destroy] do
+      # Trello: Make cover / Remove cover on an image attachment.
+      member do
+        patch :make_cover
+        patch :remove_cover
+      end
+    end
 
     member do
       patch :move

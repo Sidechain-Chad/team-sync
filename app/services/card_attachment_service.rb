@@ -65,6 +65,10 @@ class CardAttachmentService
     fresh = @card.attachments.order(created_at: :desc).limit(@files.size).to_a
     fresh.each { |att| @card.log_activity(@user, "added_attachment", att.filename.to_s) }
 
+    # Oldest first, so of several images uploaded together the first becomes
+    # the cover (Trello), and only if the card has none.
+    @card.adopt_cover_from!(fresh.reverse)
+
     Result.new(success?: true, attachments: fresh, error: nil)
   end
 

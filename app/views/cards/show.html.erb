@@ -644,6 +644,7 @@
                   <h3 class="font-bold text-lg text-ink-700">Attachments</h3>
                 </div>
                 <div class="space-y-3">
+                  <% cover = @card.cover_image %>
                   <% @card.attachments.each do |attachment| %>
                     <div id="<%= dom_id(attachment) %>" class="flex items-center gap-3 group">
                       <div class="h-20 w-28 bg-surface-200 rounded flex items-center justify-center overflow-hidden shrink-0">
@@ -654,11 +655,29 @@
                         <% end %>
                       </div>
                       <div class="flex flex-col">
-                        <span class="text-sm font-bold text-ink-700"><%= attachment.filename %></span>
-                        <div class="flex items-center gap-2 text-xs text-ink-500">
+                        <span class="text-sm font-bold text-ink-700">
+                          <%= attachment.filename %>
+                          <% if attachment == cover %>
+                            <span data-cover-badge class="ml-1 align-middle text-[10px] font-semibold uppercase tracking-wide bg-surface-200 text-ink-500 px-1.5 py-0.5 rounded">Cover</span>
+                          <% end %>
+                        </span>
+                        <div class="flex flex-wrap items-center gap-2 text-xs text-ink-500">
                           <span>Added <%= time_ago_in_words(attachment.created_at) %> ago</span>
                           <span>•</span>
                           <%= link_to "Download", rails_blob_path(attachment, disposition: "attachment"), class: "underline hover:text-ink-700" %>
+                          <%# Trello: an image can be made the card's cover, or stop being it. %>
+                          <% if attachment.image? %>
+                            <span>•</span>
+                            <% if attachment == cover %>
+                              <%= button_to "Remove cover", remove_cover_card_attachment_path(@card, attachment), method: :patch,
+                                  form: { class: "inline-block m-0" },
+                                  class: "text-xs text-ink-500 hover:text-ink-700 bg-transparent border-0 cursor-pointer underline p-0 m-0" %>
+                            <% else %>
+                              <%= button_to "Make cover", make_cover_card_attachment_path(@card, attachment), method: :patch,
+                                  form: { class: "inline-block m-0" },
+                                  class: "text-xs text-ink-500 hover:text-ink-700 bg-transparent border-0 cursor-pointer underline p-0 m-0" %>
+                            <% end %>
+                          <% end %>
                           <span>•</span>
                           <%= button_to card_attachment_path(@card, attachment),
                               method: :delete,
