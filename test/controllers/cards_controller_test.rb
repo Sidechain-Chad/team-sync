@@ -1696,17 +1696,19 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_select "turbo-frame##{TILE_TITLE_FRAME.call(@card)} h4", text: @card.title
   end
 
-  test "the tile's pencil enters inline rename rather than opening the modal" do
+  # Trello: the tile's pencil opens the quick card editor (cards/quick_edit,
+  # loaded into the board page's quick_edit frame).
+  test "the tile's pencil opens the quick editor" do
     get board_url(@board_one)
 
     assert_response :success
-    assert_select "a[href=?][data-turbo-frame=?]",
-                  edit_title_card_path(@card, context: "tile"),
-                  TILE_TITLE_FRAME.call(@card)
-    assert_select "a[aria-label=?]", "Rename card"
-    # The old redundant "Edit card" pencil (which just opened the modal, the
-    # same as clicking the card body) is gone.
-    assert_select "a[aria-label=?]", "Edit card", count: 0
+    assert_select "a[href=?][data-turbo-frame=?][aria-label=?]",
+                  quick_edit_card_path(@card), "quick_edit", "Edit card"
+  end
+
+  test "the quick editor is a 404 for a card you can't see" do
+    get quick_edit_card_url(cards(:two))
+    assert_response :not_found
   end
 
   # --- `moved` and `archived` notifications ---

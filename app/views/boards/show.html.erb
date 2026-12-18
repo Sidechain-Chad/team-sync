@@ -277,5 +277,7 @@
 
   <%# Trello-style side panel (Archived items). Empty until opened. %>
   <%= turbo_frame_tag "board_panel" %>
+  <%# Trello's quick card editor (tile pencil / `e`). Empty until opened. %>
+  <%= turbo_frame_tag "quick_edit" %>
   <%= render "boards/shortcuts_overlay" %>
 </div>

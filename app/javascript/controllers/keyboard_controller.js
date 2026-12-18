@@ -145,7 +145,7 @@ export default class extends Controller {
         break
       case "e":
         event.preventDefault()
-        this.activeCardFrame()?.querySelector('a[aria-label="Rename card"]')?.click()
+        this.activeCardFrame()?.querySelector('a[aria-label="Edit card"]')?.click()
         break
       case "ArrowLeft":
         event.preventDefault()
@@ -414,6 +414,14 @@ export default class extends Controller {
   // ---- Esc: close the top-most thing ----
 
   handleEscape(event) {
+    const quickEdit = document.getElementById("quick_edit")
+    if (quickEdit?.firstElementChild) {
+      // Trello's quick card editor sits over everything: close it, unsaved.
+      event.preventDefault()
+      quickEdit.replaceChildren()
+      return
+    }
+
     if (this.helpOpen()) {
       event.preventDefault()
       this.closeHelp()

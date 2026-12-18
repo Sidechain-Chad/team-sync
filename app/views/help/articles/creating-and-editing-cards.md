@@ -19,7 +19,7 @@ This is the densest screen in TeamSync: members, labels, dates, description, che
 
 You can rename a card two ways, without opening it fully:
 
-- Hover a card tile on the board and click the pencil icon that appears.
+- Hover a card tile on the board and click the pencil icon that appears (or press `e`). The quick editor opens over the card: change the title and press Enter, or use the buttons beside it to open the card, edit its labels, members or dates, move, copy or archive it. Esc closes it without saving.
 - Inside the open card, click the title itself, next to the completion circle.
 
 Both swap the title into an editable field in place. Edit it and press Enter, or click away, to save. Press Esc to discard the edit.

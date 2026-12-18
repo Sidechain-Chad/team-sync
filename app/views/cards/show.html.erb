@@ -30,7 +30,10 @@
          aria-modal="true"
          aria-labelledby="card_modal_title_<%= @card.id %>"
          tabindex="-1"
-         data-modal-target="dialog">
+         data-modal-target="dialog"
+         <%# Opened from the quick editor's Edit labels / members / dates,
+             Move or Copy: modal_controller opens that popover on load. %>
+         <% if %w[labels members dates move copy].include?(params[:picker]) %>data-open-picker="<%= params[:picker] %>"<% end %>>
 
       <%# =========================================================== %>
       <%# HEADER — the list chip is the Move card control (Trello     %>

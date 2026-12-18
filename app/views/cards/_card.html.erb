@@ -87,11 +87,13 @@
           it earned no room of its own. It now enters inline title edit instead,
           targeting the tile's OWN title frame; clicking the card body/title
           still opens the modal. %>
-      <%= link_to edit_title_card_path(card, context: "tile"),
-          data: { turbo_frame: dom_id(card, :tile_title) },
+      <%# Trello: the pencil opens the quick card editor (cards/quick_edit,
+          into the board page's quick_edit frame), not just a rename. %>
+      <%= link_to quick_edit_card_path(card),
+          data: { turbo_frame: "quick_edit" },
           class: "group/tap h-11 w-11 flex items-center justify-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-1",
-          title: "Rename card",
-          "aria-label": "Rename card" do %>
+          title: "Edit card",
+          "aria-label": "Edit card" do %>
         <span class="h-7 w-7 rounded-md bg-scrim/40 group-hover/tap:bg-scrim/60 backdrop-blur-sm text-white flex items-center justify-center transition-colors">
           <i class="fa-solid fa-pencil text-[11px]" aria-hidden="true"></i>
         </span>

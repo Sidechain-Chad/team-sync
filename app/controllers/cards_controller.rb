@@ -3,7 +3,7 @@ class CardsController < ApplicationController
   include BoardPage
 
   before_action :authenticate_user!
-  before_action :set_card, only: [:show, :edit, :update, :destroy, :move, :copy, :edit_description, :update_description, :edit_title, :update_title, :archive, :unarchive, :toggle_complete, :toggle_watch]
+  before_action :set_card, only: [:show, :edit, :update, :destroy, :move, :copy, :edit_description, :update_description, :edit_title, :update_title, :archive, :unarchive, :toggle_complete, :toggle_watch, :quick_edit]
 
   def show
     # Eager-load everything the card modal needs
@@ -35,6 +35,11 @@ class CardsController < ApplicationController
   end
 
   def edit
+  end
+
+  # Trello's quick card editor, loaded into the board page's quick_edit frame
+  # from the tile's pencil (or `e`).
+  def quick_edit
   end
 
   def new
@@ -475,7 +480,11 @@ class CardsController < ApplicationController
 
       respond_to do |format|
         format.turbo_stream do
-          if context == "modal"
+          if params[:quick].present?
+            # From Trello's quick card editor (cards/quick_edit): the tile is
+            # refreshed by the broadcast above; this just closes the editor.
+            render turbo_stream: turbo_stream.update("quick_edit")
+          elsif context == "modal"
             # A different target from the broadcast above (the modal's own
             # title frame vs. the board tile), so the two don't collide: the
             # actor gets their heading back in display mode here, and their

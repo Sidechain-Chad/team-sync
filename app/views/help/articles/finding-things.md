@@ -21,7 +21,7 @@ Press `?` on a board to see the full list. They follow Trello's: card shortcuts 
 - `/` focuses search, and `b` opens the board switcher.
 - `f` opens the filter with its keyword field focused; `q` shows only your cards and `x` clears every filter.
 - Arrow keys (or `j` and `k`) select cards, within a list or across to the next one. `Enter` opens the selected card.
-- `n` opens a new card right after the selected one. `e` edits its title.
+- `n` opens a new card right after the selected one. `e` opens the quick editor for it.
 - `Space` assigns or unassigns you. `l`, `m` and `d` open the card at its labels, members or due date.
 - Number keys `1` to `0` toggle the label of that colour: green, yellow, orange, red, purple, blue, sky, lime, pink, black.
 - `s` watches or unwatches the card. `c` archives it.

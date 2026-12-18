@@ -91,10 +91,10 @@ class BoardShortcutsTest < ApplicationSystemTestCase
     assert_equal ["card_#{@first.id}", "composer", "card_#{@second.id}"], order[at, 3]
   end
 
-  test "e starts editing the hovered card's title" do
+  test "e opens the quick editor for the hovered card" do
     hover_card @first
     press "e"
-    assert_selector "#tile_title_card_#{@first.id} input[name='card[title]']"
+    assert_selector "#quick_edit textarea[name='card[title]']"
   end
 
   test "l, m and d open the card with that picker showing" do

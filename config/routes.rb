@@ -127,6 +127,7 @@ Rails.application.routes.draw do
       patch :update_description
       get   :edit_title
       patch :update_title
+      get   :quick_edit
       patch :archive
       patch :unarchive
       patch :toggle_complete
