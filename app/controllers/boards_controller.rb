@@ -198,7 +198,12 @@ class BoardsController < ApplicationController
         @board.background.purge_later
       end
 
-      redirect_to @board, notice: "Board updated successfully."
+      # A background picked from the board menu just shows; no flash (Trello).
+      if params.dig(:board, :background_preset).present?
+        redirect_to @board
+      else
+        redirect_to @board, notice: "Board updated successfully."
+      end
     else
       # Same fix and same reasoning as #create above.
       render :edit, formats: [:html], status: :unprocessable_entity

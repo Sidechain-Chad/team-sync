@@ -82,10 +82,10 @@
       <% end %>
 
       <%# Board menu (Trello: "…" at the right end of the header). %>
-      <div class="relative" data-controller="dropdown" data-dropdown-float-value="true" data-dropdown-align-value="end" data-action="click@document->dropdown#hide">
+      <div class="relative" data-controller="dropdown menu-screens" data-dropdown-float-value="true" data-dropdown-align-value="end" data-action="click@document->dropdown#hide">
         <button type="button"
                 data-dropdown-target="trigger"
-                data-action="click->dropdown#toggle"
+                data-action="click->menu-screens#reset click->dropdown#toggle"
                 aria-haspopup="true"
                 aria-expanded="false"
                 aria-label="Board menu"
@@ -97,6 +97,7 @@
       <div data-dropdown-target="menu"
            class="hidden absolute right-0 top-full mt-2 w-72 bg-surface-0 rounded-lg shadow-2xl ring-1 ring-hairline z-menu overflow-hidden max-h-[80vh] overflow-y-auto">
 
+        <div data-menu-screens-target="screen" data-name="main">
         <%= render "shared/popover_header", title: "Menu", flush: true %>
 
         <div class="py-1">
@@ -106,6 +107,13 @@
             <i class="fa-solid fa-pen-to-square text-ink-500 w-4 text-center" aria-hidden="true"></i>
             <span>Edit board details</span>
           <% end %>
+
+          <%# Change background (Trello) — a sub-screen of this menu. %>
+          <button type="button" data-action="menu-screens#show" data-menu-screens-screen-param="background"
+                  class="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-ink-700 hover:bg-surface-200 transition-colors text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-700">
+            <span class="h-4 w-4 rounded-sm bg-gradient-to-br <%= board_cover_gradient_classes(@board) %>" aria-hidden="true"></span>
+            <span>Change background</span>
+          </button>
 
           <%# Members — same edit page, just scrolled to the members section %>
           <%= link_to edit_board_path(@board, anchor: "members"),
@@ -182,6 +190,37 @@
             <% end %>
           </div>
         <% end %>
+        </div>
+
+        <%# Change background screen: picking a colour saves it at once and,
+            as in Trello, replaces an uploaded photo (remove_background). %>
+        <div data-menu-screens-target="screen" data-name="background" class="hidden">
+          <div class="relative flex items-center justify-center h-10 px-10 border-b border-line">
+            <button type="button" data-action="menu-screens#show" data-menu-screens-screen-param="main" aria-label="Back"
+                    class="absolute left-1 top-1 h-8 w-8 flex items-center justify-center rounded text-ink-500 hover:text-ink-700 hover:bg-surface-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
+              <i class="fa-solid fa-chevron-left text-xs" aria-hidden="true"></i>
+            </button>
+            <h3 class="text-sm font-semibold text-ink-700">Change background</h3>
+            <button type="button" data-action="dropdown#dismiss" aria-label="Close popover"
+                    class="absolute right-1 top-1 h-8 w-8 flex items-center justify-center rounded text-ink-500 hover:text-ink-700 hover:bg-surface-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
+              <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div class="p-3 space-y-3">
+            <div class="grid grid-cols-4 gap-1.5">
+              <% BoardsHelper::BOARD_COVER_GRADIENTS.each_with_index do |gradient, index| %>
+                <%= button_to board_path(@board), method: :patch,
+                    params: { board: { background_preset: index, remove_background: "1" } },
+                    form: { class: "m-0" },
+                    "aria-label": "Background #{index + 1}",
+                    class: "block w-full h-12 rounded bg-gradient-to-br #{gradient} cursor-pointer hover:opacity-90 #{"ring-2 ring-brand-700 ring-offset-1" if !@board.background.attached? && board_gradient_index(@board) == index} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" do %>
+                  <span class="sr-only">Background <%= index + 1 %></span>
+                <% end %>
+              <% end %>
+            </div>
+            <%= link_to "Upload a photo…", edit_board_path(@board), class: "block text-center text-sm text-ink-700 bg-surface-200 hover:bg-surface-300 rounded py-1.5" %>
+          </div>
+        </div>
 
       </div>
       </div>

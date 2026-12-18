@@ -12,7 +12,7 @@ To add a logo or invite people, open the board's menu (`⋯`) and choose **Edit 
 
 ## Set a background
 
-Open the board, click `⋯` at the right end of its header to open the board menu, and choose **Edit board details**. Under **Board background**, choose a file and save. There's a **Remove current background** checkbox if you want to clear it. Until you set one, TeamSync fills the space with a generated gradient, deterministic per board rather than random, so the same board always gets the same one.
+Open the board menu (`⋯` at the right of the board's header) and choose **Change background**, then click a colour. It changes straight away. To use your own photo instead, choose **Upload a photo…** there (or **Edit board details**), pick an image and save. Picking a colour later replaces the photo.
 
 ## Rename a board
 

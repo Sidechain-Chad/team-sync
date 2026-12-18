@@ -62,4 +62,15 @@ class BoardHeaderTest < ApplicationSystemTestCase
     assert_no_selector "[role='dialog']", text: "Share board"
     assert_selector "#board_lists"
   end
+
+  # Trello: board menu > Change background swaps the board's background in
+  # place. Picking a colour replaces an uploaded photo, as in Trello.
+  test "Change background picks a new colour from the board menu" do
+    find("button[aria-label='Board menu']").click
+    click_button "Change background"
+    click_button "Background 5"
+
+    assert_eventually(message: "background never changed") { @board.reload.background_preset == 4 }
+    assert_selector ".board-canvas.board-canvas-rich-4"
+  end
 end
