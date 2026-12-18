@@ -185,7 +185,32 @@ class BoardShortcutsTest < ApplicationSystemTestCase
     assert_eventually(message: "sky never applied") { @second.reload.labels.include?(sky) }
   end
 
+  # trello.com/shortcuts: Ctrl/Cmd+C or X over a card, Ctrl/Cmd+V over a list.
+  test "Ctrl+C over a card and Ctrl+V over another list pastes a copy there" do
+    hover_card @first
+    press_combo "c"
+    find("#list_#{@next_list.id}_cards").hover
+    press_combo "v"
+
+    assert_eventually(message: "copy never made") { @next_list.cards.exists?(title: "First card") }
+    assert_equal @list.id, @first.reload.list_id
+    assert_no_selector "[data-modal-target='dialog']" # pasting doesn't open the copy
+  end
+
+  test "Ctrl+X over a card and Ctrl+V over another list moves it there" do
+    hover_card @first
+    press_combo "x"
+    find("#list_#{@next_list.id}_cards").hover
+    press_combo "v"
+
+    assert_eventually(message: "card never moved") { @first.reload.list_id == @next_list.id }
+  end
+
   private
+
+  def press_combo(key)
+    page.driver.browser.action.key_down(:control).send_keys(key).key_up(:control).perform
+  end
 
   def hover_card(card)
     find("#card_#{card.id} h4").hover

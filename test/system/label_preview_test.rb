@@ -7,7 +7,11 @@ class LabelPreviewTest < ApplicationSystemTestCase
     @card = lists(:one).cards.create!(title: "Gets a label")
     sign_in_as users(:one)
     visit card_path(@card)
-    find("button[aria-label='Add labels']").click
+    # Straight after the visit, so the popover can miss a click made before
+    # its controller connects: retry until it is actually open.
+    verified_interaction("open the labels popover", effect: -> { has_link?("Create a new label") }) do
+      find("button[aria-label='Add labels']").click
+    end
     click_link "Create a new label"
   end
 

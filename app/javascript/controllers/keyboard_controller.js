@@ -91,6 +91,8 @@ export default class extends Controller {
   }
 
   keydown(event) {
+    if (this.clipboardKeydown(event)) return
+
     // Never hijack a modifier combo (Cmd/Ctrl/Alt) — those are the
     // browser's or OS's to handle (Cmd+F, Ctrl+N, etc.).
     if (event.metaKey || event.ctrlKey || event.altKey) return
@@ -265,6 +267,46 @@ export default class extends Controller {
     }
   }
 
+  // ---- card clipboard (trello.com/shortcuts) ----
+  //
+  // Ctrl/Cmd+C or X over a card remembers it; Ctrl/Cmd+V over a list copies or moves it to the bottom of
+  // that list. Ordinary text copy/paste is untouched: these only apply when
+  // nothing is being typed and no text is selected. Same board only, as with
+  // every other card move here (a list on another board is refused server-side).
+  clipboardKeydown(event) {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return false
+    const key = event.key.toLowerCase()
+    if (!["c", "x", "v"].includes(key)) return false
+    if (this.isTypingTarget(event.target) || this.modalOpen()) return false
+    if (window.getSelection()?.toString()) return false
+
+    if (key === "c" || key === "x") {
+      const card = this.activeCardFrame()
+      if (!card) return false
+      // Remembered in the page only: the system clipboard is left alone.
+      this.cardClipboard = { id: this.cardIdOf(card), mode: key === "x" ? "move" : "copy" }
+      event.preventDefault()
+      return true
+    }
+
+    // v
+    const clip = this.cardClipboard
+    const list = this.hoveredListId && document.getElementById(`list_${this.hoveredListId}_cards`)
+    if (!clip || !list) return false
+    event.preventDefault()
+
+    if (clip.mode === "copy") {
+      const title = this.tileFor(clip.id)?.querySelector("h4")?.textContent.trim()
+      post(`/cards/${clip.id}/copy`, {
+        body: { list_id: list.dataset.listId, title, quiet: true }, responseKind: "turbo-stream"
+      })
+    } else {
+      this.moveToList(clip.id, list, false)
+      this.cardClipboard = null
+    }
+    return true
+  }
+
   // ---- the active card ----
 
   activeCardFrame() {
@@ -371,6 +413,14 @@ export default class extends Controller {
     const lists = this.allLists()
     const from = tile?.closest("[data-list-id]")
     const target = lists[lists.indexOf(from) + delta]
+    if (!tile || !target) return
+    this.moveToList(cardId, target, toTop)
+  }
+
+  // Moves a tile into a list's card container, top or bottom, the way a drag
+  // does, then tells the server.
+  moveToList(cardId, target, toTop) {
+    const tile = this.tileFor(cardId)
     if (!tile || !target) return
 
     const cards = target.querySelectorAll('turbo-frame[id^="card_"]')

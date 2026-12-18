@@ -408,6 +408,10 @@ class CardsController < ApplicationController
 
     respond_to do |format|
       format.turbo_stream do
+        # A keyboard paste (Ctrl/Cmd+V over a list) shouldn't open the copy;
+        # its tile arrives by the broadcast above.
+        next head(:ok) if params[:quiet].present?
+
         render turbo_stream: turbo_stream.replace("modal", template: "cards/show")
       end
       format.html { redirect_to card_path(@card) }
