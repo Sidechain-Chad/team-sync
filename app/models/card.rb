@@ -91,15 +91,40 @@ class Card < ApplicationRecord
 
   # Cards whose reminder is due to fire: approaching (within the window), not
   # done, not archived, and not already reminded for this due date.
+  # Trello's "Set due date reminder" options, in minutes before the due date.
+  # nil = the default (1 day before, what every card got before there was a
+  # choice); -1 = None; 0 = at the due time.
+  DUE_REMINDER_OPTIONS = {
+    -1 => "None", 0 => "At time of due date", 5 => "5 minutes before",
+    10 => "10 minutes before", 15 => "15 minutes before", 60 => "1 hour before",
+    120 => "2 hours before", 1440 => "1 day before", 2880 => "2 days before"
+  }.freeze
+  DEFAULT_DUE_REMINDER = 1440
+
+  validates :due_reminder_minutes, inclusion: { in: DUE_REMINDER_OPTIONS.keys }, allow_nil: true
+
+  # Due within the card's reminder window and not yet reminded. The scan runs
+  # every 5 minutes (config/recurring.yml), so each window is caught on time.
+  # "At time of due date" also catches cards that fell due within the last
+  # hour, so a delayed or skipped run doesn't lose them.
   scope :due_reminder_pending, -> {
+    now = Time.current
+    window = "COALESCE(cards.due_reminder_minutes, #{DEFAULT_DUE_REMINDER}) * INTERVAL '1 minute'"
+    # Not on an archived list either: those cards are off the board.
     active.where(completed: false, due_reminder_sent_at: nil)
-          .where(due_date: Time.current..24.hours.from_now)
+          .where(list_id: List.active.select(:id))
+          .where("cards.due_reminder_minutes IS DISTINCT FROM -1")
+          .where(
+            "(cards.due_date >= :now AND cards.due_date <= CAST(:now AS timestamp) + #{window}) OR " \
+            "(cards.due_reminder_minutes = 0 AND cards.due_date >= :hour_ago AND cards.due_date < :now)",
+            now: now, hour_ago: now - 1.hour
+          )
   }
 
   # When the due date changes, the card becomes eligible for a fresh reminder.
   # update_column (used by the scan to stamp sent_at) skips callbacks, so this
   # never fights the scan.
-  before_save :clear_due_reminder, if: :will_save_change_to_due_date?
+  before_save :clear_due_reminder, if: -> { will_save_change_to_due_date? || will_save_change_to_due_reminder_minutes? }
   def clear_due_reminder
     self.due_reminder_sent_at = nil
   end
@@ -152,7 +177,7 @@ class Card < ApplicationRecord
   # plain `.to_a` call — see DueSoonScanJob's `includes` for how that path stays
   # flat instead.
   def subscribers
-    members.to_a | watchers.to_a | list.board.watchers.to_a
+    members.to_a | watchers.to_a | list.watchers.to_a | list.board.watchers.to_a
   end
 
   # Mirrors Board#favorited_by? — same shape for the same kind of thing (a
@@ -235,7 +260,10 @@ class Card < ApplicationRecord
   # renders the wrong labels and breaks when the source's labels change or are
   # deleted. Board copy builds the map (see Board#copy_to) and passes it; list
   # copy is same-board only and passes nil.
-  def copy_to(list:, title:, user:, log_activity: true, label_map: nil)
+  # keep: Trello's Copy card "Keep" checkboxes. Everything is kept unless a
+  # key is passed as false; List#copy_to and Board#copy_to pass nothing.
+  def copy_to(list:, title:, user:, log_activity: true, label_map: nil, keep: {})
+    keep = { checklists: true, labels: true, members: true }.merge(keep)
     new_title = title.presence || self.title
     copy = nil
 
@@ -243,7 +271,10 @@ class Card < ApplicationRecord
       copy = list.cards.create!(
         title: new_title,
         description: description,
+        start_date: start_date,
         due_date: due_date,
+        due_reminder_minutes: due_reminder_minutes,
+        cover_color: cover_color,
         latitude: latitude,
         longitude: longitude,
         location_name: location_name,
@@ -257,11 +288,23 @@ class Card < ApplicationRecord
       # compact: a source label with no entry in the map is dropped rather than
       # carried across as a cross-board reference. Can't happen with a map built
       # from the whole source board, but silently dropping beats silently leaking.
-      copy.label_ids = label_map ? label_ids.filter_map { |id| label_map[id] } : label_ids
-      copy.member_ids = member_ids
-      copy.attachments.attach(attachments.map(&:blob)) if attachments.attached?
+      if keep[:labels]
+        copy.label_ids = label_map ? label_ids.filter_map { |id| label_map[id] } : label_ids
+      end
+      copy.member_ids = member_ids if keep[:members]
+      links.each { |link| copy.links.create!(url: link.url, title: link.title, user: link.user) }
+      if attachments.attached?
+        copy.attachments.attach(attachments.map(&:blob))
+        # Same cover on the copy: the copied attachment sharing the cover's blob.
+        if cover_removed?
+          copy.update_column(:cover_removed, true)
+        elsif (cover = cover_image)
+          copied_cover = copy.attachments_attachments.reload.find { |att| att.blob_id == cover.blob_id }
+          copy.update_column(:cover_attachment_id, copied_cover.id) if copied_cover
+        end
+      end
 
-      checklists.each do |checklist|
+      (keep[:checklists] ? checklists : []).each do |checklist|
         copied_checklist = copy.checklists.create!(title: checklist.title)
         checklist.checklist_items.each do |item|
           copied_checklist.checklist_items.create!(content: item.content, completed: false)
@@ -331,12 +374,31 @@ class Card < ApplicationRecord
     days.uniq.sort
   end
 
-  # Returns the first attached image, used as the card cover on the board.
-  # Skips non-image attachments (PDFs, docs etc.) so a non-image first attachment
-  # doesn't suppress the cover from a later image.
+  # The card's cover (Trello). Make cover pins an image (cover_attachment_id);
+  # Remove cover means none (cover_removed); otherwise the first image is the
+  # cover, as it always was. Resolved in Ruby against the (board-page
+  # eager-loaded) attachments, so no query per tile. A pinned attachment that
+  # has since been deleted falls back to the first image.
   def cover_image
-    return nil unless attachments.attached?
-    attachments.find { |att| att.image? }
+    # A colour cover (Trello) replaces the image one.
+    return nil if cover_color.present? || cover_removed? || !attachments.attached?
+
+    images = attachments.select(&:image?)
+    images.find { |att| att.id == cover_attachment_id } || images.first
+  end
+
+  # Trello: after Remove cover, the next image uploaded becomes the cover.
+  # Called by CardAttachmentService with the attachments it just added.
+  # Trello's link attachments (CardLink); links_count is their counter cache.
+  has_many :links, -> { order(:created_at) }, class_name: "CardLink", dependent: :destroy
+
+  validates :cover_color, inclusion: { in: Label::COLORS }, allow_nil: true
+
+  def adopt_cover_from!(new_attachments)
+    return unless cover_removed?
+
+    image = new_attachments.find(&:image?)
+    update_columns(cover_attachment_id: image.id, cover_removed: false) if image
   end
 
   private

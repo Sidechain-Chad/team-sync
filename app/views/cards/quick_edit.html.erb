@@ -1,0 +1,38 @@
+<%# Trello's quick card editor: the tile's pencil (or `e`) opens the title
+    for editing in place over the tile, with the common actions beside it.
+    quick_edit_controller.js lines the editor up with the tile; Escape or the
+    backdrop closes it. Save goes through update_title (quick: closes this
+    frame; the tile updates by broadcast). Edit labels / members / dates,
+    Move and Copy open the card with that popover already showing (the
+    modal's `picker` param, modal_controller.js). %>
+<%= turbo_frame_tag "quick_edit" do %>
+  <div class="fixed inset-0 z-modal bg-scrim/60" data-controller="quick-edit"
+       data-quick-edit-card-id-value="<%= @card.id %>"
+       data-action="click->quick-edit#backdrop">
+    <div class="absolute flex gap-2 items-start" data-quick-edit-target="editor">
+      <%= form_with model: @card, url: update_title_card_path(@card, context: "tile", quick: true), method: :patch,
+                    class: "w-64 shrink-0", data: { quick_edit_target: "form" } do |f| %>
+        <%= f.text_area :title, rows: 3, required: true, aria: { label: "Card title" },
+            data: { quick_edit_target: "title", action: "keydown.enter->quick-edit#save:prevent" },
+            class: "block w-full rounded-lg bg-surface-0 border-0 shadow-md p-3 text-sm text-ink-700 resize-none focus:outline-none focus:ring-2 focus:ring-brand-700" %>
+        <%= f.submit "Save", class: "mt-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-1.5 rounded cursor-pointer" %>
+      <% end %>
+
+      <div class="flex flex-col gap-1 items-start">
+        <% quick_link = "inline-flex items-center gap-2 bg-scrim/80 hover:bg-scrim text-scrim-fg text-sm font-medium px-3 py-1.5 rounded no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" %>
+        <%= link_to card_path(@card), data: { turbo_frame: "modal", turbo_action: "advance", action: "quick-edit#close" }, class: quick_link do %>
+          <i class="fa-regular fa-credit-card w-4 text-center" aria-hidden="true"></i> Open card
+        <% end %>
+        <% [["labels", "Edit labels", "fa-tag"], ["members", "Change members", "fa-user"], ["cover", "Change cover", "fa-panorama"], ["dates", "Edit dates", "fa-clock"], ["move", "Move", "fa-arrow-right"], ["copy", "Copy", "fa-copy"]].each do |picker, label, icon| %>
+          <%= link_to card_path(@card, picker: picker), data: { turbo_frame: "modal", turbo_action: "advance", action: "quick-edit#close" }, class: quick_link do %>
+            <i class="fa-solid <%= icon %> w-4 text-center" aria-hidden="true"></i> <%= label %>
+          <% end %>
+        <% end %>
+        <%= button_to archive_card_path(@card), method: :patch,
+            form: { class: "m-0", data: { turbo_frame: "_top" } }, class: quick_link + " cursor-pointer border-0" do %>
+          <i class="fa-solid fa-box-archive w-4 text-center" aria-hidden="true"></i> Archive
+        <% end %>
+      </div>
+    </div>
+  </div>
+<% end %>

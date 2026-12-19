@@ -1361,3 +1361,46 @@ span.flatpickr-weekday {
 
 [data-theme="dark"] .help-shot__img--light { display: none; }
 [data-theme="dark"] .help-shot__img--dark { display: block; }
+
+/* Trello's `;` "toggle label names" (keyboard_controller#toggleLabelNames):
+   on the board only (the class sits on the board canvas, so the card modal's
+   own pills are untouched), label pills collapse to bare colour bars. */
+.labels-collapsed [data-label-pill] {
+  padding: 0;
+  height: 0.5rem;
+  min-width: 2.5rem;
+}
+.labels-collapsed [data-label-pill] > *,
+.labels-collapsed [data-label-name] {
+  display: none;
+}
+
+/* The Dates popover's inline calendar (datepicker_controller, Trello-style):
+   fill the popover instead of Flatpickr's fixed 308px, which overflowed the
+   288px popover and cut off Saturday. No shadow — it's part of the popover. */
+[data-datepicker-target="calendar"] .flatpickr-calendar.inline {
+  width: 100%;
+  box-shadow: none;
+  background: transparent;
+}
+[data-datepicker-target="calendar"] .flatpickr-days,
+[data-datepicker-target="calendar"] .dayContainer {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+[data-datepicker-target="calendar"] .flatpickr-day {
+  max-width: none;
+  flex-basis: 14.2857%;
+  height: 2.1rem;
+  line-height: 2.1rem;
+}
+[data-datepicker-target="calendar"] .flatpickr-weekdays,
+[data-datepicker-target="calendar"] .flatpickr-weekdaycontainer {
+  width: 100%;
+}
+/* Month + year must fit the narrower header (Flatpickr's 135% font pushed
+   the year out of view). */
+[data-datepicker-target="calendar"] .flatpickr-current-month {
+  font-size: 1rem;
+}

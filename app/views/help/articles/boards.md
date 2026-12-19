@@ -6,17 +6,25 @@ position: 1
 
 ## Create a board
 
-Click **New Board**, name it, and click **Create board**. Two fields on this form are optional: a board logo (a small image shown on the board tile and in the sidebar, not the large background behind your lists) and a list of emails to invite, separated by commas.
+Click **Create** in the top bar and choose **Create board**, or use **New Board** or the **Create new board** tile on the workspace page. A small form opens in place: pick one of the backgrounds, type a title (Create stays greyed out until you do), and click **Create**. The board opens empty, ready for its first list.
 
-Inviting at creation time has a real limit: it only works for people who already have a TeamSync account under that exact email address. An email that doesn't match an existing account is silently ignored, with no error and no invitation sent. See [Members on cards and boards](/help/members) for the same limit on the more visible "Invite" flow.
+To add a logo or invite people, open the board's menu (`⋯`) and choose **Edit board details**, or click **Share**. Inviting only works for people who already have a TeamSync account under that exact email address.
 
 ## Set a background
 
-Open the board, click its name to open the board menu, and choose **Edit board details**. Under **Board background**, choose a file and save. There's a **Remove current background** checkbox if you want to clear it. Until you set one, TeamSync fills the space with a generated gradient, deterministic per board rather than random, so the same board always gets the same one.
+Open the board menu (`⋯` at the right of the board's header) and choose **Change background**, then click a colour. It changes straight away. To use your own photo instead, choose **Upload a photo…** there (or **Edit board details**), pick an image and save. Picking a colour later replaces the photo.
+
+## Rename a board
+
+Click the board's name in its header. It turns into a text field in place: press Enter or click away to save, or Esc to discard the change.
 
 ## Star a board
 
 Click the star icon on a board tile, or on the board itself, to add it to your **Starred** section on the workspace page. Click it again to remove it. Starring is personal: it doesn't change what anyone else sees.
+
+## See a board's activity
+
+Open the board's `⋯` menu and choose **Activity** for everything that has happened on its cards, newest first, with **Load more** at the bottom. Switch between **All** and **Comments** at the top to see only the discussion.
 
 ## Close and reopen a board
 

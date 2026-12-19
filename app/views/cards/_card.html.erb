@@ -34,13 +34,17 @@
        data-filter-labels="<%= card.labels.map(&:id).join(' ') %>"
        data-filter-members="<%= card.members.map(&:id).join(' ') %>"
        data-filter-due="<%= card.due_status %>"
+       data-filter-due-at="<%= card.due_date&.iso8601 %>"
+       data-filter-complete="<%= card.completed? %>"
+       data-filter-title="<%= card.title.downcase %>"
        tabindex="-1">
 
     <%# ============ TOP-RIGHT: contextual quick actions ============
         Dark translucent badges read cleanly over both cover images and white
         card bodies — the same pattern Trello uses. Archive only appears once
         the card is marked complete and gets a more pronounced shadow as the
-        "next-step" affordance. %>
+        "next-step" affordance. No confirm dialog: archiving is reversible
+        from the archive view, and Trello archives on the click too. %>
     <%# TAP TARGETS: each control here is a 44×44 button wrapping a 28×28 badge,
         rather than a 28×28 button. The badge is the only thing painted, so the
         cluster looks identical — but the boxes now tile at 44px instead of
@@ -54,10 +58,7 @@
       <% if card.completed? %>
         <%= button_to archive_card_path(card),
             method: :patch,
-            form: {
-              class: "m-0",
-              data: { turbo_confirm: "Archive this card? You can restore it from the archive view." }
-            },
+            form: { class: "m-0" },
             class: "group/tap h-11 w-11 flex items-center justify-center bg-transparent border-0 cursor-pointer rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-1",
             title: "Archive card",
             aria: { label: "Archive card" } do %>
@@ -75,10 +76,7 @@
           (tabindex="-1", aria-hidden) so it changes no visible behavior. %>
       <%= button_to archive_card_path(card),
           method: :patch,
-          form: {
-            class: "m-0 hidden",
-            data: { turbo_confirm: "Archive this card? You can restore it from the archive view." }
-          },
+          form: { class: "m-0 hidden" },
           class: "hidden",
           tabindex: "-1",
           aria: { hidden: "true" },
@@ -91,21 +89,30 @@
           it earned no room of its own. It now enters inline title edit instead,
           targeting the tile's OWN title frame; clicking the card body/title
           still opens the modal. %>
-      <%= link_to edit_title_card_path(card, context: "tile"),
-          data: { turbo_frame: dom_id(card, :tile_title) },
+      <%# Trello: the pencil opens the quick card editor (cards/quick_edit,
+          into the board page's quick_edit frame), not just a rename. %>
+      <%= link_to quick_edit_card_path(card),
+          data: { turbo_frame: "quick_edit" },
           class: "group/tap h-11 w-11 flex items-center justify-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-1",
-          title: "Rename card",
-          "aria-label": "Rename card" do %>
+          title: "Edit card",
+          "aria-label": "Edit card" do %>
         <span class="h-7 w-7 rounded-md bg-scrim/40 group-hover/tap:bg-scrim/60 backdrop-blur-sm text-white flex items-center justify-center transition-colors">
           <i class="fa-solid fa-pencil text-[11px]" aria-hidden="true"></i>
         </span>
       <% end %>
     </div>
 
+    <%# ============ COVER COLOUR (Trello) ============ %>
+    <% if card.cover_color.present? %>
+      <%= link_to card_path(card), data: { turbo_frame: "modal", turbo_action: "advance" }, class: "block" do %>
+        <div class="h-8 <%= label_solid_class(card.cover_color) %>" data-cover-color="<%= card.cover_color %>" aria-hidden="true"></div>
+      <% end %>
+    <% end %>
+
     <%# ============ COVER IMAGE (separate link) ============ %>
     <% if (cover_url = card_cover_url(card)) %>
       <%= link_to card_path(card),
-          data: { turbo_frame: "modal" },
+          data: { turbo_frame: "modal", turbo_action: "advance" },
           class: "block bg-surface-200" do %>
         <%= image_tag cover_url, class: "w-full h-[100px] object-cover block", loading: "lazy" %>
       <% end %>
@@ -114,10 +121,17 @@
     <%# ============ CARD BODY ============ %>
     <div class="p-3">
 
+      <%# Trello marks a template card on its tile. %>
+      <% if card.template? %>
+        <div data-template-badge class="inline-flex items-center gap-1 mb-2 text-[11px] font-semibold text-ink-500 bg-surface-100 border border-line rounded px-1.5 py-0.5">
+          <i class="fa-regular fa-clone" aria-hidden="true"></i> Template
+        </div>
+      <% end %>
+
       <%# Labels + due (separate link) %>
       <% if card.labels.any? || card.due_date.present? %>
         <%= link_to card_path(card),
-            data: { turbo_frame: "modal" },
+            data: { turbo_frame: "modal", turbo_action: "advance" },
             class: "block no-underline text-inherit mb-2" do %>
           <div class="flex flex-wrap gap-1">
             <%= render "cards/label_pills", card: card %>
@@ -185,7 +199,7 @@
 
       <%# Description + bottom strip (separate link) %>
       <%= link_to card_path(card),
-          data: { turbo_frame: "modal" },
+          data: { turbo_frame: "modal", turbo_action: "advance" },
           class: "block no-underline text-inherit" do %>
 
         <% if card.description.present? %>
@@ -196,7 +210,8 @@
 
         <%
           comment_count    = card.comments.size
-          attachment_count = card.attachments.attached? ? card.attachments.size : 0
+          # Files plus links (Trello counts both); links_count is a counter cache.
+          attachment_count = (card.attachments.attached? ? card.attachments.size : 0) + card.links_count
           # Both sum blocks iterate the eager-loaded checklist_items in Ruby —
           # do NOT swap items_done back to a `.where(...)` scope, that bypasses
           # the loaded association and reintroduces a query per checklist.

@@ -1,9 +1,21 @@
 <%# Trello-style list: shrinks to content, caps at ~75vh and scrolls
     inside when there are too many cards. Uses self-start so each list
     sits at its natural height instead of stretching to match siblings. %>
-<div class="w-72 flex-shrink-0 self-start bg-surface-200 rounded-xl p-2 mr-3 flex flex-col max-h-[calc(100vh-180px)] shadow-sm" id="<%= dom_id(list) %>" data-id="<%= list.id %>">
+<div class="w-72 flex-shrink-0 self-start bg-surface-200 rounded-xl p-2 mr-3 flex flex-col max-h-[calc(100vh-180px)] shadow-sm" id="<%= dom_id(list) %>" data-id="<%= list.id %>"
+     data-controller="list-collapse" data-list-collapse-id-value="<%= list.id %>">
+
+  <%# Trello's collapsed list: a narrow strip with the name and card count;
+      clicking it expands the list (list_collapse_controller.js). %>
+  <button type="button" data-list-collapse-target="strip" data-action="list-collapse#expand"
+          aria-label="Expand list" title="Expand <%= list.name %>"
+          class="hidden flex-col items-center gap-2 py-2 w-full cursor-pointer rounded hover:bg-surface-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
+    <i class="fa-solid fa-up-right-and-down-left-from-center text-xs text-ink-500" aria-hidden="true"></i>
+    <span class="font-display font-semibold text-ink-700 [writing-mode:vertical-rl] whitespace-nowrap"><%= list.name %></span>
+    <span class="text-xs text-ink-500"><%= list.active_cards.size %></span>
+  </button>
 
   <%# --- HEADER --- %>
+  <div class="contents" data-list-collapse-target="full">
   <%= render "lists/header", list: list %>
 
   <%# --- CARDS LIST + ADD A CARD trigger --- %>
@@ -20,11 +32,7 @@
     <% end %>
 
     <%= turbo_frame_tag "list_#{list.id}_new_card" do %>
-      <%= link_to new_list_card_path(list),
-          class: "flex items-center gap-2 w-full p-2 text-ink-500 hover:bg-surface-200 rounded text-sm font-medium transition-colors" do %>
-        <i class="fa-solid fa-plus text-xs"></i>
-        <span>Add a card</span>
-      <% end %>
+      <%= render "cards/add_card_trigger", list: list %>
     <% end %>
 
     <%# --- GAP INSERTER (Trello-style "insert here") ---
@@ -48,6 +56,7 @@
       </div>
     </div>
 
+  </div>
   </div>
 
 </div>

@@ -1,10 +1,41 @@
 class List < ApplicationRecord
+  # Trello's list "Watch" (ListWatcher); feeds Card#subscribers.
+  has_many :list_watchers, dependent: :destroy
+  has_many :watchers, through: :list_watchers, source: :user
+
+  def watched_by?(user)
+    return false unless user
+    list_watchers.exists?(user_id: user.id)
+  end
+
   belongs_to :board
   has_many :cards, -> { order(position: :asc) }, dependent: :destroy
   has_many :active_cards,   -> { active.order(position: :asc) },   class_name: 'Card'
   has_many :archived_cards, -> { archived.order(updated_at: :desc) }, class_name: 'Card'
 
   validates :name, presence: true
+
+  scope :active, -> { where(archived_at: nil) }
+
+  def archived?
+    archived_at.present?
+  end
+
+  # Trello archives lists instead of deleting them. Out of the board's
+  # position order while archived; back at the end when restored.
+  def archive!
+    transaction do
+      remove_from_list
+      update!(archived_at: Time.current)
+    end
+  end
+
+  def unarchive!
+    transaction do
+      update!(archived_at: nil)
+      insert_at(board.lists.where.not(id: id).count + 1)
+    end
+  end
 
   # Soft WIP limit. nil = no limit (the default for every existing list);
   # any set value must be a positive integer. Nothing enforces it on card

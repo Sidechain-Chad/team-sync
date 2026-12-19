@@ -1,0 +1,19 @@
+<%# Positions for Trello's list menu "Move list", loaded into the menu's
+    lazy frame (needs the board's list count). %>
+<%= turbo_frame_tag dom_id(@list, :move_position) do %>
+  <% if @list_count > 1 %>
+    <%= form_with url: move_list_path(@list), method: :patch,
+                  data: { turbo_frame: "_top" },
+                  class: "px-4 pt-1 pb-3 flex items-center gap-2" do |f| %>
+      <%= hidden_field_tag :from_menu, true %>
+      <%= select_tag "list[position]",
+          options_for_select((1..@list_count).map { |n| [n == @list.position ? "#{n} (current)" : n.to_s, n] }, @list.position),
+          class: "w-full text-sm border border-line rounded px-2 py-1.5 bg-surface-0 focus:outline-none focus:ring-2 focus:ring-brand-700",
+          aria: { label: "Position for this list" } %>
+      <%= f.submit "Move",
+          class: "flex-shrink-0 bg-brand-600 hover:bg-brand-700 text-white font-medium px-3 py-1.5 rounded text-sm cursor-pointer shadow-sm transition-colors" %>
+    <% end %>
+  <% else %>
+    <p class="px-4 pb-2 text-xs text-ink-500">This is the only list on the board.</p>
+  <% end %>
+<% end %>

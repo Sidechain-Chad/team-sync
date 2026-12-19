@@ -33,6 +33,28 @@ class CommentsController < ApplicationController
     end
   end
 
+  # Editing your own comment (Trello: "Edit" under it). Author only: the
+  # comment resolves through current_user.comments AND the card through
+  # all_cards, so someone else's comment — even on a shared board — is a 404.
+  def edit
+    @comment = editable_comment
+  end
+
+  def update
+    @comment = editable_comment
+
+    if @comment.update(comment_params)
+      # Everyone else watching the card sees the new text; the actor gets the
+      # same replace from the response (replace is idempotent).
+      @comment.broadcast_replace_to @comment.card, partial: "comments/comment"
+      render turbo_stream: turbo_stream.replace(@comment, partial: "comments/comment", locals: { comment: @comment })
+    else
+      # Only the flash; the editor stays open with what was typed.
+      flash.now[:alert] = @comment.errors.full_messages.to_sentence
+      render turbo_stream: turbo_stream.replace("flash", partial: "shared/flash")
+    end
+  end
+
   def destroy
     @comment = current_user.comments.find(params[:id])
     @comment.destroy
@@ -42,6 +64,11 @@ class CommentsController < ApplicationController
   end
 
   private
+
+  def editable_comment
+    card = current_user.all_cards.find(params[:card_id])
+    current_user.comments.where(card: card).find(params[:id])
+  end
 
   def comment_params
     params.require(:comment).permit(:content)

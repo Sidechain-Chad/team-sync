@@ -15,7 +15,7 @@
           <div class="min-w-0 flex-1">
             <p class="text-sm text-ink-700">
               You <%= activity.message %> —
-              <%= link_to card.title, card_path(card), data: { turbo_frame: "modal" }, class: "font-medium text-brand-fg hover:underline" %>
+              <%= link_to card.title, card_path(card), data: { turbo_frame: "modal", turbo_action: "advance" }, class: "font-medium text-brand-fg hover:underline" %>
             </p>
             <p class="text-xs text-ink-500 mt-0.5">
               <%= card.list.board.name %> · <%= time_ago_in_words(activity.created_at) %> ago

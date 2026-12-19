@@ -1,0 +1,67 @@
+<%# Trello's "Share board" dialog, in the modal frame (opened from the
+    header's Share button). The owner invites by email and removes members;
+    the forms target this same frame, and BoardUsersController sends them back
+    here (from_share) so the dialog re-renders with the result. Escape or the
+    × closes it client-side (modal#close) — keyboard_controller treats it like
+    the card modal via data-modal-target/data-modal-exit. %>
+<%= turbo_frame_tag "modal" do %>
+  <div class="fixed inset-0 z-modal flex items-start justify-center bg-scrim/60 pt-12 px-4"
+       data-action="click->modal#close">
+    <div class="w-full max-w-xl bg-surface-0 rounded-lg shadow-2xl text-ink-700"
+         role="dialog" aria-modal="true" aria-labelledby="share_board_title" tabindex="-1"
+         data-modal-target="dialog"
+         data-controller="stop-propagation" data-action="click->stop-propagation#stop">
+
+      <div class="flex items-center justify-between px-6 py-4 border-b border-line">
+        <h2 id="share_board_title" class="font-display font-bold text-lg">Share board</h2>
+        <%= link_to board_path(@board),
+            data: { modal_exit: true, action: "modal#close:prevent" },
+            "aria-label": "Close",
+            class: "h-9 w-9 flex items-center justify-center rounded text-ink-500 hover:text-ink-700 hover:bg-surface-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" do %>
+          <i class="fa-solid fa-xmark text-lg" aria-hidden="true"></i>
+        <% end %>
+      </div>
+
+      <div class="px-6 py-5 space-y-5">
+        <% if flash[:notice] || flash[:alert] %>
+          <p class="text-sm rounded px-3 py-2 <%= flash[:alert] ? "bg-danger-50 text-danger-fg" : "bg-success-100 text-success-fg" %>" role="status"><%= flash[:alert] || flash[:notice] %></p>
+        <% end %>
+
+        <% if @board.owner?(current_user) %>
+          <%= form_with url: board_board_users_path(@board, from_share: true), method: :post,
+                        data: { turbo_frame: "modal" }, class: "flex gap-2" do |f| %>
+            <%= f.label :email, "Email address", class: "sr-only" %>
+            <%= f.email_field :email, required: true, autofocus: true, placeholder: "Email address",
+                class: "flex-1 border border-line rounded-md px-3 py-2 text-sm bg-surface-0 focus:outline-none focus:ring-2 focus:ring-brand-700" %>
+            <%= f.submit "Share", class: "bg-brand-600 hover:bg-brand-700 text-white font-medium px-4 py-2 rounded-md text-sm cursor-pointer" %>
+          <% end %>
+        <% else %>
+          <p class="text-sm text-ink-500">Only the board's owner can invite or remove members.</p>
+        <% end %>
+
+        <div>
+          <h3 class="text-xs font-bold text-ink-500 uppercase tracking-wider mb-2">Board members</h3>
+          <ul class="space-y-2">
+            <li class="flex items-center gap-3">
+              <%= render "shared/avatar", user: @board.user, size: "h-8 w-8", text_size: "text-xs" %>
+              <span class="flex-1 text-sm font-medium"><%= @board.user.display_name %><%= " (you)" if @board.user == current_user %></span>
+              <span class="text-xs text-ink-500">Admin</span>
+            </li>
+            <% @memberships.each do |membership| %>
+              <li class="flex items-center gap-3">
+                <%= render "shared/avatar", user: membership.user, size: "h-8 w-8", text_size: "text-xs" %>
+                <span class="flex-1 text-sm font-medium"><%= membership.user.display_name %><%= " (you)" if membership.user == current_user %></span>
+                <span class="text-xs text-ink-500">Member</span>
+                <% if @board.owner?(current_user) %>
+                  <%= button_to "Remove", board_board_user_path(@board, membership, from_share: true),
+                      method: :delete, form: { data: { turbo_frame: "modal" } },
+                      class: "text-xs text-danger-fg-muted hover:text-danger-fg border border-danger-line hover:bg-danger-50 px-2.5 py-1 rounded cursor-pointer" %>
+                <% end %>
+              </li>
+            <% end %>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+<% end %>

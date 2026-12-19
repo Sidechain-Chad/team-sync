@@ -1,0 +1,51 @@
+<%# Trello-style bottom-of-list composer (card_composer_controller.js):
+    Enter adds, Shift+Enter adds and opens the card, Escape / the X / a click
+    elsewhere closes. After a successful add, cards/create.turbo_stream.erb renders this
+    partial again, so the composer stays open and empty for the next card.
+    The <template> holds the closed state so closing needs no request. %>
+<%# Also Trello's "@Member" / "#Label" suggestions (mention_typeahead /
+    label_typeahead); CardsController#create applies and strips them. %>
+<% board = list.board %>
+<div class="relative bg-surface-0 p-2 rounded shadow-sm border-2 border-brand-700 my-2"
+     data-controller="card-composer mention-typeahead label-typeahead"
+     data-mention-typeahead-members-value="<%= board.active_members.map(&:name).compact.to_json %>"
+     data-label-typeahead-members-value="<%= board.labels.map { |l| l.name.presence || l.color }.uniq.to_json %>">
+  <%= form_with(model: [list, Card.new], class: "space-y-2",
+                data: { card_composer_target: "form",
+                        action: "submit->card-composer#guard turbo:submit-end->card-composer#submitted" }) do |f| %>
+    <%# Set by Shift+Enter: create the card, then open it (trello.com/shortcuts). %>
+    <%= hidden_field_tag :open, "", data: { card_composer_target: "open" } %>
+
+    <%= f.text_area :title,
+        rows: 2,
+        class: "w-full border-line rounded text-sm focus:ring-brand-700 focus:border-brand-700 p-2",
+        placeholder: "Enter a title...",
+        aria: { label: "Card title" },
+        autofocus: true,
+        data: { card_composer_target: "input",
+                mention_typeahead_target: "textarea",
+                label_typeahead_target: "textarea",
+                # The typeaheads' keydown first: with a list open they take
+                # Enter/arrows/Esc (stopImmediatePropagation) before the composer.
+                action: "input->mention-typeahead#onInput input->label-typeahead#onInput keydown->mention-typeahead#onKeydown keydown->label-typeahead#onKeydown keydown.enter->card-composer#enter keydown.shift+enter->card-composer#enter keydown.esc->card-composer#close blur->mention-typeahead#onBlur blur->label-typeahead#onBlur" } %>
+    <ul data-mention-typeahead-target="dropdown"
+        class="hidden absolute left-2 right-2 z-menu list-none p-1 bg-surface-0 border border-line rounded-md shadow-xl max-h-48 overflow-y-auto"></ul>
+    <ul data-label-typeahead-target="dropdown"
+        class="hidden absolute left-2 right-2 z-menu list-none p-1 bg-surface-0 border border-line rounded-md shadow-xl max-h-48 overflow-y-auto"></ul>
+
+    <div class="flex items-center gap-2">
+      <%= f.button "Add card", type: "submit",
+          class: "bg-brand-600 text-white px-3 py-1 rounded text-xs hover:bg-brand-700 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1" %>
+      <button type="button"
+              aria-label="Cancel"
+              class="h-7 w-7 rounded text-ink-500 hover:text-ink-700 hover:bg-surface-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700"
+              data-action="card-composer#close">
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+    </div>
+  <% end %>
+
+  <template data-card-composer-target="closed">
+    <%= render "cards/add_card_trigger", list: list %>
+  </template>
+</div>

@@ -1,0 +1,13 @@
+<%# Target lists for "Move all cards in this list" (Trello), loaded into the
+    list menu's lazy frame. Each is a one-click move. %>
+<%= turbo_frame_tag dom_id(@list, :move_cards) do %>
+  <% if @targets.any? %>
+    <% @targets.each do |target| %>
+      <%= button_to target.name, move_all_cards_list_path(@list, target_list_id: target.id), method: :patch,
+          form: { class: "m-0 block", data: { turbo_frame: "_top" } },
+          class: "w-full text-left px-4 py-2 text-sm text-ink-700 bg-transparent border-0 cursor-pointer hover:bg-surface-200 truncate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-700" %>
+    <% end %>
+  <% else %>
+    <p class="px-4 pb-2 text-xs text-ink-500">There are no other lists on this board.</p>
+  <% end %>
+<% end %>

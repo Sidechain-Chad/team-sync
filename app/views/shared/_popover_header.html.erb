@@ -1,0 +1,13 @@
+<%# Trello's popover header: a centred title and a close ×. Sits at the top of
+    a popover menu (card modal, list actions, filter); `flush: true` for menus without p-3 padding.
+    The × is dropdown#dismiss (close, focus back to the trigger). %>
+<% flush = local_assigns.fetch(:flush, false) %>
+<div class="relative flex items-center justify-center h-10 px-10 border-b border-line <%= flush ? "" : "-mx-3 -mt-3 mb-1" %>">
+  <h3 class="text-sm font-semibold text-ink-700 truncate"><%= title %></h3>
+  <button type="button"
+          data-action="dropdown#dismiss"
+          aria-label="Close popover"
+          class="absolute right-1 top-1 h-8 w-8 flex items-center justify-center rounded text-ink-500 hover:text-ink-700 hover:bg-surface-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
+    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+  </button>
+</div>

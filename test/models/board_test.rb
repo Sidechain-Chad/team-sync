@@ -1,12 +1,20 @@
 require "test_helper"
 
 class BoardTest < ActiveSupport::TestCase
-  test "should seed default lists after creation" do
+  # Trello: a new board starts with no lists (and the "Add a list" composer
+  # open). It used to be seeded with To Do / Doing / Done.
+  test "a new board starts with no lists" do
     user = User.create!(email: "test@example.com", password: "password")
     board = Board.create!(name: "New Board", user: user)
 
-    assert_equal 3, board.lists.count
-    assert_equal ["To Do", "Doing", "Done"], board.lists.order(:position).pluck(:name)
+    assert_equal 0, board.lists.count
+  end
+
+  test "background_preset is optional and must index the palette" do
+    user = User.create!(email: "preset@example.com", password: "password")
+    assert Board.new(name: "B", user: user).valid?
+    assert Board.new(name: "B", user: user, background_preset: 0).valid?
+    assert_not Board.new(name: "B", user: user, background_preset: 99).valid?
   end
 
   test "should seed default labels after creation" do

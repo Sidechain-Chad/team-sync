@@ -362,8 +362,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     foreign_board = @user.boards.create!(name: "Another Accessible Board")
     foreign_board.lists.create!(name: "Should Not Appear List")
 
-    get card_url(@card)
-
+    get card_url(@card), headers: MODAL_FRAME
     assert_response :success
     assert_no_match(/Should Not Appear List/, response.body)
     assert_match(/#{Regexp.escape(@list_three.name)}/, response.body)
@@ -373,8 +372,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   # list" form is gone, and the header chip is the move control again (now
   # with a numeric Position select instead of the old top/bottom-only form).
   test "the modal has exactly one list_id select, and the header list name is a button that opens the move popover" do
-    get card_url(@card)
-
+    get card_url(@card), headers: MODAL_FRAME
     assert_response :success
     assert_select "select[name='card[list_id]']", count: 1
     assert_select "button[aria-label=?]", "Move card, currently in #{@list_one.name}", count: 1
@@ -386,8 +384,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   # location clear, move popover) exercises the same endpoints unchanged.
 
   test "modal title row has the complete-toggle button beside the title" do
-    get card_url(@card)
-
+    get card_url(@card), headers: MODAL_FRAME
     assert_response :success
     assert_not @card.completed?
     assert_select "button[aria-label=?]", "Mark complete", count: 1
@@ -397,27 +394,53 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   test "modal title row shows the incomplete-toggle affordance when the card is already completed" do
     @card.update!(completed: true)
 
-    get card_url(@card)
-
+    get card_url(@card), headers: MODAL_FRAME
     assert_response :success
     assert_select "button[aria-label=?]", "Mark incomplete", count: 1
     assert_select "button[aria-label=?]", "Mark complete", count: 0
   end
 
   test "modal has exactly one archive control, inside the header's card-actions menu" do
-    get card_url(@card)
-
+    get card_url(@card), headers: MODAL_FRAME
     assert_response :success
-    assert_select "#card_actions_menu form[action=?]", archive_card_path(@card), count: 1
-    assert_select "form[action=?]", archive_card_path(@card), count: 1
+    # from_modal: the archive re-renders this modal with the archived banner
+    # rather than leaving the card (Trello).
+    assert_select "#card_actions_menu form[action=?]", archive_card_path(@card, from_modal: true), count: 1
+    assert_select "form[action^=?]", archive_card_path(@card), count: 1
     assert_select "button[aria-label=?]", "Card actions", count: 1
   end
 
-  test "modal quick-add row (Checklist, Location, Attachment) lives in the left column" do
-    get card_url(@card)
+  test "an archived card's modal shows the archived banner with Send to board and Delete" do
+    @card.archive!
+    get card_url(@card), headers: MODAL_FRAME
 
     assert_response :success
-    assert_select "#quick_add_row button", count: 3
+    assert_select "div", text: /This card is archived\./
+    assert_select "form[action=?]", unarchive_card_path(@card, from_modal: true), minimum: 1
+    assert_select "form[action=?]", card_path(@card), minimum: 1
+    assert_select "form[action^=?]", archive_card_path(@card), count: 0
+  end
+
+  test "a card in an archived list says so" do
+    @card.list.archive!
+    get card_url(@card), headers: MODAL_FRAME
+
+    assert_response :success
+    assert_select "div", text: /This card is in an archived list\./
+  end
+
+  test "archiving from the modal re-renders the modal instead of leaving the card" do
+    patch archive_card_url(@card, from_modal: true), as: :turbo_stream
+
+    assert_response :success
+    assert_match(/<turbo-stream action="replace" target="modal"/, response.body)
+    assert_match(/This card is archived\./, response.body)
+  end
+
+  test "modal quick-add row (Checklist, Location, Attachment) lives in the left column" do
+    get card_url(@card), headers: MODAL_FRAME
+    assert_response :success
+    assert_select "#quick_add_row button[data-dropdown-target=trigger]", count: 4 # + Cover
     assert_select "#quick_add_row i.fa-square-check", count: 1
     assert_select "#quick_add_row i.fa-location-dot", count: 1
     assert_select "#quick_add_row i.fa-paperclip", count: 1
@@ -436,8 +459,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 0, Comment.where(card: empty_card).count
     assert_equal 0, Activity.where(card: empty_card).count
 
-    get card_url(empty_card)
-
+    get card_url(empty_card), headers: MODAL_FRAME
     assert_response :success
     assert_select "#activities_and_comments > .feed-empty", count: 1
     assert_select "#activities_and_comments > .feed-empty p", text: "No comments or activity yet."
@@ -454,8 +476,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 1, Comment.where(card: @card).count, "fixture precondition: cards(:one) has a comment"
     assert_equal 1, Activity.where(card: @card).count, "fixture precondition: cards(:one) has an activity"
 
-    get card_url(@card)
-
+    get card_url(@card), headers: MODAL_FRAME
     assert_response :success
     # Both present: the placeholder is unconditional, and it now has siblings, so
     # `.feed-empty:not(:only-child)` hides it in the browser.
@@ -466,8 +487,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "the placeholder is the only non-feed element in the container, which :only-child depends on" do
-    get card_url(@card)
-
+    get card_url(@card), headers: MODAL_FRAME
     assert_response :success
     # Every element child is either a feed item or the placeholder. If a
     # structural wrapper is ever added in here, :only-child breaks and the
@@ -513,44 +533,92 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "right column is the comments-and-activity conversation pane only" do
-    get card_url(@card)
-
+    get card_url(@card), headers: MODAL_FRAME
     assert_response :success
     assert_select "#conversation_column h3", text: "Comments and activity", count: 1
     assert_select "#conversation_column #quick_add_row", count: 0
     assert_select "#conversation_column form[action=?]", archive_card_path(@card), count: 0
   end
 
-  test "modal close button defaults to the card's board with no return_to param" do
+  # Trello: a card URL opened directly shows the card over its board. The page
+  # is the board canvas, and the layout's modal frame loads the card itself.
+  test "a card URL opened directly renders the card's board with the modal frame loading it" do
     get card_url(@card)
 
+    assert_response :success
+    assert_select "#board_lists"
+    assert_select "turbo-frame#modal[src=?]", card_path(@card)
+  end
+
+  test "a card URL opened directly carries return_to and sort into the modal frame, nothing else" do
+    get card_url(@card, return_to: "account", sort: "updated", junk: "x")
+
+    assert_select "turbo-frame#modal[src=?]", card_path(@card, return_to: "account", sort: "updated")
+  end
+
+  test "a card URL on a board you can't see is a 404 when opened directly, too" do
+    other = @list_two.cards.create!(title: "Not yours")
+
+    get card_url(other)
+    assert_response :not_found
+  end
+
+  # Trello's Copy card: "Keep" checkboxes and a position.
+  test "copy keeps checklists, labels and members by default" do
+    setup_copy_source
+    post copy_card_url(@card), params: { title: "Copy", list_id: @list_one.id }, as: :turbo_stream
+
+    copy = @list_one.cards.find_by!(title: "Copy")
+    assert_equal @card.checklists.count, copy.checklists.count
+    assert_equal @card.labels.to_a, copy.labels.to_a
+    assert_equal @card.members.to_a, copy.members.to_a
+  end
+
+  test "copy leaves out what was unticked" do
+    setup_copy_source
+    post copy_card_url(@card),
+         params: { title: "Lean copy", list_id: @list_one.id, keep: { checklists: "0", labels: "0", members: "1" } },
+         as: :turbo_stream
+
+    copy = @list_one.cards.find_by!(title: "Lean copy")
+    assert_equal 0, copy.checklists.count
+    assert_empty copy.labels
+    assert_equal @card.members.to_a, copy.members.to_a
+  end
+
+  test "copy lands at the chosen position" do
+    3.times { |i| @list_three.cards.create!(title: "Filler #{i}") }
+    post copy_card_url(@card), params: { title: "Top copy", list_id: @list_three.id, position: 1 }, as: :turbo_stream
+
+    assert_equal 1, @list_three.cards.find_by!(title: "Top copy").position
+  end
+
+  test "modal close button defaults to the card's board with no return_to param" do
+    get card_url(@card), headers: MODAL_FRAME
     assert_response :success
     assert_select "a[aria-label=?][href=?]", "Close card", board_path(@card.list.board)
   end
 
   test "modal close button returns to account cards, sort preserved, when opened with return_to=account" do
-    get card_url(@card, return_to: "account", sort: "updated")
-
+    get card_url(@card, return_to: "account", sort: "updated"), headers: MODAL_FRAME
     assert_response :success
     assert_select "a[aria-label=?][href=?]", "Close card", account_cards_path(sort: "updated")
   end
 
   test "modal close button defaults sort to due for an unrecognized sort value" do
-    get card_url(@card, return_to: "account", sort: "totally-not-a-real-sort")
-
+    get card_url(@card, return_to: "account", sort: "totally-not-a-real-sort"), headers: MODAL_FRAME
     assert_response :success
     assert_select "a[aria-label=?][href=?]", "Close card", account_cards_path(sort: "due")
   end
 
   test "return_to is a strict whitelist — any value other than the literal 'account' falls back to the board" do
-    get card_url(@card, return_to: "https://evil.example.com/phish")
-
+    get card_url(@card, return_to: "https://evil.example.com/phish"), headers: MODAL_FRAME
     assert_response :success
     assert_select "a[aria-label=?][href=?]", "Close card", board_path(@card.list.board)
   end
 
   test "toggling complete from the modal opened over account cards preserves return_to across the re-render" do
-    get card_url(@card, return_to: "account", sort: "updated")
+    get card_url(@card, return_to: "account", sort: "updated"), headers: MODAL_FRAME
     assert_response :success
 
     patch toggle_complete_card_url(@card),
@@ -564,8 +632,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   test "a plain GET of a completed card's modal never carries the one-shot completion pop" do
     @card.update!(completed: true)
 
-    get card_url(@card)
-
+    get card_url(@card), headers: MODAL_FRAME
     assert_response :success
     assert_no_match(/animate-complete-pop/, response.body)
   end
@@ -758,7 +825,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   # card.subscribers (members ∪ card watchers ∪ board watchers): a brand-new
   # card has no members or card watchers of its own, so notifying every board
   # MEMBER on every card created would be the spam Trello deliberately avoids.
-  # Board watching is deliberately the only way in to this audience.
+  # Watching is the only way in: the board, or the list the card lands on.
 
   def board_watcher_on(board, email:)
     watcher = User.create!(email: email, password: "password")
@@ -789,6 +856,41 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     end
 
     assert_equal [watcher], Notification.where(action: "cards_created").map(&:recipient)
+  end
+
+  # Review finding: watching a list (Trello's list Watch) is mostly about
+  # hearing of new cards on it, but only board watchers were told.
+  def list_watcher_on(list, email:)
+    watcher = User.create!(email: email, password: "password")
+    list.board.board_users.create!(user: watcher)
+    ListWatcher.create!(list: list, user: watcher)
+    watcher
+  end
+
+  test "create notifies the list's watchers" do
+    watcher = list_watcher_on(@list_three, email: "list-watch-created@example.com")
+
+    post list_cards_url(@list_three), params: { card: { title: "Watched list card" } }, as: :turbo_stream
+
+    assert_equal [watcher], Notification.where(action: "cards_created").map(&:recipient)
+  end
+
+  test "someone watching both the list and its board is told once" do
+    watcher = list_watcher_on(@list_three, email: "list-and-board-watch@example.com")
+    BoardWatcher.create!(board: @board_one, user: watcher)
+
+    post list_cards_url(@list_three), params: { card: { title: "Once only" } }, as: :turbo_stream
+
+    assert_equal [watcher], Notification.where(action: "cards_created").map(&:recipient)
+  end
+
+  test "watching another list is not enough" do
+    other = @board_one.lists.create!(name: "Elsewhere")
+    list_watcher_on(other, email: "other-list-watch@example.com")
+
+    assert_no_difference -> { Notification.where(action: "cards_created").count } do
+      post list_cards_url(@list_three), params: { card: { title: "Not for them" } }, as: :turbo_stream
+    end
   end
 
   test "creating a card never notifies its own creator" do
@@ -888,16 +990,14 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   # --- #copy polish: nested under the ⋯ menu, not a separate floating panel ---
 
   test "copy form lives nested inside the card-actions (···) menu popover" do
-    get card_url(@card)
-
+    get card_url(@card), headers: MODAL_FRAME
     assert_response :success
     assert_select "#card_actions_menu form[action=?]", copy_card_path(@card), count: 1
     assert_select "#card_actions_menu select[name='list_id']", count: 1
   end
 
   test "there is no separate floating Copy popover outside the card-actions menu" do
-    get card_url(@card)
-
+    get card_url(@card), headers: MODAL_FRAME
     assert_response :success
     assert_select "form[action=?]", copy_card_path(@card), count: 1
   end
@@ -1051,8 +1151,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "the due popover offers a start date field" do
-    get card_url(@card)
-
+    get card_url(@card), headers: MODAL_FRAME
     assert_response :success
     assert_match(/name="card\[start_date\]"/, response.body)
     assert_match "Start date", response.body
@@ -1587,8 +1686,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   # enclosing wrapper, outside the frame.
 
   test "the modal's aria-labelledby target exists in display mode" do
-    get card_url(@card)
-
+    get card_url(@card), headers: MODAL_FRAME
     assert_response :success
     assert_match(/aria-labelledby="card_modal_title_#{@card.id}"/, response.body)
     assert_match(/id="card_modal_title_#{@card.id}"/, response.body)
@@ -1603,8 +1701,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   # title" instead of the card's title. The link wraps the heading text, so it is
   # not icon-only and needs no label; `title` carries the hint instead.
   test "the modal title link has no aria-label, so it can't hijack the dialog's name" do
-    get card_url(@card)
-
+    get card_url(@card), headers: MODAL_FRAME
     assert_response :success
     assert_select "turbo-frame##{MODAL_TITLE_FRAME.call(@card)} a" do |links|
       assert_equal 1, links.size
@@ -1617,7 +1714,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "the aria-labelledby target is outside the title frame, so edit mode keeps it" do
-    get card_url(@card)
+    get card_url(@card), headers: MODAL_FRAME
     body = response.body
 
     wrapper_at = body.index(%(id="card_modal_title_#{@card.id}"))
@@ -1642,17 +1739,19 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_select "turbo-frame##{TILE_TITLE_FRAME.call(@card)} h4", text: @card.title
   end
 
-  test "the tile's pencil enters inline rename rather than opening the modal" do
+  # Trello: the tile's pencil opens the quick card editor (cards/quick_edit,
+  # loaded into the board page's quick_edit frame).
+  test "the tile's pencil opens the quick editor" do
     get board_url(@board_one)
 
     assert_response :success
-    assert_select "a[href=?][data-turbo-frame=?]",
-                  edit_title_card_path(@card, context: "tile"),
-                  TILE_TITLE_FRAME.call(@card)
-    assert_select "a[aria-label=?]", "Rename card"
-    # The old redundant "Edit card" pencil (which just opened the modal, the
-    # same as clicking the card body) is gone.
-    assert_select "a[aria-label=?]", "Edit card", count: 0
+    assert_select "a[href=?][data-turbo-frame=?][aria-label=?]",
+                  quick_edit_card_path(@card), "quick_edit", "Edit card"
+  end
+
+  test "the quick editor is a 404 for a card you can't see" do
+    get quick_edit_card_url(cards(:two))
+    assert_response :not_found
   end
 
   # --- `moved` and `archived` notifications ---
@@ -1948,7 +2047,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "the card modal renders the watch control reflecting the persisted state" do
-    get card_url(@card)
+    get card_url(@card), headers: MODAL_FRAME
     assert_response :success
     assert_select "form##{ActionView::RecordIdentifier.dom_id(@card, :watch)}"
     assert_select "button[aria-label=?]", "Watch this card"
@@ -1956,7 +2055,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
 
     CardWatcher.create!(card: @card, user: @user)
 
-    get card_url(@card)
+    get card_url(@card), headers: MODAL_FRAME
     assert_select "button[aria-label=?]", "Stop watching this card"
     assert_select "button[aria-pressed=?]", "true"
   end
@@ -2107,5 +2206,13 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     sign_out user
     result
+  end
+
+  private
+
+  def setup_copy_source
+    @card.checklists.create!(title: "Steps").checklist_items.create!(content: "One")
+    @card.labels << labels(:one) unless @card.labels.include?(labels(:one))
+    @card.members << @user unless @card.members.include?(@user)
   end
 end

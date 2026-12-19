@@ -1,0 +1,37 @@
+<%# Trello's "Create board" popover body: a background picker, a required
+    title (focused when the popover opens, via data-dropdown-focus) and Create,
+    disabled until there is a title (create_board_form_controller.js). Posts to
+    boards#create, which lands on the new, empty board. The full /boards/new
+    page still exists for a logo and invitations at creation time.
+    locals: prefix (unique per placement, for input ids) %>
+<%= form_with model: Board.new, url: boards_path, class: "space-y-3",
+              data: { controller: "create-board-form" } do |f| %>
+  <fieldset>
+    <legend class="block text-xs font-bold text-ink-700 mb-1.5">Background</legend>
+    <div class="grid grid-cols-4 gap-1.5">
+      <% BoardsHelper::BOARD_COVER_GRADIENTS.each_with_index do |gradient, index| %>
+        <div>
+          <%= f.radio_button :background_preset, index, checked: index.zero?,
+              id: "#{prefix}_preset_#{index}", class: "peer sr-only" %>
+          <label for="<%= "#{prefix}_preset_#{index}" %>"
+                 class="block h-9 rounded bg-gradient-to-br <%= gradient %> cursor-pointer ring-offset-1 hover:opacity-90 peer-checked:ring-2 peer-checked:ring-brand-700 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-700"
+                 title="Background <%= index + 1 %>">
+            <span class="sr-only">Background <%= index + 1 %></span>
+          </label>
+        </div>
+      <% end %>
+    </div>
+  </fieldset>
+
+  <div>
+    <%= f.label :name, "Board title", for: "#{prefix}_name", class: "block text-xs font-bold text-ink-700 mb-1" %>
+    <%= f.text_field :name, id: "#{prefix}_name", required: true, autocomplete: "off",
+        data: { dropdown_focus: true, create_board_form_target: "title", action: "input->create-board-form#sync" },
+        class: "w-full text-sm border border-line rounded px-2 py-1.5 bg-surface-0 focus:outline-none focus:ring-2 focus:ring-brand-700" %>
+    <p class="mt-1 text-xs text-ink-500" data-create-board-form-target="hint">Board title is required</p>
+  </div>
+
+  <%= f.submit "Create", disabled: true,
+      data: { create_board_form_target: "submit" },
+      class: "w-full bg-brand-600 hover:bg-brand-700 text-white font-medium py-1.5 rounded text-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed" %>
+<% end %>

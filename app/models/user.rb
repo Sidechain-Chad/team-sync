@@ -13,6 +13,9 @@ class User < ApplicationRecord
   has_many :board_favorites, dependent: :destroy
   has_many :card_watchers,   dependent: :destroy   # current state, like card_members
   has_many :board_watchers,  dependent: :destroy   # current state, like card_watchers
+  has_many :list_watchers,   dependent: :destroy   # same, for Trello's list Watch
+  has_many :card_links,      dependent: :nullify   # links they attached stay on the card
+  has_many :comment_reactions, dependent: :destroy
   has_many :notifications, foreign_key: :recipient_id, dependent: :destroy
 
   has_many :shared_boards,    through: :board_users, source: :board
@@ -87,6 +90,7 @@ class User < ApplicationRecord
       # Same reasoning, board-level: without this a deactivated account keeps
       # accruing notifications for every board it watched.
       board_watchers.destroy_all
+      list_watchers.destroy_all
     end
   end
 
@@ -130,8 +134,11 @@ class User < ApplicationRecord
     all_boards.merge(Board.open)
   end
 
+  # Archived lists (Trello) drop out of listings too — their cards stay out
+  # of search, the planner and the account Cards page — while all_lists keeps
+  # them findable for restoring and for direct card links.
   def open_lists
-    List.where(board_id: open_boards.select(:id))
+    List.active.where(board_id: open_boards.select(:id))
   end
 
   def open_cards

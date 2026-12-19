@@ -10,11 +10,19 @@ Click **Add another list** at the end of a board's lists, type a name, and press
 
 ## Rename a list
 
-Click the list's name. It turns into a text field in place. Edit it and press Enter, or click away, and it saves automatically.
+Click the list's name. It turns into a text field in place. Edit it and press Enter, or click away, and it saves automatically. Press Esc to discard the edit.
+
+## Collapse a list
+
+Click the collapse icon beside a list's `⋯` menu. The list shrinks to a narrow strip showing its name and how many cards it holds; click the strip to expand it. Your browser remembers which lists you collapsed.
 
 ## Reorder lists
 
 Drag a list by its header to move it left or right against the others.
+
+## Add a card at the top
+
+The list's name shows how many cards it holds. To add a card at the top of a list rather than the bottom, open **List actions** (the `⋯` beside the list's name) and choose **Add card**.
 
 ## Sort cards within a list
 
@@ -24,13 +32,25 @@ Open the list's **List actions** menu (the `⋯` icon) and pick a sort under **S
 
 In the same **List actions** menu, set a number under **Work-in-progress limit**. Leave it blank for no limit. Going over it shows a warning badge on the list header, like `4/3`, but it never blocks you from adding another card. Treat it as a signal to yourself, not a rule TeamSync enforces.
 
+## Move every card in a list
+
+In **List actions**, under **Move all cards in this list**, click the list to move them to. Every active card moves to the bottom of that list, in the same order. Archived cards stay where they are.
+
 ## Archive every card in a list
 
 Also in **List actions**: **Archive all cards**. This archives every active card in the list in one action. It doesn't touch cards already archived, and it doesn't delete the list itself.
 
+## Move a list
+
+Drag a list by its header, or open **List actions** and pick a position under **Move list**, then click **Move**. Everyone viewing the board sees the list move straight away. Lists stay on their own board.
+
+## Archive a list
+
+In **List actions**, choose **Archive this list**. The list and its cards leave the board (and search and the planner) but nothing is deleted. To bring it back, open **Archived items**, switch to **Lists** and click **Send to board**; it returns at the end of the board.
+
 ## Delete a list
 
-Click the trash icon on the list header. This is permanent for the list. Its cards go with it, so archive or move anything you want to keep first.
+Click the trash icon on the list header, or **Delete** under an archived list in **Archived items**. This is permanent for the list. Its cards go with it, so archive or move anything you want to keep first.
 
 ## Copy a list
 

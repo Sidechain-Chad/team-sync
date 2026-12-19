@@ -1,20 +1,37 @@
+<%# The card's member avatars in the modal. Trello: clicking one opens that
+    member's mini profile (avatar, name, "Remove from card") rather than
+    removing them, or asking to, straight away. Floating popover so the card's
+    scrolling column can't clip it. Rendered in request context only (modal,
+    card_members streams), never broadcast. %>
 <% card.members.each do |user| %>
-  <%= button_to card_member_path(card, user),
-      method: :delete,
-      class: "group relative h-11 w-11 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1 rounded-full",
-      form: { class: "inline-block" },
-      data: { turbo_confirm: "Remove #{user.display_name} from this card?" },
-      title: "Remove #{user.display_name}",
-      aria: { label: "Remove #{user.display_name} from card" } do %>
+  <div class="relative inline-block" data-controller="dropdown" data-dropdown-float-value="true"
+       data-action="click@window->dropdown#hide">
+    <button type="button"
+            data-dropdown-target="trigger"
+            data-action="click->dropdown#toggle"
+            aria-haspopup="true"
+            aria-expanded="false"
+            aria-label="<%= user.display_name %>"
+            title="<%= user.display_name %>"
+            class="h-11 w-11 flex items-center justify-center rounded-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1">
+      <%= render "shared/avatar", user: user, size: "h-6 w-6", text_size: "text-[10px]", css_class: "border ring-1 ring-white" %>
+    </button>
 
-    <%= render "shared/avatar", user: user, size: "h-6 w-6", text_size: "text-[10px]",
-        css_class: "border ring-1 ring-white cursor-pointer hover:bg-danger-50 hover:text-danger-fg hover:ring-danger-line transition-all" %>
-
-    <%# Pinned to the 24px avatar, not the 44px tap target around it: top-2.5 /
-        right-2.5 is the button's 10px padding, then the original -1 offset. %>
-    <div class="absolute top-1.5 right-1.5 bg-danger-500 text-white rounded-full h-3 w-3 flex items-center justify-center text-[8px] opacity-0 group-hover:opacity-100 transition-opacity">
-      <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+    <div data-dropdown-target="menu"
+         class="hidden absolute left-0 top-full mt-1 w-64 bg-surface-0 border border-line rounded-lg shadow-xl z-30 p-3">
+      <div class="flex items-center gap-3 mb-3 pr-6">
+        <%= render "shared/avatar", user: user, size: "h-12 w-12", text_size: "text-sm" %>
+        <div class="min-w-0">
+          <div class="text-sm font-semibold text-ink-700 truncate"><%= user.display_name %></div>
+        </div>
+      </div>
+      <button type="button" data-action="dropdown#dismiss" aria-label="Close popover"
+              class="absolute right-1 top-1 h-8 w-8 flex items-center justify-center rounded text-ink-500 hover:text-ink-700 hover:bg-surface-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+      <%= button_to "Remove from card", card_member_path(card, user), method: :delete,
+          form: { class: "m-0" },
+          class: "w-full text-left text-sm text-ink-700 hover:bg-surface-200 rounded px-2 py-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
     </div>
-
-  <% end %>
+  </div>
 <% end %>

@@ -1,16 +1,27 @@
 <%# app/views/checklists/_checklist.html.erb %>
 <%= turbo_frame_tag dom_id(checklist) do %>
-  <div class="ml-9 mb-8">
+  <%# checklist-hide: Trello's "Hide checked items" (remembered per browser). %>
+  <div class="ml-9 mb-8" data-controller="checklist-hide" data-checklist-hide-key-value="checklist-hide:<%= checklist.id %>">
     <div class="flex items-center justify-between mb-2">
-      <div class="flex items-center gap-3">
-        <i class="fa-solid fa-square-check text-ink-500 text-lg"></i>
-        <h3 class="font-bold text-lg text-ink-700"><%= checklist.title %></h3>
+      <div class="flex items-center gap-3 min-w-0">
+        <i class="fa-solid fa-square-check text-ink-500 text-lg" aria-hidden="true"></i>
+        <%= render "checklists/title", checklist: checklist %>
       </div>
+      <div class="flex items-center gap-1">
+      <% done = checklist.checklist_items.count(&:completed?) %>
+      <% if done.positive? %>
+        <button type="button" data-action="checklist-hide#toggle" data-checklist-hide-target="button"
+                data-done="<%= done %>"
+                class="text-xs text-ink-500 hover:text-ink-700 bg-surface-200 hover:bg-surface-300 rounded px-2 py-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
+          Hide checked items
+        </button>
+      <% end %>
       <%= button_to "Delete",
           card_checklist_path(checklist.card, checklist),
           method: :delete,
           form: { class: "m-0", data: { turbo_confirm: "Delete this checklist?" } },
           class: "text-xs text-ink-500 hover:text-danger-fg bg-transparent border-0 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1" %>
+      </div>
     </div>
 
     <%# Progress bar %>
@@ -31,10 +42,15 @@
       <%= form_with model: [checklist.card, checklist, ChecklistItem.new],
           class: "ml-6",
           data: { turbo_frame: dom_id(checklist, :items), turbo_action: "append" } do |f| %>
+        <%# focus_new_item is passed only by the create responses (new checklist,
+            item just added), so Trello-style you keep typing items here. Never
+            on a plain modal render — every checklist would fight for focus. %>
         <%= f.text_field :content,
             placeholder: "Add an item",
             required: true,
-            class: "w-full text-sm border-line rounded focus:ring-brand-700 focus:border-brand-700" %>
+            aria: { label: "Add an item" },
+            class: "w-full text-sm border-line rounded focus:ring-brand-700 focus:border-brand-700",
+            data: (local_assigns[:focus_new_item] ? { controller: "focus-on-connect" } : {}) %>
         <div class="mt-2 flex gap-2">
           <%= f.submit "Add",
               class: "bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold py-1.5 px-3 rounded cursor-pointer" %>

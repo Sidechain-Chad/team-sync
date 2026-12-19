@@ -1,27 +1,68 @@
 class CardsController < ApplicationController
   include BroadcastsCardUpdates
+  include BoardPage
 
   before_action :authenticate_user!
-  before_action :set_card, only: [:show, :edit, :update, :destroy, :move, :copy, :edit_description, :update_description, :edit_title, :update_title, :archive, :unarchive, :toggle_complete, :toggle_watch]
+  before_action :set_card, only: [:show, :edit, :update, :destroy, :move, :copy, :edit_description, :update_description, :edit_title, :update_title, :archive, :unarchive, :toggle_complete, :toggle_watch, :quick_edit, :cover, :toggle_template]
 
   def show
     # Eager-load everything the card modal needs
     @card = current_user.all_cards
                         .includes(
-                          :labels,
+                          :labels, :links,
                           { members: { avatar_attachment: :blob } },
                           { list: { board: [:labels, { members: { avatar_attachment: :blob } }, { user: { avatar_attachment: :blob } }] } },
                           { checklists: :checklist_items },
-                          { comments: { user: { avatar_attachment: :blob } } },
+                          { comments: [{ user: { avatar_attachment: :blob } }, { reactions: :user }] },
                           { activities: { user: { avatar_attachment: :blob } } }
                         )
                         .find(params[:id])
 
-    @feed = (@card.comments + @card.activities).sort_by(&:created_at).reverse
     resolve_return_to!
+
+    # Opened directly (address bar, shared link, reload, Back/Forward without
+    # a cached page) rather than into the modal frame: answer with the card's
+    # BOARD page, whose layout modal frame then loads this same URL as a frame
+    # request. Trello: a card URL always shows the card over its board. It
+    # used to render the modal over an empty page.
+    unless turbo_frame_request?
+      prepare_board_page(@card.list.board)
+      @open_card_src = card_path(@card, request.query_parameters.slice("return_to", "sort"))
+      return render "boards/show"
+    end
+
+    @feed = (@card.comments + @card.activities).sort_by(&:created_at).reverse
   end
 
   def edit
+  end
+
+  # Trello's Cover popover: a colour cover (one of the label colours), or
+  # remove the cover altogether. Image covers are Make cover on attachments.
+  def cover
+    if params[:remove].present?
+      @card.update!(cover_color: nil, cover_attachment_id: nil, cover_removed: true)
+    elsif Label::COLORS.include?(params[:color])
+      @card.update!(cover_color: params[:color], cover_removed: false)
+    end
+
+    broadcast_card_update
+    reload_card_for_modal!
+    render turbo_stream: turbo_stream.replace("modal", template: "cards/show")
+  end
+
+  # Trello's Make template / Remove template (card actions menu). A template
+  # is badged on its tile and offered by each list's Create from template.
+  def toggle_template
+    @card.update!(template: !@card.template?)
+    broadcast_card_update
+    reload_card_for_modal!
+    render turbo_stream: turbo_stream.replace("modal", template: "cards/show")
+  end
+
+  # Trello's quick card editor, loaded into the board page's quick_edit frame
+  # from the tile's pencil (or `e`).
+  def quick_edit
   end
 
   def new
@@ -37,9 +78,20 @@ class CardsController < ApplicationController
     # create callback runs first; inserting mid-list is then a follow-up
     # #insert_at, same as any other card move.
     requested_position = card_params[:position]
-    @card = @list.cards.build(card_params.except(:position))
+    # Trello: "@Member" / "#Label" typed into the composer are applied to the
+    # new card and dropped from its title.
+    title, token_members, token_labels = extract_title_tokens(card_params[:title], @list.board)
+    @card = @list.cards.build(card_params.except(:position).merge(title: title))
 
     if @card.save
+      # Before any broadcast below, so the new tile shows them.
+      @card.members << token_members if token_members.any?
+      # Same notification as adding them from the Members picker
+      # (CardMembersController#create); deliver skips the actor themselves.
+      token_members.each do |member|
+        Notification.deliver(recipient: member, actor: current_user, notifiable: @card, action: "added_to_card")
+      end
+      @card.labels << token_labels if token_labels.any?
       @card.log_activity(current_user, "created", @list.name)
       # One call site covers BOTH branches below (gap-insert and bottom-append)
       # since it runs before they split — a card is "created" identically
@@ -265,7 +317,9 @@ class CardsController < ApplicationController
 
     # If the request came from the archive page, return there.
     # Otherwise back to the board.
-    if request.referer&.include?("/archive")
+    # params[:from_archive]: the Archived items panel, a frame on the board
+    # page (so its referer is the board, not /archive).
+    if params[:from_archive].present? || request.referer&.include?("/archive")
       redirect_to archive_board_path(@board), status: :see_other
     else
       redirect_to @board, status: :see_other
@@ -322,7 +376,7 @@ class CardsController < ApplicationController
     return head :unprocessable_entity unless target_list
 
     begin
-      new_card = @card.copy_to(list: target_list, title: params[:title], user: current_user)
+      new_card = @card.copy_to(list: target_list, title: params[:title], user: current_user, keep: copy_keep_params)
     rescue ActiveRecord::RecordInvalid => e
       # copy_to's transaction already rolled back — nothing was persisted.
       # Same shape as #create's validation-failure redirect: back to a
@@ -346,8 +400,16 @@ class CardsController < ApplicationController
     # so rendering it in this response too would insert it twice. Only the
     # modal replace belongs in this response: it's actor-only (only the
     # copier should be looking at the new card's own modal).
-    broadcast_card_insert(new_card)
-    broadcast_list_card_count(target_list)
+    # Trello lets the copy land at a chosen position. Bottom is just the
+    # usual append; anywhere else shifts the cards below, so the whole list
+    # is re-broadcast (same as the gap inserter's mid-list create).
+    if params[:position].present? && params[:position].to_i < target_list.active_cards.count
+      new_card.insert_at(resolved_move_position(params[:position], target_list))
+      broadcast_list_replace(target_list)
+    else
+      broadcast_card_insert(new_card)
+      broadcast_list_card_count(target_list)
+    end
 
     @card = new_card
     reload_card_for_modal!
@@ -355,6 +417,12 @@ class CardsController < ApplicationController
 
     respond_to do |format|
       format.turbo_stream do
+        # A keyboard paste (Ctrl/Cmd+V over a list) shouldn't open the copy;
+        # its tile arrives by the broadcast above.
+        # An empty stream (not a bare head) so a form submission (Create from
+        # template) is answered with a stream Turbo can apply.
+        next render(turbo_stream: "") if params[:quiet].present?
+
         render turbo_stream: turbo_stream.replace("modal", template: "cards/show")
       end
       format.html { redirect_to card_path(@card) }
@@ -441,7 +509,11 @@ class CardsController < ApplicationController
 
       respond_to do |format|
         format.turbo_stream do
-          if context == "modal"
+          if params[:quick].present?
+            # From Trello's quick card editor (cards/quick_edit): the tile is
+            # refreshed by the broadcast above; this just closes the editor.
+            render turbo_stream: turbo_stream.update("quick_edit")
+          elsif context == "modal"
             # A different target from the broadcast above (the modal's own
             # title frame vs. the board tile), so the two don't collide: the
             # actor gets their heading back in display mode here, and their
@@ -528,6 +600,14 @@ class CardsController < ApplicationController
     broadcast_list_card_count(@card.list)
 
     respond_to do |format|
+      # From inside the card (Trello): stay on it, now showing the archived
+      # banner. The board tile still goes away by the broadcast above.
+      if params[:from_modal].present?
+        format.turbo_stream do
+          reload_card_for_modal!
+          render turbo_stream: turbo_stream.replace("modal", template: "cards/show")
+        end
+      end
       format.html { redirect_to board_path(@card.list.board) }
     end
   end
@@ -675,9 +755,17 @@ class CardsController < ApplicationController
     broadcast_card_insert(@card)
     broadcast_list_card_count(@card.list)
 
+    # From the archived card's own banner or menu: stay on the card.
+    if params[:from_modal].present? && request.format.turbo_stream?
+      reload_card_for_modal!
+      return render turbo_stream: turbo_stream.replace("modal", template: "cards/show")
+    end
+
     # If the request came from the archive page, return there so the
     # user can keep restoring cards. Otherwise back to the board.
-    if request.referer&.include?("/archive")
+    # params[:from_archive]: the Archived items panel, a frame on the board
+    # page (so its referer is the board, not /archive).
+    if params[:from_archive].present? || request.referer&.include?("/archive")
       redirect_to archive_board_path(@card.list.board)
     else
       redirect_to @card.list.board
@@ -698,6 +786,38 @@ class CardsController < ApplicationController
   def board_scoped_list(list_id)
     target_list = current_user.all_lists.find(list_id)
     target_list.board_id == @card.list.board_id ? target_list : nil
+  end
+
+  # keep[checklists|labels|members] = "0" leaves that part out of a copy.
+  # Absent keys mean keep, so a copy request without the checkboxes keeps all.
+  def copy_keep_params
+    keep = params.fetch(:keep, {})
+    %i[checklists labels members].index_with { |key| keep[key] != "0" }
+  end
+
+  # Finds "@Name" (an active board member) and "#Label" (a label's name, or
+  # its colour if unnamed) in a new card's title, case-insensitively and only
+  # as whole tokens, so "bob@example.com" or an unknown "#tag" stay as text.
+  # Returns [title without them, members, labels]; a title that was nothing
+  # but tokens keeps its text rather than going blank.
+  def extract_title_tokens(title, board)
+    text = title.to_s
+    token = ->(prefix, word) { /(?:\A|\s)#{Regexp.escape(prefix)}#{Regexp.escape(word)}(?=\s|\z)/i }
+
+    stripped = text.dup
+    # Longest names first, each match removed before the next is tried: when
+    # one name starts another ("Al" / "Al Smith"), "@Al Smith" must not also
+    # count as "@Al" (it is followed by a space).
+    take = lambda do |candidates, prefix, &name_of|
+      candidates.select { |c| name_of.call(c).present? }
+                .sort_by { |c| -name_of.call(c).length }
+                .select { |c| stripped.gsub!(token.call(prefix, name_of.call(c)), " ") }
+    end
+    members = take.call(board.active_members.to_a, "@", &:name)
+    labels = take.call(board.labels.to_a, "#") { |label| label.name.presence || label.color }
+    stripped = stripped.squish
+
+    [stripped.presence || text, members, labels]
   end
 
   def move_params
@@ -751,7 +871,7 @@ class CardsController < ApplicationController
                           { members: { avatar_attachment: :blob } },
                           { list: { board: [:labels, { members: { avatar_attachment: :blob } }, { user: { avatar_attachment: :blob } }] } },
                           { checklists: :checklist_items },
-                          { comments: { user: { avatar_attachment: :blob } } },
+                          { comments: [{ user: { avatar_attachment: :blob } }, { reactions: :user }] },
                           { activities: { user: { avatar_attachment: :blob } } }
                         )
                         .find(@card.id)
@@ -772,7 +892,7 @@ class CardsController < ApplicationController
 
   def card_params
     params.require(:card).permit(
-      :title, :description, :due_date, :start_date, :completed, :list_id, :position,
+      :title, :description, :due_date, :start_date, :due_reminder_minutes, :completed, :list_id, :position,
       :latitude, :longitude, :location_name, :location_address,
       attachments: []
     )
@@ -818,8 +938,9 @@ class CardsController < ApplicationController
   # exactly the spam Trello avoids by not having this be a thing at all.
   # Board watching is deliberately the only way in to this audience.
   # `deliver` already skips the actor.
+  # Watchers of the board or of this list (Trello's list Watch), each once.
   def notify_card_created(card, list)
-    list.board.watchers.each do |watcher|
+    (list.watchers.to_a | list.board.watchers.to_a).each do |watcher|
       Notification.deliver(recipient: watcher, actor: current_user, notifiable: card, action: "cards_created")
     end
   end

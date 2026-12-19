@@ -13,7 +13,10 @@
     breaking the next modal close ("Content missing"). Keep the two in sync. %>
 <%= turbo_frame_tag "modal", target: "_top",
       data: { controller: "modal", action: "turbo:before-render@document->modal#close" } do %>
-  <div class="fixed inset-0 z-modal flex items-center justify-center">
+  <%# Trello's card sits near the top of the window (48px) and is only as
+      tall as its content, up to the window height; below lg it keeps the
+      full-height sheet. %>
+  <div class="fixed inset-0 z-modal flex items-center lg:items-start justify-center">
 
     <%# Overlay (clicking it closes the modal, same destination as ✕) %>
     <%= link_to close_path,
@@ -22,12 +25,21 @@
     <% end %>
 
     <%# THE MODAL BOX %>
-    <div class="relative z-modal-panel bg-surface-100 w-full max-w-6xl h-[90vh] rounded-lg shadow-2xl flex flex-col text-ink-700 m-4 pointer-events-auto"
+    <div class="relative z-modal-panel bg-surface-100 w-full max-w-[1080px] h-[90vh] lg:h-auto lg:max-h-[calc(100vh-6rem)] lg:mt-12 rounded-lg shadow-2xl flex flex-col text-ink-700 m-4 pointer-events-auto"
          role="dialog"
          aria-modal="true"
          aria-labelledby="card_modal_title_<%= @card.id %>"
          tabindex="-1"
-         data-modal-target="dialog">
+         data-controller="attachment-drop"
+         data-modal-target="dialog"
+         <%# Opened from the quick editor's Edit labels / members / dates,
+             Move or Copy: modal_controller opens that popover on load. %>
+         <% if %w[labels members cover dates move copy].include?(params[:picker]) %>data-open-picker="<%= params[:picker] %>"<% end %>>
+      <%# Trello: drop files on the card to attach them (attachment_drop_controller). %>
+      <div data-attachment-drop-target="overlay"
+           class="hidden pointer-events-none absolute inset-0 z-modal-panel rounded-lg border-4 border-dashed border-brand-600 bg-surface-0 opacity-95 flex items-center justify-center">
+        <p class="text-lg font-semibold text-ink-700">Drop files to attach them</p>
+      </div>
 
       <%# =========================================================== %>
       <%# HEADER — the list chip is the Move card control (Trello     %>
@@ -44,6 +56,7 @@
         %>
         <div class="relative"
              data-controller="dropdown move-picker"
+             data-dropdown-float-value="true"
              data-action="click@window->dropdown#hide"
              data-move-picker-counts-value="<%= list_card_counts.to_json %>"
              data-move-picker-current-list-id-value="<%= @card.list_id %>"
@@ -60,7 +73,7 @@
 
           <div data-dropdown-target="menu"
                class="hidden absolute left-0 top-full mt-2 w-72 bg-surface-0 border border-line rounded-lg shadow-xl z-30 p-3 flex flex-col gap-3">
-            <div class="text-center text-xs font-bold text-ink-500 border-b border-line pb-2">Move card</div>
+            <%= render "shared/popover_header", title: "Move card" %>
 
             <%= form_with model: @card, url: card_path(@card), method: :patch, class: "space-y-3" do |f| %>
               <div>
@@ -105,7 +118,7 @@
               of the ⋯ button) snaps back to the menu panel whenever the
               popover is freshly opened, so a previous "Copy card" session
               never lingers into the next open. %>
-          <div class="relative" data-controller="dropdown card-actions-menu" data-action="click@window->dropdown#hide">
+          <div class="relative" data-controller="dropdown card-actions-menu" data-dropdown-float-value="true" data-dropdown-align-value="end" data-action="click@window->dropdown#hide">
             <button type="button" data-dropdown-target="trigger"
                     data-action="click->dropdown#toggle click->card-actions-menu#reset"
                     aria-haspopup="true"
@@ -126,19 +139,55 @@
                   <i class="fa-solid fa-copy w-4 text-center" aria-hidden="true"></i> Copy Card
                 </button>
 
-                <%# data-turbo-frame="_top" breaks this form out of the
-                    enclosing "modal" frame so the redirect performs a full
-                    top-level visit — same escape hatch already used for the
-                    Cancel link on cards/new.html.erb. Without it, Turbo
-                    scopes the response to the "modal" frame and logs a
-                    console warning when it can't find a matching (non-empty)
-                    frame in the redirected board page. %>
-                <%= button_to archive_card_path(@card),
-                    method: :patch,
-                    class: "w-full text-left bg-surface-0 hover:bg-warn-100 hover:text-warn-700 text-ink-700 px-4 py-2.5 text-sm font-medium transition flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-inset",
-                    form: { data: { turbo_confirm: "Archive this card? You can restore it later.", turbo_frame: "_top" } } do %>
-                  <i class="fa-solid fa-box-archive w-4 text-center" aria-hidden="true"></i> Archive Card
+                <%# Trello's Share: the card's own link, ready to copy. %>
+                <button type="button" data-action="click->card-actions-menu#showShare"
+                        class="w-full text-left bg-surface-0 hover:bg-surface-200 text-ink-700 px-4 py-2.5 text-sm font-medium transition flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-inset">
+                  <i class="fa-solid fa-share-nodes w-4 text-center" aria-hidden="true"></i> Share
+                </button>
+
+                <%# Trello's Make template / Remove template. %>
+                <%= button_to toggle_template_card_path(@card), method: :patch,
+                    class: "w-full text-left bg-surface-0 hover:bg-surface-200 text-ink-700 px-4 py-2.5 text-sm font-medium transition flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-inset" do %>
+                  <i class="fa-regular fa-clone w-4 text-center" aria-hidden="true"></i> <%= @card.template? ? "Remove template" : "Make template" %>
                 <% end %>
+
+                <%# Trello: archiving from the card keeps it open, showing the
+                    archived banner (CardsController#archive's from_modal
+                    branch re-renders this modal). No confirm: archiving is
+                    reversible. Once archived, the same slot sends it back. %>
+                <% if @card.archived? %>
+                  <%= button_to unarchive_card_path(@card, from_modal: true),
+                      method: :patch,
+                      class: "w-full text-left bg-surface-0 hover:bg-surface-200 text-ink-700 px-4 py-2.5 text-sm font-medium transition flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-inset" do %>
+                    <i class="fa-solid fa-rotate-left w-4 text-center" aria-hidden="true"></i> Send to board
+                  <% end %>
+                <% else %>
+                  <%= button_to archive_card_path(@card, from_modal: true),
+                      method: :patch,
+                      class: "w-full text-left bg-surface-0 hover:bg-warn-100 hover:text-warn-700 text-ink-700 px-4 py-2.5 text-sm font-medium transition flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-inset" do %>
+                    <i class="fa-solid fa-box-archive w-4 text-center" aria-hidden="true"></i> Archive Card
+                  <% end %>
+                <% end %>
+              </div>
+
+              <%# --- Share panel (Trello): the card's link and a Copy button. --- %>
+              <div data-card-actions-menu-target="share" class="hidden p-3 flex flex-col gap-2">
+                <div class="flex items-center gap-2 border-b border-line pb-2">
+                  <button type="button" data-action="click->card-actions-menu#showMenu" aria-label="Back to card actions"
+                          class="text-ink-500 hover:text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1 rounded">
+                    <i class="fa-solid fa-arrow-left text-xs" aria-hidden="true"></i>
+                  </button>
+                  <div class="flex-1 text-center text-xs font-bold text-ink-500">Share</div>
+                </div>
+                <label class="text-xs font-medium text-ink-500" for="card_share_link_<%= @card.id %>">Link to this card</label>
+                <input type="text" readonly id="card_share_link_<%= @card.id %>" value="<%= card_url(@card) %>"
+                       aria-label="Link to this card" data-card-actions-menu-target="link"
+                       class="w-full text-sm border border-line rounded px-2 py-1.5 bg-surface-50 focus:outline-none focus:ring-2 focus:ring-brand-700">
+                <div class="flex items-center gap-2">
+                  <button type="button" data-action="click->card-actions-menu#copyLink"
+                          class="bg-brand-600 hover:bg-brand-700 text-white font-medium px-3 py-1.5 rounded text-sm cursor-pointer">Copy</button>
+                  <span class="hidden text-xs text-success-fg" data-card-actions-menu-target="copied">Copied!</span>
+                </div>
               </div>
 
               <%# --- Copy-card form panel — hidden until "Copy card" is
@@ -158,20 +207,53 @@
                   <div class="flex-1 text-center text-xs font-bold text-ink-500">Copy card</div>
                 </div>
 
-                <%= form_with url: copy_card_path(@card), method: :post, class: "space-y-3" do |f| %>
+                <%# Trello's Copy card: title, what to keep, and where it lands.
+                    The position select reuses move_picker_controller with no
+                    "current list", so every list offers 1..N+1, defaulting to
+                    the bottom. %>
+                <%= form_with url: copy_card_path(@card), method: :post, class: "space-y-3",
+                              data: { controller: "move-picker",
+                                      move_picker_counts_value: list_card_counts.to_json,
+                                      move_picker_current_list_id_value: 0,
+                                      move_picker_current_position_value: 0 } do |f| %>
                   <div>
                     <%= f.label :title, "Title", class: "block text-xs font-medium text-ink-500 mb-1" %>
                     <%= f.text_field :title, value: @card.title,
                         class: "w-full text-sm border border-line rounded px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-700" %>
                   </div>
 
-                  <div>
-                    <%= f.label :list_id, "List", class: "block text-xs font-medium text-ink-500 mb-1" %>
-                    <%= f.collection_select :list_id,
-                        @card.list.board.lists.order(:position),
-                        :id, :name,
-                        { selected: @card.list_id },
-                        { class: "w-full text-sm border border-line rounded px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-700" } %>
+                  <% keepable = [[:checklists, "Checklists", @card.checklists.size],
+                                 [:labels, "Labels", @card.labels.size],
+                                 [:members, "Members", @card.members.size]].select { |_, _, n| n.positive? } %>
+                  <% if keepable.any? %>
+                    <fieldset>
+                      <legend class="block text-xs font-medium text-ink-500 mb-1">Keep…</legend>
+                      <% keepable.each do |key, label, n| %>
+                        <label class="flex items-center gap-2 text-sm text-ink-700 py-0.5 cursor-pointer">
+                          <%= hidden_field_tag "keep[#{key}]", "0", id: nil %>
+                          <%= check_box_tag "keep[#{key}]", "1", true, class: "rounded border-line accent-brand-600 focus:ring-2 focus:ring-brand-700" %>
+                          <%= label %> (<%= n %>)
+                        </label>
+                      <% end %>
+                    </fieldset>
+                  <% end %>
+
+                  <div class="grid grid-cols-[1fr_5rem] gap-2">
+                    <div>
+                      <%= f.label :list_id, "List", class: "block text-xs font-medium text-ink-500 mb-1" %>
+                      <%= f.collection_select :list_id,
+                          @card.list.board.lists.order(:position),
+                          :id, :name,
+                          { selected: @card.list_id },
+                          { class: "w-full text-sm border border-line rounded px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-700",
+                            data: { move_picker_target: "listSelect", action: "change->move-picker#refreshPositions" } } %>
+                    </div>
+                    <div>
+                      <%= label_tag "card_copy_position", "Position", class: "block text-xs font-medium text-ink-500 mb-1" %>
+                      <%= select_tag "position", nil, id: "card_copy_position",
+                          data: { move_picker_target: "positionSelect" },
+                          class: "w-full text-sm border border-line rounded px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-700" %>
+                    </div>
                   </div>
 
                   <%= f.submit "Copy card",
@@ -196,11 +278,48 @@
       <%# to one column below the `lg` breakpoint (conversation below  %>
       <%# content — plain document order already puts it there).      %>
       <%# =========================================================== %>
-      <div class="flex-1 grid grid-cols-1 lg:grid-cols-[1fr_400px] overflow-hidden">
+      <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[1fr_400px] lg:grid-rows-1 overflow-hidden">
 
         <%# --- LEFT COLUMN --- %>
         <div class="p-8 overflow-y-auto lg:border-r border-line">
           <div class="space-y-8">
+
+            <%# Trello: a card in an archived list says so (the list is sent
+                back from Archived items > Lists). %>
+            <% if @card.list.archived? && !@card.archived? %>
+              <div class="flex items-center gap-3 rounded-md bg-warn-100 text-warn-700 px-4 py-3 text-sm font-semibold">
+                <i class="fa-solid fa-box-archive" aria-hidden="true"></i>
+                <span>This card is in an archived list.</span>
+              </div>
+            <% end %>
+
+            <%# Trello's template banner, with a way to use the template. %>
+            <% if @card.template? %>
+              <div class="flex flex-wrap items-center gap-3 rounded-md bg-surface-100 border border-line text-ink-700 px-4 py-3 text-sm font-semibold">
+                <i class="fa-regular fa-clone" aria-hidden="true"></i>
+                <span class="flex-1">This is a Template card.</span>
+                <button type="button" data-action="modal#pick" data-modal-picker-param="copy"
+                        class="text-sm font-medium bg-brand-600 hover:bg-brand-700 text-white px-3 py-1.5 rounded cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1">
+                  Create card from template
+                </button>
+              </div>
+            <% end %>
+
+            <%# Trello's archived banner: the card stays viewable, with the
+                two ways out. Delete is permanent, so it confirms. %>
+            <% if @card.archived? %>
+              <div class="flex flex-wrap items-center gap-3 rounded-md bg-warn-100 text-warn-700 px-4 py-3 text-sm font-semibold">
+                <i class="fa-solid fa-box-archive" aria-hidden="true"></i>
+                <span class="flex-1">This card is archived.</span>
+                <%= button_to "Send to board", unarchive_card_path(@card, from_modal: true),
+                    method: :patch,
+                    class: "bg-surface-0 hover:bg-surface-200 text-ink-700 px-3 py-1.5 rounded text-sm font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
+                <%= button_to "Delete", card_path(@card),
+                    method: :delete,
+                    form: { data: { turbo_confirm: "Delete this card? Everything on it goes too, and there is no undo.", turbo_frame: "_top" } },
+                    class: "bg-danger-600 hover:opacity-90 text-white px-3 py-1.5 rounded text-sm font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
+              </div>
+            <% end %>
 
             <%# 1. Title + complete-toggle (Trello position: left of the title) %>
             <div class="flex items-start gap-4">
@@ -263,7 +382,7 @@
             <div id="quick_add_row" class="ml-9 flex items-center gap-2 flex-wrap">
 
               <%# Checklist button %>
-              <div class="relative" data-controller="dropdown" data-action="click@window->dropdown#hide">
+              <div class="relative" data-controller="dropdown" data-dropdown-float-value="true" data-action="click@window->dropdown#hide">
                 <button type="button" data-dropdown-target="trigger" data-action="click->dropdown#toggle"
                         aria-haspopup="true"
                         aria-expanded="false"
@@ -272,12 +391,28 @@
                 </button>
                 <div data-dropdown-target="menu"
                      class="hidden absolute left-0 top-full mt-2 w-72 bg-surface-0 border border-line rounded-lg shadow-xl z-30 p-3 flex flex-col gap-3">
-                  <div class="text-center text-xs font-bold text-ink-500 border-b pb-2 mb-1">Add checklist</div>
-                  <%= form_with model: [@card, Checklist.new], class: "space-y-3" do |f| %>
+                  <%= render "shared/popover_header", title: "Add checklist" %>
+                  <%# Closes (and resets to "Checklist") once the create lands, like
+                      Trello; focus moves to the new checklist's Add an item. %>
+                  <%= form_with model: [@card, Checklist.new], class: "space-y-3",
+                                data: { action: "turbo:submit-end->dropdown#closeAfterSubmit" } do |f| %>
                     <div>
                       <%= f.label :title, "Title", class: "block text-xs font-bold text-ink-700 mb-1" %>
-                      <%= f.text_field :title, value: "Checklist", class: "w-full text-sm border-line rounded focus:ring-brand-700 focus:border-brand-700" %>
+                      <%= f.text_field :title, value: "Checklist", class: "w-full text-sm border-line rounded focus:ring-brand-700 focus:border-brand-700", data: { dropdown_focus: true } %>
                     </div>
+                    <%# Trello's "Copy items from…": any checklist on this board. %>
+                    <% board_checklists = Checklist.joins(card: :list)
+                                                   .where(lists: { board_id: @card.list.board_id, archived_at: nil }, cards: { archived_at: nil })
+                                                   .includes(:card).order("cards.title", :position) %>
+                    <% if board_checklists.any? %>
+                      <div>
+                        <%= label_tag :copy_from_id, "Copy items from…", class: "block text-xs font-bold text-ink-700 mb-1" %>
+                        <%= select_tag :copy_from_id,
+                            grouped_options_for_select(board_checklists.group_by { |c| c.card.title }.transform_values { |cls| cls.map { |c| [c.title, c.id] } }),
+                            include_blank: "(none)",
+                            class: "w-full text-sm border border-line rounded px-2 py-1.5 bg-surface-0 focus:outline-none focus:ring-2 focus:ring-brand-700" %>
+                      </div>
+                    <% end %>
                     <%= f.submit "Add", class: "w-full bg-brand-600 hover:bg-brand-700 text-white font-medium py-1.5 rounded text-sm cursor-pointer shadow-sm transition-colors" %>
                   <% end %>
                 </div>
@@ -289,6 +424,7 @@
                   in the card body section once a location is set. %>
               <div class="relative"
                    data-controller="dropdown location-search"
+                   data-dropdown-float-value="true"
                    data-action="click@window->dropdown#hide"
                    data-location-search-card-id-value="<%= @card.id %>"
                    data-location-search-card-url-value="<%= card_path(@card) %>">
@@ -300,9 +436,10 @@
                 </button>
                 <div data-dropdown-target="menu"
                      class="hidden absolute right-0 sm:right-auto sm:left-0 top-full mt-2 w-64 sm:w-80 bg-surface-0 border border-line rounded-lg shadow-xl z-30 p-3 flex flex-col gap-2">
-                  <div class="text-center text-xs font-bold text-ink-500 border-b pb-2 mb-1">Search for a place</div>
+                  <%= render "shared/popover_header", title: "Location" %>
 
                   <input type="text"
+                         data-dropdown-focus
                          data-location-search-target="input"
                          data-action="input->location-search#search keydown->location-search#keydown"
                          placeholder="Type an address or place"
@@ -326,7 +463,7 @@
               </div>
 
               <%# Attachment button %>
-              <div class="relative" data-controller="dropdown" data-action="click@window->dropdown#hide">
+              <div class="relative" data-controller="dropdown" data-dropdown-float-value="true" data-action="click@window->dropdown#hide">
                 <button type="button" data-dropdown-target="trigger" data-action="click->dropdown#toggle"
                         aria-haspopup="true"
                         aria-expanded="false"
@@ -335,13 +472,58 @@
                 </button>
                 <div data-dropdown-target="menu"
                      class="hidden absolute left-0 sm:left-auto sm:right-0 top-full mt-2 w-64 sm:w-80 bg-surface-0 border border-line rounded-lg shadow-xl z-30 p-3 flex flex-col gap-3">
-                  <div class="text-center text-xs font-bold text-ink-500 border-b pb-2 mb-1">Attach from computer</div>
+                  <%= render "shared/popover_header", title: "Attach" %>
                   <%= form_with model: @card, method: :patch, class: "space-y-3" do |f| %>
                     <div>
                       <%= f.file_field :attachments, multiple: true, class: "w-full text-sm text-ink-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-brand-100 file:text-brand-fg-hover hover:file:bg-brand-100" %>
                     </div>
                     <%= f.submit "Attach", class: "w-full bg-brand-600 hover:bg-brand-700 text-white font-medium py-1.5 rounded text-sm cursor-pointer shadow-sm transition-colors" %>
                   <% end %>
+                  <%# Trello: attach a link instead of a file. %>
+                  <%= form_with model: [@card, CardLink.new], url: card_links_path(@card), class: "space-y-2 border-t border-line pt-3" do |f| %>
+                    <div>
+                      <%= f.label :url, "Paste a link", class: "block text-xs font-bold text-ink-700 mb-1" %>
+                      <%= f.text_field :url, placeholder: "https://…", required: true, autocomplete: "off",
+                          class: "w-full text-sm border-line rounded focus:ring-brand-700 focus:border-brand-700" %>
+                    </div>
+                    <div>
+                      <%= f.label :title, "Display text (optional)", class: "block text-xs font-bold text-ink-700 mb-1" %>
+                      <%= f.text_field :title, autocomplete: "off",
+                          class: "w-full text-sm border-line rounded focus:ring-brand-700 focus:border-brand-700" %>
+                    </div>
+                    <%= f.submit "Insert link", class: "w-full bg-surface-200 hover:bg-surface-300 text-ink-700 font-medium py-1.5 rounded text-sm cursor-pointer transition-colors" %>
+                  <% end %>
+                </div>
+              </div>
+
+              <%# Cover (Trello): a colour cover, or none. Image covers are
+                  chosen with Make cover in the Attachments list. %>
+              <div class="relative" data-controller="dropdown" data-dropdown-float-value="true" data-action="click@window->dropdown#hide">
+                <button type="button" data-dropdown-target="trigger" data-action="click->dropdown#toggle"
+                        aria-haspopup="true" aria-expanded="false"
+                        class="bg-surface-200 hover:bg-surface-300 text-ink-700 px-3 py-1.5 rounded text-sm font-medium transition flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1">
+                  <i class="fa-solid fa-panorama w-4" aria-hidden="true"></i> Cover
+                </button>
+                <div data-dropdown-target="menu"
+                     class="hidden absolute left-0 top-full mt-2 w-72 bg-surface-0 border border-line rounded-lg shadow-xl z-30 p-3 flex flex-col gap-3">
+                  <%= render "shared/popover_header", title: "Cover" %>
+                  <div>
+                    <div class="text-[10px] font-bold text-ink-500 uppercase mb-1.5">Colours</div>
+                    <div class="grid grid-cols-5 gap-1.5">
+                      <% Label::COLORS.each do |color| %>
+                        <%= button_to cover_card_path(@card, color: color), method: :patch,
+                            form: { class: "m-0" },
+                            "aria-label": "Cover colour #{color.capitalize}", title: color.capitalize,
+                            class: "block w-full h-8 rounded cursor-pointer hover:opacity-90 #{label_solid_class(color)} #{"ring-2 ring-brand-700 ring-offset-1" if @card.cover_color == color} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" do %>
+                          <span class="sr-only"><%= color.capitalize %></span>
+                        <% end %>
+                      <% end %>
+                    </div>
+                  </div>
+                  <p class="text-xs text-ink-500">To use an image, attach it and click <strong>Make cover</strong> under it.</p>
+                  <%= button_to "Remove cover", cover_card_path(@card, remove: true), method: :patch,
+                      form: { class: "m-0" },
+                      class: "w-full text-sm text-ink-700 bg-surface-200 hover:bg-surface-300 rounded py-1.5 cursor-pointer" %>
                 </div>
               </div>
 
@@ -368,7 +550,11 @@
               <%# Members %>
               <div>
                 <h3 class="text-xs font-bold text-ink-500 uppercase mb-2">Members</h3>
-                <div class="flex items-center gap-1">
+                <%# `relative` is on this ROW, not the picker below, so the popover
+                    anchors to the row's left edge. Anchored to the "+" it slid
+                    right every time an avatar was added beside it, out from under
+                    the cursor (see card_picker_popover_test). %>
+                <div class="relative flex items-center gap-1">
 
                   <%# Avatars of currently assigned members %>
                   <div id="card_face_avatars_<%= @card.id %>" class="flex gap-1">
@@ -376,7 +562,7 @@
                   </div>
 
                   <%# Member-picker dropdown %>
-                  <div class="relative" data-controller="dropdown" data-action="click@window->dropdown#hide">
+                  <div data-controller="dropdown popover-search" data-dropdown-float-value="true" data-action="click@window->dropdown#hide">
                     <button type="button" data-dropdown-target="trigger" data-action="click->dropdown#toggle"
                             class="group/tap h-11 w-11 flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1"
                             title="Add members"
@@ -390,6 +576,13 @@
 
                     <div data-dropdown-target="menu"
                          class="hidden absolute top-10 left-0 w-72 bg-surface-0 border border-line rounded-lg shadow-xl z-30 p-3 flex flex-col gap-3">
+
+                      <%= render "shared/popover_header", title: "Members" %>
+                      <input type="text" placeholder="Search members" aria-label="Search members" autocomplete="off"
+                             data-dropdown-focus
+                             data-popover-search-target="input"
+                             data-action="input->popover-search#filter"
+                             class="w-full text-sm border border-line rounded px-2 py-1.5 bg-surface-0 focus:outline-none focus:ring-2 focus:ring-brand-700">
 
                       <%# Members already on this card %>
                       <div>
@@ -421,15 +614,18 @@
               <%# Labels %>
               <div>
                 <h3 class="text-xs font-bold text-ink-500 uppercase mb-2">Labels</h3>
-                <div class="flex items-center gap-1 flex-wrap">
+                <%# Row-anchored popover, same reason as Members above. %>
+                <div class="relative flex items-center gap-1 flex-wrap">
 
                   <%# Existing label pills %>
-                  <div id="card_labels_pills_<%= @card.id %>" class="flex flex-wrap gap-1">
+                  <div id="card_labels_pills_<%= @card.id %>" class="flex flex-wrap gap-1 cursor-pointer"
+                       data-controller="picker-proxy" data-picker-proxy-button-value="Add labels"
+                       data-action="click->picker-proxy#open">
                     <%= render "cards/label_pills", card: @card %>
                   </div>
 
                   <%# Picker dropdown %>
-                  <div class="relative" data-controller="dropdown" data-action="click@window->dropdown#hide">
+                  <div data-controller="dropdown popover-search" data-dropdown-float-value="true" data-action="click@window->dropdown#hide">
                     <button type="button" data-dropdown-target="trigger" data-action="click->dropdown#toggle"
                             class="group/tap h-11 w-11 flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1"
                             title="Add labels"
@@ -443,7 +639,12 @@
 
                     <div data-dropdown-target="menu"
                          class="hidden absolute top-10 left-0 w-72 bg-surface-0 border border-line rounded-lg shadow-xl z-30 p-3 flex flex-col gap-2">
-                      <div class="text-[10px] font-bold text-ink-500 uppercase">Labels</div>
+                      <%= render "shared/popover_header", title: "Labels" %>
+                      <input type="text" placeholder="Search labels…" aria-label="Search labels" autocomplete="off"
+                             data-dropdown-focus
+                             data-popover-search-target="input"
+                             data-action="input->popover-search#filter"
+                             class="w-full text-sm border border-line rounded px-2 py-1.5 bg-surface-0 focus:outline-none focus:ring-2 focus:ring-brand-700">
 
                       <div id="labels_list_<%= @card.list.board.id %>" class="space-y-1 max-h-64 overflow-y-auto">
                         <% @card.list.board.labels.order(:id).each do |label| %>
@@ -471,10 +672,13 @@
                 <div class="flex items-center gap-2">
 
                   <%# Existing pill (or "None" placeholder) %>
-                  <%= render "cards/due_pill_frame", card: @card %>
+                  <div class="cursor-pointer" data-controller="picker-proxy" data-picker-proxy-button-value="Set due date"
+                       data-action="click->picker-proxy#open">
+                    <%= render "cards/due_pill_frame", card: @card %>
+                  </div>
 
                   <%# Picker dropdown %>
-                  <div class="relative" data-controller="dropdown" data-action="click@window->dropdown#hide">
+                  <div data-controller="dropdown" data-dropdown-float-value="true" data-action="click@window->dropdown#hide">
                     <button type="button" data-dropdown-target="trigger" data-action="click->dropdown#toggle"
                             class="group/tap h-11 w-11 flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1"
                             title="Set due date"
@@ -488,6 +692,7 @@
 
                     <div data-dropdown-target="menu"
                          class="hidden absolute top-10 left-0 w-72 bg-surface-0 border border-line rounded-lg shadow-xl z-30">
+                      <%= render "shared/popover_header", title: "Dates", flush: true %>
                       <%= render "cards/due_form", card: @card %>
                     </div>
                   </div>
@@ -556,7 +761,31 @@
               </div>
             <% end %>
 
-            <%# 5. Attachments %>
+            <%# 5. Attachments (links first, as Trello lists them) %>
+            <% if @card.links.any? %>
+              <div class="ml-9" id="card_links_<%= @card.id %>">
+                <div class="flex items-center gap-3 mb-3">
+                  <i class="fa-solid fa-link text-ink-500 text-lg" aria-hidden="true"></i>
+                  <h3 class="font-bold text-lg text-ink-700">Links</h3>
+                </div>
+                <ul class="space-y-2">
+                  <% @card.links.each do |link| %>
+                    <li id="<%= dom_id(link) %>" class="flex items-center gap-3 bg-surface-50 border border-line rounded-md px-3 py-2">
+                      <i class="fa-solid fa-globe text-ink-300" aria-hidden="true"></i>
+                      <%= link_to link.display_name, link.url, target: "_blank", rel: "noopener noreferrer nofollow",
+                          class: "flex-1 min-w-0 truncate text-sm font-medium text-brand-fg hover:text-brand-fg-hover underline" %>
+                      <%= button_to card_link_path(@card, link), method: :delete,
+                          form: { class: "m-0" },
+                          "aria-label": "Remove link #{link.display_name}",
+                          class: "text-ink-500 hover:text-danger-fg bg-transparent border-0 cursor-pointer p-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" do %>
+                        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                      <% end %>
+                    </li>
+                  <% end %>
+                </ul>
+              </div>
+            <% end %>
+
             <% if @card.attachments.attached? %>
               <div class="ml-9">
                 <div class="flex items-center gap-3 mb-3">
@@ -564,6 +793,7 @@
                   <h3 class="font-bold text-lg text-ink-700">Attachments</h3>
                 </div>
                 <div class="space-y-3">
+                  <% cover = @card.cover_image %>
                   <% @card.attachments.each do |attachment| %>
                     <div id="<%= dom_id(attachment) %>" class="flex items-center gap-3 group">
                       <div class="h-20 w-28 bg-surface-200 rounded flex items-center justify-center overflow-hidden shrink-0">
@@ -574,11 +804,29 @@
                         <% end %>
                       </div>
                       <div class="flex flex-col">
-                        <span class="text-sm font-bold text-ink-700"><%= attachment.filename %></span>
-                        <div class="flex items-center gap-2 text-xs text-ink-500">
+                        <span class="text-sm font-bold text-ink-700">
+                          <%= attachment.filename %>
+                          <% if attachment == cover %>
+                            <span data-cover-badge class="ml-1 align-middle text-[10px] font-semibold uppercase tracking-wide bg-surface-200 text-ink-500 px-1.5 py-0.5 rounded">Cover</span>
+                          <% end %>
+                        </span>
+                        <div class="flex flex-wrap items-center gap-2 text-xs text-ink-500">
                           <span>Added <%= time_ago_in_words(attachment.created_at) %> ago</span>
                           <span>•</span>
                           <%= link_to "Download", rails_blob_path(attachment, disposition: "attachment"), class: "underline hover:text-ink-700" %>
+                          <%# Trello: an image can be made the card's cover, or stop being it. %>
+                          <% if attachment.image? %>
+                            <span>•</span>
+                            <% if attachment == cover %>
+                              <%= button_to "Remove cover", remove_cover_card_attachment_path(@card, attachment), method: :patch,
+                                  form: { class: "inline-block m-0" },
+                                  class: "text-xs text-ink-500 hover:text-ink-700 bg-transparent border-0 cursor-pointer underline p-0 m-0" %>
+                            <% else %>
+                              <%= button_to "Make cover", make_cover_card_attachment_path(@card, attachment), method: :patch,
+                                  form: { class: "inline-block m-0" },
+                                  class: "text-xs text-ink-500 hover:text-ink-700 bg-transparent border-0 cursor-pointer underline p-0 m-0" %>
+                            <% end %>
+                          <% end %>
                           <span>•</span>
                           <%= button_to card_attachment_path(@card, attachment),
                               method: :delete,
@@ -629,6 +877,10 @@
           <%# Feed (Comments + Activities) stream %>
           <div class="flex-1 overflow-y-auto pr-2 space-y-4 transition-all">
             <%= turbo_stream_from @card %>
+            <%# Who is looking, for comment_owner_controller.js: comments are
+                broadcast without a session, so they can't know. Kept OUTSIDE
+                #activities_and_comments (see the :only-child note below). %>
+            <div id="comment_viewer" data-user-id="<%= current_user.id %>" hidden></div>
             <div id="activities_and_comments" class="space-y-4">
               <%# Rendered UNCONDITIONALLY — deliberately no `if @feed.empty?`.
                   This div is the broadcast_prepend_to target for both Comment and

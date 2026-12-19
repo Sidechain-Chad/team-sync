@@ -61,12 +61,12 @@
       Workspaces / Templates aren't features here yet, but the shape is
       ready for them. %>
   <div class="relative"
-       data-controller="dropdown"
+       data-controller="dropdown create-menu"
        data-action="click@document->dropdown#hide">
 
     <button type="button"
             data-dropdown-target="trigger"
-            data-action="click->dropdown#toggle"
+            data-action="click->create-menu#reset click->dropdown#toggle"
             aria-haspopup="true"
             aria-expanded="false"
             class="flex items-center gap-1.5 h-8 px-3 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-1">
@@ -76,19 +76,36 @@
     <div data-dropdown-target="menu"
          class="hidden absolute right-0 top-full mt-2 w-72 bg-surface-0 rounded-lg shadow-2xl ring-1 ring-hairline z-50 overflow-hidden text-ink-700">
 
-      <div class="px-4 py-3 border-b border-line">
-        <h3 class="text-sm font-semibold">Create</h3>
+      <div data-create-menu-target="menu">
+        <%= render "shared/popover_header", title: "Create", flush: true %>
+        <div class="py-1">
+          <button type="button" data-action="create-menu#showBoard"
+                  class="w-full text-left flex items-start gap-3 px-4 py-3 hover:bg-surface-200 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-700">
+            <i class="fa-solid fa-table-columns text-ink-500 mt-0.5 w-4 text-center" aria-hidden="true"></i>
+            <span>
+              <span class="block text-sm font-semibold text-ink-700">Create board</span>
+              <span class="block text-xs text-ink-500 mt-0.5">A board is made up of cards ordered on lists.</span>
+            </span>
+          </button>
+        </div>
       </div>
 
-      <div class="py-1">
-        <%= link_to new_board_path,
-            class: "flex items-start gap-3 px-4 py-3 hover:bg-surface-200 transition-colors" do %>
-          <i class="fa-solid fa-table-columns text-ink-500 mt-0.5 w-4 text-center" aria-hidden="true"></i>
-          <div>
-            <div class="text-sm font-semibold text-ink-700">Create board</div>
-            <div class="text-xs text-ink-500 mt-0.5">A board is made up of cards ordered on lists.</div>
-          </div>
-        <% end %>
+      <%# Trello: Create board opens the form in the same popover, with a back arrow. %>
+      <div data-create-menu-target="board" class="hidden">
+        <div class="relative flex items-center justify-center h-10 px-10 border-b border-line">
+          <button type="button" data-action="create-menu#reset" aria-label="Back"
+                  class="absolute left-1 top-1 h-8 w-8 flex items-center justify-center rounded text-ink-500 hover:text-ink-700 hover:bg-surface-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
+            <i class="fa-solid fa-chevron-left text-xs" aria-hidden="true"></i>
+          </button>
+          <h3 class="text-sm font-semibold text-ink-700">Create board</h3>
+          <button type="button" data-action="dropdown#dismiss" aria-label="Close popover"
+                  class="absolute right-1 top-1 h-8 w-8 flex items-center justify-center rounded text-ink-500 hover:text-ink-700 hover:bg-surface-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div class="p-3">
+          <%= render "boards/create_form", prefix: "create_board_nav" %>
+        </div>
       </div>
     </div>
   </div>
@@ -167,7 +184,7 @@
             dispatches a window CustomEvent the board-canvas element picks
             up via its own data-action (shortcuts:open@window->keyboard#openHelp);
             no second copy of the overlay, no new toggle logic. %>
-        <% if controller_name == "boards" && action_name == "show" %>
+        <% if board_page? %>
           <button type="button"
                   data-controller="shortcuts-launcher"
                   data-action="click->dropdown#close click->shortcuts-launcher#open"

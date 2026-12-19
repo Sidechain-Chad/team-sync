@@ -7,7 +7,15 @@
 
       <div class="flex justify-between items-center mb-8">
         <h1 class="font-display text-3xl font-bold text-ink-700">My Workspaces</h1>
-        <%= link_to "New Board", new_board_path, class: "bg-brand-600 text-white px-4 py-2 rounded-md hover:bg-brand-700 font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2" %>
+        <%# Trello: creating a board is a popover, not a page. %>
+        <div class="relative" data-controller="dropdown" data-action="click@document->dropdown#hide">
+          <button type="button" data-dropdown-target="trigger" data-action="click->dropdown#toggle"
+                  aria-haspopup="true" aria-expanded="false"
+                  class="bg-brand-600 text-white px-4 py-2 rounded-md hover:bg-brand-700 font-medium transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2">
+            New Board
+          </button>
+          <%= render "boards/create_popover_menu", prefix: "create_board_header", align: "right" %>
+        </div>
       </div>
 
       <% if @owned_boards.empty? && @shared_boards.empty? %>
@@ -25,12 +33,17 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
 
-          <%= link_to new_board_path, class: "group block h-40 border-2 border-dashed border-line rounded-lg flex flex-col items-center justify-center hover:border-brand-700 hover:bg-brand-100 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2" do %>
-            <div class="h-10 w-10 rounded-full bg-surface-200 group-hover:bg-brand-100 flex items-center justify-center mb-2 transition">
-              <i class="fa-solid fa-plus text-ink-300 group-hover:text-brand-fg" aria-hidden="true"></i>
-            </div>
-            <span class="text-ink-500 font-medium group-hover:text-brand-fg-hover">Create new board</span>
-          <% end %>
+          <div class="relative" data-controller="dropdown" data-action="click@document->dropdown#hide">
+            <button type="button" data-dropdown-target="trigger" data-action="click->dropdown#toggle"
+                    aria-haspopup="true" aria-expanded="false"
+                    class="group w-full h-40 border-2 border-dashed border-line rounded-lg flex flex-col items-center justify-center hover:border-brand-700 hover:bg-brand-100 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2">
+              <span class="h-10 w-10 rounded-full bg-surface-200 group-hover:bg-brand-100 flex items-center justify-center mb-2 transition">
+                <i class="fa-solid fa-plus text-ink-300 group-hover:text-brand-fg" aria-hidden="true"></i>
+              </span>
+              <span class="text-ink-500 font-medium group-hover:text-brand-fg-hover">Create new board</span>
+            </button>
+            <%= render "boards/create_popover_menu", prefix: "create_board_tile", align: "left" %>
+          </div>
 
           <% @owned_boards.each do |board| %>
             <%= render "board_card", board: board %>

@@ -84,6 +84,90 @@ class CardTest < ActiveSupport::TestCase
     assert_not_includes Card.due_reminder_pending, card
   end
 
+  # --- per-card reminder (Trello's "Set due date reminder") ---
+
+  test "a 2-days-before reminder picks up a card due in 36 hours" do
+    card = cards(:one)
+    card.update!(due_date: 36.hours.from_now, due_reminder_minutes: 2880)
+    assert_includes Card.due_reminder_pending, card
+  end
+
+  test "a 5-minutes-before reminder waits for a card due in an hour" do
+    card = cards(:one)
+    card.update!(due_date: 1.hour.from_now, due_reminder_minutes: 5)
+    assert_not_includes Card.due_reminder_pending, card
+  end
+
+  test "reminder None never reminds" do
+    card = cards(:one)
+    card.update!(due_date: 1.hour.from_now, due_reminder_minutes: -1)
+    assert_not_includes Card.due_reminder_pending, card
+  end
+
+  test "an at-due-time reminder catches a card that fell due since the last scan" do
+    card = cards(:one)
+    card.update!(due_date: 3.minutes.ago, due_reminder_minutes: 0)
+    assert_includes Card.due_reminder_pending, card
+  end
+
+  # Review finding: with an hourly scan and a [now, now + reminder] window, a
+  # 5-minute reminder was only sent if the card fell due within 5 minutes of a
+  # scan. The reminder is due once its time has come, and the scan runs often
+  # enough (config/recurring.yml) to send it on time.
+  test "a 5-minutes-before reminder is pending once its time has come" do
+    card = cards(:one)
+    card.update!(due_date: 3.minutes.from_now, due_reminder_minutes: 5)
+    assert_includes Card.due_reminder_pending, card
+  end
+
+  test "a reminder whose card fell due a while ago is not sent late" do
+    card = cards(:one)
+    card.update!(due_date: 30.minutes.ago, due_reminder_minutes: 5)
+    assert_not_includes Card.due_reminder_pending, card
+  end
+
+  # Review finding: archiving a list takes its cards off the board, so they
+  # shouldn't keep sending reminders.
+  test "a card in an archived list gets no due reminder" do
+    card = cards(:one)
+    card.update!(due_date: 2.hours.from_now)
+    card.list.archive!
+    assert_not_includes Card.due_reminder_pending, card
+  end
+
+  test "the due-soon scan runs often enough for the shortest reminder" do
+    schedule = YAML.load_file(Rails.root.join("config/recurring.yml")).dig("production", "due_soon_scan", "schedule")
+    assert_equal "every 5 minutes", schedule
+  end
+
+  test "changing the reminder makes the card eligible again" do
+    card = cards(:one)
+    card.update!(due_date: 1.hour.from_now)
+    card.update_column(:due_reminder_sent_at, Time.current)
+    card.update!(due_reminder_minutes: 2880)
+    assert_nil card.reload.due_reminder_sent_at
+  end
+
+  test "due_reminder_minutes only accepts Trello's options" do
+    card = cards(:one)
+    card.due_reminder_minutes = 7
+    assert_not card.valid?
+  end
+
+  # --- copy keeps what the card shows ---
+
+  test "a copy keeps the start date, the due reminder and a colour cover" do
+    card = cards(:one)
+    card.update!(start_date: 1.day.from_now.to_date, due_date: 3.days.from_now,
+                 due_reminder_minutes: 120, cover_color: "purple")
+
+    copy = card.copy_to(list: card.list, title: "Copy", user: users(:one))
+
+    assert_equal card.start_date, copy.start_date
+    assert_equal 120, copy.due_reminder_minutes
+    assert_equal "purple", copy.cover_color
+  end
+
   # --- reset-on-due-date-change ---
 
   test "changing a card's due date clears an existing due_reminder_sent_at" do

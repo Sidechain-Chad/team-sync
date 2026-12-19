@@ -1,4 +1,13 @@
 <%= turbo_frame_tag dom_id(card, :description) do %>
+  <%# Hidden unless the editor was left with Escape holding a draft
+      (description_draft_controller.js). Inside the frame so every return to
+      read mode re-checks it. %>
+  <div data-controller="description-draft"
+       data-description-draft-key-value="card-description-draft:<%= card.id %>">
+    <p class="hidden mb-2 w-fit rounded bg-warn-100 text-warn-700 px-2 py-0.5 text-xs font-semibold"
+       data-description-draft-target="badge">Unsaved changes</p>
+  </div>
+
   <% if card.description.present? %>
     <%# READ MODE: Just text, clicking acts as edit shortcut %>
     <div class="group relative">

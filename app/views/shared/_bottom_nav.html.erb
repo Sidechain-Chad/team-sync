@@ -2,7 +2,7 @@
     "looking at a board" and the nav lets users hop between them.
     Skip on every other page. %>
 <% return unless user_signed_in? %>
-<% return unless controller_name == "boards" && %w[show map].include?(action_name) %>
+<% return unless board_page? || (controller_name == "boards" && action_name == "map") %>
 
 <div data-controller="side-panel"
      data-side-panel-open-value="false"
@@ -27,7 +27,7 @@
 
       <%# Board — links to board#show. Highlighted when you're already
           there; otherwise navigates back from the map view. %>
-      <% on_board = (controller_name == "boards" && action_name == "show") %>
+      <% on_board = board_page? %>
       <% if on_board %>
         <button type="button"
                 data-action="click->side-panel#close"

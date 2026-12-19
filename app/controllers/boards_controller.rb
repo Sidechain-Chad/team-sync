@@ -1,6 +1,8 @@
 class BoardsController < ApplicationController
+  include BoardPage
+
   before_action :authenticate_user!
-  before_action :set_board, only: [:show, :edit, :update, :archive, :activity, :map]
+  before_action :set_board, only: [:show, :edit, :update, :archive, :activity, :map, :edit_title, :share]
   # Closing/reopening a board is owner-only, the same policy #destroy uses — a
   # shared member can view and use a board but not close it out from under its
   # owner.
@@ -35,35 +37,22 @@ class BoardsController < ApplicationController
   end
 
   def show
-    # Preload the header's member-strip avatars onto the already-loaded
-    # @board — a fixed cost (owner + members, independent of card count),
-    # not a per-card N+1 like the includes below.
-    ActiveRecord::Associations::Preloader.new(
-      records: [@board],
-      associations: { user: { avatar_attachment: :blob }, members: { avatar_attachment: :blob } }
-    ).call
-
-    # Eager-load everything the board view needs so each card on the page
-    # doesn't fire its own queries for labels, members, checklist items, etc.
-    # Comments aren't loaded here — the card partial only needs the count,
-    # which reads from Card#comments_count (a counter cache), not the rows.
-    @lists = @board.lists
-                   .includes(active_cards: Card::BOARD_PAGE_INCLUDES)
-                   .order(:position)
-
-    # Stash the most recently viewed board id in session. The planner
-    # uses this to offer a "back to <board>" link, since /planner has no
-    # inherent board context of its own.
-    session[:last_board_id] = @board.id
-    track_recent_board(@board)
+    prepare_board_page(@board)
   end
 
   def archive
     # All archived cards on this board, newest first.
     @archived_cards = Card.archived
-                          .where(list_id: @board.lists.select(:id))
+                          # every_list: an archived card stays here even after
+                          # its list is archived (Board#lists leaves those out).
+                          .where(list_id: @board.every_list.select(:id))
                           .includes(:list, :labels, :members)
                           .order(updated_at: :desc)
+
+    # Trello's Archived items is a panel over the board: when asked for by
+    # the board page's panel frame, answer with just that.
+    @archived_lists = @board.archived_lists.includes(:active_cards)
+    render :archive_panel if turbo_frame_request_id == "board_panel"
   end
 
   FEED_LIMIT = 50
@@ -108,7 +97,10 @@ class BoardsController < ApplicationController
     offset = (@page - 1) * FEED_LIMIT
     depth  = offset + FEED_LIMIT
 
-    card_ids = Card.where(list_id: @board.lists.select(:id)).select(:id)
+    # every_list: history of cards in archived lists stays in the feed.
+    card_ids = Card.where(list_id: @board.every_list.select(:id)).select(:id)
+    # Trello's All / Comments switch.
+    @comments_only = params[:filter] == "comments"
 
     # `id: :desc` as a secondary sort is load-bearing, not cosmetic: without it
     # the DB's order among rows sharing a created_at is unspecified, so the
@@ -128,7 +120,7 @@ class BoardsController < ApplicationController
 
     # Same shape the card modal's @feed uses: merge, sort desc, slice. The view
     # switches partial on the row's class.
-    merged = (activities.to_a + comments.to_a).sort_by { |row| feed_sort_key(row) }.reverse
+    merged = ((@comments_only ? [] : activities.to_a) + comments.to_a).sort_by { |row| feed_sort_key(row) }.reverse
 
     @feed = merged.drop(offset).first(FEED_LIMIT)
 
@@ -180,13 +172,44 @@ class BoardsController < ApplicationController
     # Renders the settings form
   end
 
+  # Inline rename from the board header (boards/edit_title).
+  def edit_title
+  end
+
+  # Trello's "Share board" dialog, loaded into the modal frame. Inviting and
+  # removing stay owner-only (BoardUsersController#set_board); everyone else
+  # sees the member list.
+  def share
+    # The owner is listed once, as Admin, even if a stray member row exists.
+    @memberships = @board.board_users.includes(user: { avatar_attachment: :blob })
+                         .where.not(user_id: @board.user_id)
+  end
+
   def update
+    if params[:inline].present?
+      # The header's inline rename: answer with the title frame, from the DB
+      # on failure so a rejected (blank) name is never left on screen. 200
+      # either way — the form is frame-targeted, and Turbo drops a 4xx
+      # turbo-stream response for those.
+      flash.now[:alert] = @board.errors.full_messages.to_sentence unless @board.update(params.require(:board).permit(:name))
+      @board.reload if flash.now[:alert]
+
+      streams = [turbo_stream.replace(helpers.dom_id(@board, :title), partial: "boards/title", locals: { board: @board })]
+      streams << turbo_stream.replace("flash", partial: "shared/flash") if flash.now[:alert]
+      return render turbo_stream: streams
+    end
+
     if @board.update(board_params)
       if params.dig(:board, :remove_background) == "1" && params.dig(:board, :background).blank?
         @board.background.purge_later
       end
 
-      redirect_to @board, notice: "Board updated successfully."
+      # A background picked from the board menu just shows; no flash (Trello).
+      if params.dig(:board, :background_preset).present?
+        redirect_to @board
+      else
+        redirect_to @board, notice: "Board updated successfully."
+      end
     else
       # Same fix and same reasoning as #create above.
       render :edit, formats: [:html], status: :unprocessable_entity
@@ -333,19 +356,6 @@ class BoardsController < ApplicationController
     [row.created_at, row.class.name, row.id]
   end
 
-  RECENT_BOARDS_LIMIT = 6
-
-  # Session-scoped LRU of recently visited board ids, most-recent first.
-  # Per-browser and cleared on logout — acceptable for now. If cross-device
-  # recency is ever wanted, upgrade path is a `board_visits` table instead
-  # of this session list.
-  def track_recent_board(board)
-    ids = session[:recent_board_ids] || []
-    ids = ids.reject { |id| id == board.id }
-    ids.unshift(board.id)
-    session[:recent_board_ids] = ids.first(RECENT_BOARDS_LIMIT)
-  end
-
   # Starred section for #index and #toggle_favorite. One definition so the two
   # can't drift apart on the closed-board filter.
   def starred_boards_scope
@@ -384,7 +394,7 @@ class BoardsController < ApplicationController
   def board_params
     # Allow name, avatar, and background. remove_background is handled
     # separately in #update — it's not a model attribute.
-    params.require(:board).permit(:name, :avatar, :background)
+    params.require(:board).permit(:name, :avatar, :background, :background_preset)
   end
 
   # Wording matches BoardUsersController#create's single-add flash

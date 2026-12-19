@@ -20,7 +20,9 @@ class ChecklistItemsController < ApplicationController
             turbo_stream.replace(
               helpers.dom_id(@checklist),
               partial: "checklists/checklist",
-              locals: { checklist: @checklist.reload }
+              # Trello: the Add an item field stays focused for the next item.
+              # This replace re-renders it, so focus has to be put back.
+              locals: { checklist: @checklist.reload, focus_new_item: true }
             )
           ]
         end
@@ -54,6 +56,11 @@ class ChecklistItemsController < ApplicationController
     end
   end
 
+  # Inline edit of an item's text (Trello: click the item).
+  def edit
+    @item = @checklist.checklist_items.find(params[:id])
+  end
+
   def update
     @item = @checklist.checklist_items.find(params[:id])
     was_completed = @item.completed
@@ -62,6 +69,11 @@ class ChecklistItemsController < ApplicationController
       if !was_completed && @item.completed
         @checklist.card.log_activity(current_user, "completed_checklist_item", @item.content)
       end
+    else
+      # Only reachable from the text edit (a blank item). Re-read so the row
+      # renders the item as it stands rather than the rejected blank.
+      flash.now[:alert] = @item.errors.full_messages.to_sentence
+      @item.reload
     end
 
     # After the update, never before: a broadcast that fires with pre-mutation
@@ -72,7 +84,7 @@ class ChecklistItemsController < ApplicationController
       format.turbo_stream do
         # Replace both the item (for the strikethrough style) and the
         # parent checklist (for the progress bar update).
-        render turbo_stream: [
+        streams = [
           turbo_stream.replace(
             helpers.dom_id(@item),
             partial: "checklist_items/checklist_item",
@@ -84,9 +96,33 @@ class ChecklistItemsController < ApplicationController
             locals: { checklist: @checklist.reload }
           )
         ]
+        streams << turbo_stream.replace("flash", partial: "shared/flash") if flash.now[:alert]
+        render turbo_stream: streams
       end
       format.html { redirect_to @checklist.card.list.board }
     end
+  end
+
+  # Trello's "Convert to card": the item becomes a card at the bottom of the
+  # same list and leaves the checklist. The new tile and the list's count
+  # reach every viewer by broadcast, as a card added from the composer does;
+  # the source tile's checklist badge by broadcast_card_update.
+  def convert
+    @item = @checklist.checklist_items.find(params[:id])
+    list = @card.list
+
+    new_card = list.cards.create!(title: @item.content)
+    new_card.log_activity(current_user, "created", list.name)
+    @item.destroy
+
+    Turbo::StreamsChannel.broadcast_before_to(list.board, target: "list_#{list.id}_new_card",
+                                              partial: "cards/card", locals: { card: new_card })
+    Turbo::StreamsChannel.broadcast_replace_to(list.board, target: "list_#{list.id}_card_count",
+                                               partial: "lists/card_count", locals: { list: list.reload })
+    broadcast_card_update
+
+    render turbo_stream: turbo_stream.replace(helpers.dom_id(@checklist), partial: "checklists/checklist",
+                                              locals: { checklist: @checklist.reload })
   end
 
   def destroy

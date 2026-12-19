@@ -1,7 +1,15 @@
 <%
   just_completed = local_assigns.fetch(:just_completed, false)
 %>
-<div id="<%= dom_id(card, :account_row) %>" class="grid grid-cols-1 account-cards-grid gap-2 md:gap-4 md:items-center px-4 py-3 hover:bg-surface-50 transition-colors group">
+<%# data-account-filter-*: read by account_cards_filter_controller.js
+    (Trello's Filter cards on this page). Rendered on every replace too. %>
+<div id="<%= dom_id(card, :account_row) %>" class="grid grid-cols-1 account-cards-grid gap-2 md:gap-4 md:items-center px-4 py-3 hover:bg-surface-50 transition-colors group"
+     data-account-filter-row
+     data-title="<%= card.title.downcase %>"
+     data-completed="<%= card.completed? %>"
+     data-due="<%= card.due_date&.iso8601 %>"
+     data-board="<%= card.list.board_id %>"
+     data-updated="<%= card.updated_at.iso8601 %>">
 
   <%# Card — complete toggle (Trello anatomy, now interactive: mirrors
       cards/_card.html.erb's board-tile mechanic) + title. The toggle is a
@@ -44,7 +52,7 @@
     <%# return_to/sort let the modal's close (X) button land back here
         (sort preserved) instead of the card's board — see
         CardsController#resolve_return_to! and cards/show.html.erb. %>
-    <%= link_to card_path(card, return_to: "account", sort: sort), data: { turbo_frame: "modal" }, class: "flex-1 min-w-0 no-underline text-inherit" do %>
+    <%= link_to card_path(card, return_to: "account", sort: sort), data: { turbo_frame: "modal", turbo_action: "advance" }, class: "flex-1 min-w-0 no-underline text-inherit" do %>
       <%# `block` is load-bearing: `truncate` (overflow:hidden + ellipsis) is a
           no-op on a plain inline `<span>` per spec — needs a block box to
           actually clip against the column's constrained width. %>

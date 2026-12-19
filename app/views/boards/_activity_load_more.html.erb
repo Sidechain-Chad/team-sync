@@ -15,11 +15,12 @@
   swap the control's own markup in place of the rows. A plain id + explicit
   replace keeps the two effects separate.
 
-  locals: board (Board), has_more (Boolean), next_page (Integer)
+  locals: board (Board), has_more (Boolean), next_page (Integer),
+          comments_only (Boolean, optional: keeps the All / Comments switch)
 %>
 <div id="activity_load_more_frame" class="mt-4 text-center">
   <% if has_more %>
-    <%= link_to activity_board_path(board, page: next_page),
+    <%= link_to activity_board_path(board, page: next_page, filter: (local_assigns[:comments_only] ? "comments" : nil)),
         id: "activity_load_more",
         data: { turbo_stream: true },
         class: "inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-ink-700 bg-surface-0 border border-line rounded-lg shadow-sm hover:bg-surface-50 hover:border-ink-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1" do %>

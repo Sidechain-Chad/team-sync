@@ -2,7 +2,13 @@ class Board < ApplicationRecord
   include PgSearch::Model
 
   belongs_to :user
-  has_many :lists, -> { order(position: :asc) }, dependent: :destroy
+  # `lists` is the board as you see it: archived lists (Trello archives,
+  # never deletes) are left out, so every board render, picker and copy skips
+  # them without asking. `archived_lists` feeds the Archived items panel, and
+  # `every_list` exists so destroying a board takes archived lists too.
+  has_many :lists, -> { where(archived_at: nil).order(position: :asc) }, inverse_of: :board
+  has_many :archived_lists, -> { where.not(archived_at: nil).order(archived_at: :desc) }, class_name: "List"
+  has_many :every_list, class_name: "List", dependent: :destroy
   has_many :board_users, dependent: :destroy
   has_many :members, through: :board_users, source: :user
   has_many :labels, dependent: :destroy
@@ -103,18 +109,18 @@ class Board < ApplicationRecord
   # One transaction for the entire board, so a failure part-way through can never
   # leave a half-copied board behind.
   #
-  # Note the seeded-defaults dance: Board's after_create callbacks give every new
-  # board ten labels and three lists, which a copy must not keep. They're removed
-  # inside the transaction before the real content is built.
+  # Note the seeded-defaults dance: Board's after_create callback gives every new
+  # board ten labels, which a copy must not keep. They're removed inside the
+  # transaction before the real content is built. (New boards start with no
+  # lists, as in Trello.)
   def copy_to(user:, name: nil)
     copy = nil
 
     transaction do
       copy = Board.create!(name: name.presence || "Copy of #{self.name}", user: user)
 
-      # seed_default_labels / seed_default_lists fired on create. A copy brings its
-      # own, so clear the defaults rather than ending up with both.
-      copy.lists.destroy_all
+      # seed_default_labels fired on create. A copy brings its own, so clear the
+      # defaults rather than ending up with both.
       copy.labels.destroy_all
 
       label_map = labels.each_with_object({}) do |label, map|
@@ -168,7 +174,10 @@ class Board < ApplicationRecord
   # Seed the default Trello-style label palette on every new board so
   # users have something to pick from immediately.
   after_create :seed_default_labels
-  after_create :seed_default_lists
+
+  # Index into BoardsHelper::BOARD_COVER_GRADIENTS, chosen in the create
+  # popover. nil (older boards) falls back to an id-derived background.
+  validates :background_preset, numericality: { only_integer: true, in: 0..7 }, allow_nil: true
 
   # Returns the subset of addresses that matched no account, so the caller
   # can report them — self-invites are matched (and silently skipped) rather
@@ -195,12 +204,4 @@ class Board < ApplicationRecord
     Label::COLORS.each { |color| labels.create!(color: color) }
   end
 
-  # Every new board starts with three Trello-style lists so the user has
-  # somewhere to drop cards immediately. Position is set explicitly so they
-  # render in the intended order regardless of acts_as_list defaults.
-  def seed_default_lists
-    ["To Do", "Doing", "Done"].each_with_index do |name, index|
-      lists.create!(name: name, position: index + 1)
-    end
-  end
 end

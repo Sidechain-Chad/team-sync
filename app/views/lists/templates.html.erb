@@ -1,0 +1,38 @@
+<%# Trello's "Create from template" for one list: the board's template cards,
+    each opening a small form that copies it to the bottom of this list
+    (CardsController#copy, quiet: the new tile arrives by broadcast). %>
+<%= turbo_frame_tag dom_id(@list, :templates) do %>
+  <% if @templates.empty? %>
+    <p class="text-sm text-ink-500">No templates on this board yet. To make one, open a card and choose <strong>Make template</strong> from its <span aria-hidden="true">⋯</span> menu.</p>
+  <% else %>
+    <ul class="space-y-1">
+      <% @templates.each do |template| %>
+        <li>
+          <details class="group/template rounded hover:bg-surface-100 open:bg-surface-100">
+            <summary class="cursor-pointer list-none px-2 py-1.5 text-sm font-medium text-ink-700 truncate rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700"><%= template.title %></summary>
+            <%= form_with url: copy_card_path(template), method: :post,
+                          data: { turbo_frame: "_top", action: "turbo:submit-end->dropdown#closeAfterSubmit" },
+                          class: "px-2 pb-2 pt-1 space-y-2" do %>
+              <%= hidden_field_tag :list_id, @list.id, id: nil %>
+              <%= hidden_field_tag :quiet, true, id: nil %>
+              <%= label_tag "template_title_#{template.id}_#{@list.id}", "Title", class: "block text-xs font-bold text-ink-700" %>
+              <%= text_field_tag :title, template.title, id: "template_title_#{template.id}_#{@list.id}",
+                  class: "w-full text-sm border-line rounded focus:ring-brand-700 focus:border-brand-700" %>
+              <fieldset class="text-xs text-ink-700 space-y-1">
+                <legend class="font-bold mb-1">Keep…</legend>
+                <% [["checklists", "Checklists"], ["labels", "Labels"], ["members", "Members"]].each do |key, text| %>
+                  <label class="flex items-center gap-2">
+                    <%= hidden_field_tag "keep[#{key}]", "0", id: nil %>
+                    <%= check_box_tag "keep[#{key}]", "1", true, id: nil, class: "rounded border-line accent-brand-600" %>
+                    <%= text %>
+                  </label>
+                <% end %>
+              </fieldset>
+              <%= submit_tag "Create card", class: "w-full bg-brand-600 hover:bg-brand-700 text-white font-medium py-1.5 rounded text-sm cursor-pointer shadow-sm transition-colors" %>
+            <% end %>
+          </details>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+<% end %>

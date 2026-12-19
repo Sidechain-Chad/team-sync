@@ -66,8 +66,12 @@ class PlannerController < ApplicationController
     # Vertical agenda for the side panel: next 21 days of dated cards from
     # boards the user can see and hasn't closed. Smaller window than the full
     # calendar since the sidebar is for "what's next," not "the whole month."
-    range_start = Date.current.beginning_of_day
-    range_end   = (Date.current + 21.days).end_of_day
+    # Trello's Planner steps through the days: `start` (from the panel's
+    # back / Today / forward links) moves the window; anything unparseable
+    # means today.
+    @start = (Date.iso8601(params[:start].to_s) rescue nil) || Date.current
+    range_start = @start.beginning_of_day
+    range_end   = (@start + 21.days).end_of_day
 
     # Same window predicate the calendar grid uses, so a range whose span
     # overlaps the next three weeks is picked up even when its due date sits
@@ -102,6 +106,9 @@ class PlannerController < ApplicationController
     # are involved (a card due later can start earlier). The agenda has to read
     # soonest-first, so sort by day.
     @cards_by_day = @cards_by_day.sort.to_h
+
+    # Every day in the window, as in Trello (empty days say "Nothing planned").
+    @days = (window_start..window_end).to_a
 
     # Render without the application layout — the panel sits inside an
     # already-rendered page, so we don't want the full chrome.

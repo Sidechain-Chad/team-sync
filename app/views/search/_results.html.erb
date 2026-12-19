@@ -43,7 +43,7 @@
               dropdown#close fires alongside the navigation so the
               search panel collapses. %>
           <%= link_to card_path(card),
-              data: { turbo_frame: "modal", action: "click->dropdown#close" },
+              data: { turbo_frame: "modal", turbo_action: "advance", action: "click->dropdown#close" },
               class: "flex items-start gap-3 px-4 py-2 text-sm hover:bg-surface-200 transition-colors" do %>
             <i class="fa-regular fa-credit-card text-ink-300 mt-1 text-xs flex-shrink-0"></i>
             <div class="min-w-0 flex-1">

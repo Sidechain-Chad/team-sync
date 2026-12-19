@@ -11,17 +11,17 @@ Stimulus), Tailwind CSS v4, and PostgreSQL.
 
 ### Boards
 
-- Custom cover — an uploaded photo or a deterministic generated gradient.
+- Custom cover: an uploaded photo or a deterministic generated gradient.
 - Favoriting/starring, a "recently viewed" list, and closing/reopening a board
   (closing hides it from the default views; it isn't made read-only).
-- Copying a board — lists, active cards, labels, and members carry over.
+- Copying a board, with its lists, active cards, labels, and members.
 - Board-wide activity feed, a map of every located card, and full-text search
   across boards and cards.
 - Adding a member looks up an **existing** user by their exact email and
-  attaches them directly — there's no invitation email or signup flow for a
+  attaches them directly. There's no invitation email or signup flow for a
   non-user, and the added person gets no notification about it.
-- Owner vs. member: only the board's creator can close, reopen, delete it, or
-  manage its member list. Any member can otherwise use the board fully — cards,
+- Owner vs. member: only the board's creator can close, reopen, or delete it, or
+  manage its member list. Any member can otherwise use the board fully; cards,
   lists, labels, and comments have no further role distinction.
 
 ### Lists
@@ -34,8 +34,8 @@ Stimulus), Tailwind CSS v4, and PostgreSQL.
 
 - Labels, multiple members per card, due date **and** a separate start date
   (together driving date ranges in the Planner), checklists with progress bars,
-  file attachments (with an automatic cover image from the first image
-  attached), and a location that plots the card on a map.
+  file attachments (the first image becomes the cover; Make cover and Remove
+  cover change it, as in Trello), and a location that plots the card on a map.
 - Comments with **@mentions** (typeahead against the board's members), merged
   live with a per-card activity log (moves, renames, due-date changes,
   completions, and more).
@@ -45,7 +45,7 @@ Stimulus), Tailwind CSS v4, and PostgreSQL.
   cards can be watched, widening who gets notified without adding you as a
   member.
 
-![The card detail view, with checklist, labels, due date, description, location map, and a live comment/activity feed](docs/images/card_modal.jpg)
+![The card detail view, with labels, due date, description, location map, and a live comment/activity feed](docs/images/card_modal.jpg)
 
 ### Notifications
 
@@ -67,31 +67,32 @@ page reload.
 
 ### Everything else
 
-- **Keyboard shortcuts** with a discoverable help overlay (`?`) — quick search
+- **Keyboard shortcuts** with a discoverable help overlay (`?`): quick search
   focus, filtering, moving focus between cards, opening the focused card, and
   more.
-- **Light / dark theming**, resolved server-side so there's no flash of the
-  wrong theme on load.
+- **Light and dark theming**, set server-side so there's no flash of the wrong
+  theme on load.
 - **Real-time multi-user sync** over Action Cable: card moves, list edits, new
   comments, activity entries, and the notification badge all update live for
   every other viewer of the same board.
+- **An in-app help centre** at `/help`, with articles on the main workflows.
 
 ![The same boards view in dark mode](docs/images/dark_mode.jpg)
 
 ## Stack and architecture
 
 - **Rails 7.1**, PostgreSQL.
-- **Hotwire** — Turbo Drive/Frames/Streams for navigation and live updates,
+- **Hotwire**: Turbo Drive/Frames/Streams for navigation and live updates,
   Stimulus for the rest of the client-side behavior. No SPA framework.
 - **importmap-rails**, no Node build step. JavaScript dependencies (Stimulus,
   SortableJS, TipTap, etc.) are pinned and vendored into the repo rather than
   fetched from a CDN at runtime.
 - **Tailwind CSS v4**, CSS-first configuration (`app/assets/tailwind/application.css`)
-  via `tailwindcss-rails` — no `tailwind.config.js`.
+  via `tailwindcss-rails`, with no `tailwind.config.js`.
 - **Active Storage** for uploads, backed by **Cloudinary** in development and
   production (disk storage in tests).
-- **Solid Queue** for background jobs (the due-date reminder scan), **Devise**
-  for authentication, **Action Cable** (Postgres adapter) for broadcasts.
+- **Solid Queue** for background jobs, **Devise** for authentication, and
+  **Action Cable** (Postgres adapter) for broadcasts.
 
 ## Getting started
 
@@ -100,9 +101,9 @@ page reload.
 - Ruby 3.3.5
 - PostgreSQL
 
-That's it — there's no Node.js/Yarn/npm dependency. JavaScript ships via
-importmap and vendored files already committed to the repo, and Tailwind's CLI
-comes bundled with the `tailwindcss-rails` gem.
+There's no Node.js, Yarn, or npm dependency. JavaScript ships via importmap and
+vendored files committed to the repo, and Tailwind's CLI comes bundled with the
+`tailwindcss-rails` gem.
 
 ### Setup
 
@@ -115,19 +116,17 @@ bin/rails db:seed
 bin/dev
 ```
 
-`bin/dev` runs the Rails server and Tailwind's watcher together. If CSS
-changes don't show up live, Tailwind's watch mode depends on a file-watching
-backend (e.g. `watchman`) that may not be installed on your system — run
-`bin/rails server` and `bin/rails tailwindcss:build` separately in that case,
-rebuilding after each CSS-affecting change.
+`bin/dev` runs the Rails server and Tailwind's watcher together. Tailwind's watch
+mode needs a file-watching backend such as `watchman`. If CSS changes don't show
+up live, that backend may not be installed: run `bin/rails server` and
+`bin/rails tailwindcss:build` separately, and rebuild after each CSS change.
 
-Seeding populates five boards covering every feature above — labels, members,
-checklists, attachments, comments with mentions, notifications, a closed
-board, an archived card — so a fresh install has something real to click
-through immediately, not an empty shell.
+Seeding creates five boards that exercise every feature above: labels, members,
+checklists, attachments, comments with mentions, notifications, a closed board,
+and an archived card. A fresh install has real data to click through.
 
-**Sign in as `demo@example.com` / `password`** once seeded. (Every seeded user
-shares that password — see `db/seeds.rb` for the full list.)
+**Sign in as `demo@example.com` / `password`** once seeded. Every seeded user
+shares that password; `db/seeds.rb` has the full list.
 
 ## Testing
 
@@ -144,90 +143,106 @@ runs separately:
 bin/rails test:system
 ```
 
-**Known issue, not a regression you caused:** the system suite has a
-documented, intermittent flake where a driven interaction (a click, a form
-submit) occasionally produces no effect at all — no error, no request, nothing
-in the DOM. It isn't specific to one test; historically it's affected roughly
-1-in-5 to 1-in-2 full-suite runs. The investigation, the mechanism ruled out
-(and the one that wasn't), and the retry-and-measure primitive built around it
-are all documented directly in `test/application_system_test_case.rb` and
-`test/support/`. If a system test fails in a way that looks like "nothing
-happened," re-run before assuming you broke something.
+**Known issue:** the system suite has an intermittent flake where a driven
+interaction, such as a click or a form submit, produces no effect. There's no
+error and no request. It isn't tied to one test, and it has historically
+affected roughly 1 in 5 to 1 in 2 full-suite runs.
+
+Three hypotheses have been tested and ruled out. The root cause is still unknown;
+the surviving lead points at Turbo or Stimulus not having finished initialising.
+The investigation and the retry-and-measure primitive built around it are
+documented in `test/support/verified_interaction.rb`, with the diagnostic harness
+in `test/support/click_diagnostics.rb`. If a system test fails as though nothing
+happened, re-run it before assuming you broke something.
 
 ## Deployment
 
-See **[`docs/deploy.md`](docs/deploy.md)** for the full checklist — environment
-variables and where each value comes from, an external-Postgres setup, and a
+See **[`docs/deploy.md`](docs/deploy.md)** for the full checklist: environment
+variables and where each value comes from, an external Postgres setup, and a
 post-deploy verification list.
 
-One deliberate trade-off worth knowing up front: the Solid Queue **worker
-service is commented out** in `render.yaml`, because it's a paid Render
-instance and that cost hasn't been approved. Without it, due-date reminder
-notifications don't fire in production — everything else works. Re-enabling it
-is a matter of uncommenting that block once you're ready to pay for it.
+The Solid Queue **worker service is commented out** in `render.yaml` because it
+runs on a paid Render instance. Production queues jobs through Solid Queue, so
+without the worker none of them run. Two things depend on it:
+
+- **Due-date reminders** don't fire.
+- **Removed or replaced files** (attachments, board backgrounds, avatars) leave
+  the app straight away but stay in Cloudinary, because the cleanup runs as a
+  `purge_later` job.
+
+Live updates and email don't use the queue, so they work without it. To enable
+the worker, uncomment that block.
 
 ## Notable engineering decisions
 
-**Theming by token redefinition, not utility variants.** Dark mode doesn't add
-`dark:` classes anywhere — it redefines the same `@theme` token *values* under
-`[data-theme="dark"]`, so every existing `bg-surface-0`/`text-ink-700`/etc.
-utility already in use flips automatically. The theme is resolved server-side
-into that attribute on every request, with no JavaScript and no first-paint
-flash; the theme switcher only ever writes a preference, it never resolves
-the theme itself.
+**Theming by token redefinition.** Dark mode redefines the same `@theme` token
+*values* under `[data-theme="dark"]`, so every `bg-surface-0`, `text-ink-700`,
+and other token utility in use flips automatically. There are no `dark:` classes.
 
-**Conventions enforced by tests, not documentation.** A handful of app-wide
-rules are guarded by dedicated tests rather than a style guide someone has to
-remember to check: no raw color in views/JS outside the token system
-(`NoRawColourInViewsTest`), no baked opacity on a token that's supposed to
-theme (`NoBakedAlphaOnThemedTokensTest`) — both in
-`test/integration/theme_tokens_test.rb` — a `turbo_stream.replace` can't target
-a frame that doesn't re-emit itself (`test/integration/frame_replace_targets_test.rb`),
-every notification action has a matching user preference
-(`test/integration/notification_coverage_test.rb`), dropdowns carry the ARIA
-attributes a real disclosure widget needs (`test/integration/dropdown_aria_test.rb`),
-and z-index values come from one named ladder, never an arbitrary one-off
-(`test/integration/z_index_layers_test.rb`).
+The server renders the theme into `<html data-theme>` on every request, so the
+first paint is already correct and there's no flash. Two small pieces of
+JavaScript keep it correct afterwards. Turbo Drive replaces `<body>` on a visit
+but never touches `<html>`, so a `turbo:before-render` listener in
+`app/javascript/application.js` copies the attribute across. The theme switcher
+also sets it directly while saving the preference, so a change applies without a
+reload.
 
-**A single broadcast convention.** Actions that change shared state (a card
-move, a completed checklist item) broadcast the result to everyone watching
-that stream — including the person who took the action, since they're
-subscribed to it too — and the actor's own HTTP response renders nothing
-(`head :ok`/`:no_content`). The one wrinkle: broadcast partials are rendered
-with no session at all, so anything per-viewer (like whether *you* are
-watching a card) can't be baked into that shared HTML — it's revealed
-client-side instead, checked against the current user after the partial
-lands.
+**Conventions enforced by tests.** Dedicated tests guard a handful of app-wide
+rules:
 
-**Cloudinary-native transform URLs where possible.** When an attachment's
-underlying blob is stored on Cloudinary, image URLs are built directly with
-Cloudinary's own transformation syntax rather than Rails generating and
-processing an Active Storage variant — cheaper and faster, since Cloudinary
-already does the resizing. Non-Cloudinary storage (disk, used in tests) falls
-back to ordinary Active Storage variants, so the app works the same way in
-both cases.
+- No raw color in views or JavaScript outside the token system
+  (`NoRawColourInViewsTest`), and no baked opacity on a token that's meant to
+  theme (`NoBakedAlphaOnThemedTokensTest`). Both live in
+  `test/integration/theme_tokens_test.rb`.
+- No inline JavaScript handlers in views
+  (`test/integration/no_inline_javascript_test.rb`).
+- A `turbo_stream.replace` can't target a frame that doesn't re-emit itself
+  (`test/integration/frame_replace_targets_test.rb`).
+- Every notification action has a matching user preference
+  (`test/integration/notification_coverage_test.rb`).
+- Dropdowns carry the ARIA attributes a disclosure widget needs
+  (`test/integration/dropdown_aria_test.rb`).
+- z-index values come from one named ladder
+  (`test/integration/z_index_layers_test.rb`).
+
+**A single broadcast convention.** An action that changes shared state, such as
+moving a card or completing a checklist item, broadcasts the result to everyone
+subscribed to that stream. The actor is subscribed too, so their own HTTP
+response renders nothing (`head :ok` or `:no_content`) and they get the update
+the same way everyone else does.
+
+Broadcast partials render with no session, so they can't contain anything
+per-viewer, such as whether *you* are watching a card. A Stimulus controller
+reveals that state client-side once the partial lands, checking it against the
+current user.
+
+**Cloudinary-native transform URLs where possible.** When an attachment's blob
+lives on Cloudinary, the app builds image URLs with Cloudinary's own
+transformation syntax instead of having Rails generate and process an Active
+Storage variant. Cloudinary already does the resizing, so this is cheaper and
+faster. Non-Cloudinary storage (disk, used in tests) falls back to ordinary
+Active Storage variants, so the app behaves the same either way.
 
 ## Known limitations
 
-- **No invitation flow** — adding a board member requires them to already have
-  an account under that exact email; nothing else acknowledges the addition.
-- **No outgoing email in production** until SMTP is configured — password
-  reset and other Devise mail will raise rather than pretend to send.
-- **Due-date reminders don't fire** until the (paid) background worker is
-  enabled — see Deployment above.
-- **No per-board roles** — every member has the same permissions on a board
-  they belong to; only the owner is distinguished, and only for
-  closing/reopening/deleting the board and managing its members.
-- **Closed boards are hidden, not locked** — closing a board removes it from
-  the default views but doesn't prevent edits to its cards or lists if you
-  still have the URL.
-- **The planner's calendar grid has no minimum column width** — on a narrow
-  phone screen its seven day-columns keep shrinking with the viewport, and due
-  chips get cramped and truncate well before the layout actually breaks.
-- **Board- and list-level changes don't appear in the activity feed** —
-  `Activity` records are attached to a card, not a board or list, so renaming
-  a list or closing a board leaves no trace there; only things that happen
-  *to a card* are logged.
+- **No invitation flow.** Adding a board member requires them to already have an
+  account under that exact email, and nothing tells them they were added.
+- **No outgoing email in production until SMTP is configured.** Password reset
+  and other Devise mail will raise an error rather than pretend to send.
+- **Background jobs don't run in production until the paid worker is enabled.**
+  Due-date reminders don't fire, and removed files stay in Cloudinary. See
+  Deployment above.
+- **No per-board roles.** Every member has the same permissions on a board they
+  belong to. Only the owner is distinguished, and only for closing, reopening,
+  and deleting the board and managing its members.
+- **Closed boards stay editable.** Closing a board removes it from the default
+  views, but a member with the URL can still edit its cards and lists.
+- **The planner's calendar grid has no minimum column width.** On a narrow phone
+  screen its seven day-columns keep shrinking with the viewport, so due chips
+  get cramped and truncate well before the layout breaks.
+- **Board- and list-level changes don't appear in the activity feed.** `Activity`
+  records belong to a card, not a board or list, so renaming a list or closing a
+  board leaves no trace there. Only things that happen *to a card* are logged.
 
 ## Linting
 

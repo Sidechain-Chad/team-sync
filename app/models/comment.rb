@@ -1,4 +1,7 @@
 class Comment < ApplicationRecord
+  # Trello's reactions; the partial groups them by emoji.
+  has_many :reactions, class_name: "CommentReaction", dependent: :destroy
+
   belongs_to :card, counter_cache: true
   belongs_to :user, optional: true
 

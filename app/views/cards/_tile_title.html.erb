@@ -14,7 +14,7 @@
   <%# Clicking the title still opens the modal, exactly as before — only the
       pencil enters edit mode. data-turbo-frame="modal" overrides this frame. %>
   <%= link_to card_path(card),
-      data: { turbo_frame: "modal" },
+      data: { turbo_frame: "modal", turbo_action: "advance" },
       class: "block no-underline text-inherit" do %>
     <h4 class="text-sm font-medium text-ink-700 leading-tight"><%= card.title %></h4>
   <% end %>

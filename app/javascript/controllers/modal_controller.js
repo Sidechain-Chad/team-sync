@@ -27,6 +27,40 @@ export default class extends Controller {
       if (event.target !== this.element) return
 
       if (this.hasDialogTarget) this.dialogTarget.focus()
+      this.openRequestedPicker()
+    })
+  }
+
+  // The quick card editor links here with ?picker=…: open that popover, as
+  // Trello's quick editor buttons do.
+  openRequestedPicker() {
+    const picker = this.hasDialogTarget && this.dialogTarget.dataset.openPicker
+    if (picker) this.openPicker(picker)
+  }
+
+  // A button inside the card (the template banner's "Create card from
+  // template") opening one of the same popovers.
+  pick(event) {
+    event.preventDefault()
+    event.stopPropagation() // or the window click that hides dropdowns closes it again
+    this.openPicker(event.params.picker)
+  }
+
+  openPicker(picker) {
+    const dialog = this.dialogTarget
+    const click = (selector) => dialog.querySelector(selector)?.click()
+    requestAnimationFrame(() => {
+      switch (picker) {
+        case "labels":  return click('button[aria-label="Add labels"]')
+        case "members": return click('button[aria-label="Add members"]')
+        case "dates":   return click('button[aria-label="Set due date"]')
+        case "cover":
+          return [...dialog.querySelectorAll("#quick_add_row button")].find((b) => b.textContent.trim() === "Cover")?.click()
+        case "move":    return click('button[aria-label^="Move card"]')
+        case "copy":
+          click('button[aria-label="Card actions"]')
+          return [...dialog.querySelectorAll("#card_actions_menu button")].find((b) => b.textContent.includes("Copy Card"))?.click()
+      }
     })
   }
 

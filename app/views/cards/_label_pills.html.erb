@@ -1,7 +1,9 @@
 <% card.labels.each do |label| %>
-  <span class="inline-flex items-center text-[11px] font-semibold px-2 py-0.5 rounded <%= label_solid_class(label.color) %>"
+  <%# data-label-pill: `;` (keyboard_controller#toggleLabelNames) collapses
+      these to bare colour bars on the board via .labels-collapsed. %>
+  <span data-label-pill class="inline-flex items-center text-[11px] font-semibold px-2 py-0.5 rounded <%= label_solid_class(label.color) %>"
         title="<%= label.name.presence || label.color.capitalize %>">
-    <%= label.name.presence %>
+    <span data-label-name><%= label.name.presence %></span>
     <% if label.name.blank? %>
       <span class="block w-6">&nbsp;</span>
     <% end %>

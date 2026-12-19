@@ -1,24 +1,87 @@
-<div id="<%= dom_id(comment) %>" class="flex gap-3 mb-4 group"> <%# Avatar %>
+<%# A comment in the card's feed. Also BROADCAST to the card stream on create
+    and on edit (Comment's after_create_commit, CommentsController#update), and
+    broadcasts render with no session — so nothing here may depend on
+    current_user. The author-only Edit/Delete controls render for everyone,
+    hidden, and comment_owner_controller.js reveals them when the viewer (read
+    from #comment_viewer, rendered by cards/show in request context) wrote the
+    comment. Same pattern as the tile watch badge.
+
+    Edit (Trello: under your own comment) swaps the body frame for
+    comments/edit; inline_restore_controller.js puts the original back if the
+    edit is abandoned with Escape or Discard. %>
+<div id="<%= dom_id(comment) %>" class="flex gap-3 mb-4 group">
   <%= render "shared/avatar", user: comment.user, size: "h-8 w-8", text_size: "text-xs", css_class: "shrink-0", fallback_class: avatar_solid_classes(comment.user) %>
 
-  <div class="flex-1">
+  <div class="flex-1 min-w-0">
     <div class="flex items-baseline gap-2">
       <span class="font-bold text-sm text-ink-700"><%= comment.user&.display_name || "Deleted User" %></span>
       <span class="text-xs text-ink-500"><%= time_ago_in_words(comment.created_at) %> ago</span>
+      <%# created_at == updated_at exactly on create; only an edit moves updated_at. %>
+      <% if comment.updated_at > comment.created_at %>
+        <span class="text-xs text-ink-500">(edited)</span>
+      <% end %>
     </div>
 
-    <div class="text-sm text-ink-700 bg-surface-0 p-2 rounded-md shadow-sm border border-line mt-1 inline-block">
-      <%= comment.highlighted_content %>
-    </div>
+    <%= turbo_frame_tag dom_id(comment, :body), data: { controller: "inline-restore" } do %>
+      <%# One line on purpose: whitespace-pre-line keeps the comment's own line
+          breaks (Enter is a newline now), so template whitespace would show too. %>
+      <div class="text-sm text-ink-700 bg-surface-0 p-2 rounded-md shadow-sm border border-line mt-1 inline-block whitespace-pre-line"><%= comment.highlighted_content %></div>
 
-    <%# --- THE FIX IS HERE --- %>
-    <%# We use (current_user rescue nil) to prevent crashing in background jobs %>
-    <% if (current_user rescue nil) == comment.user && comment.user.present? %>
-      <div class="mt-1 text-xs opacity-0 group-hover:opacity-100 transition-opacity">
-        <%= link_to "Delete", card_comment_path(comment.card, comment),
-            data: { turbo_method: :delete, turbo_confirm: "Delete?" },
-            class: "text-danger-fg-muted hover:text-danger-fg underline" %>
+      <% if comment.user.present? %>
+        <%# Trello: Reply under someone else's comment starts a comment that
+            mentions them. Shown to everyone but the author (comment-owner,
+            mode "other"). %>
+        <div class="hidden mt-1 text-xs gap-2"
+             data-controller="comment-owner"
+             data-comment-owner-author-id-value="<%= comment.user_id %>"
+             data-comment-owner-mode-value="other">
+          <button type="button" data-action="comment-reply#reply" data-controller="comment-reply"
+                  data-comment-reply-name-param="<%= comment.user.name %>"
+                  class="text-ink-500 hover:text-ink-700 underline bg-transparent border-0 p-0 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
+            Reply
+          </button>
+        </div>
+        <div class="hidden mt-1 text-xs gap-2"
+             data-controller="comment-owner"
+             data-comment-owner-author-id-value="<%= comment.user_id %>">
+          <%= link_to "Edit", edit_card_comment_path(comment.card, comment),
+              class: "text-ink-500 hover:text-ink-700 underline rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
+          <%= link_to "Delete", card_comment_path(comment.card, comment),
+              data: { turbo_method: :delete, turbo_confirm: "Delete this comment? There is no undo.", turbo_frame: "_top" },
+              class: "text-danger-fg-muted hover:text-danger-fg underline rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
+        </div>
+      <% end %>
+      <%# Trello's reactions. Broadcast without a session, so "you reacted"
+          comes from comment_reactions_controller.js comparing the viewer
+          (#comment_viewer) with each chip's reactor ids. %>
+      <% groups = comment.reactions.group_by(&:emoji) %>
+      <div class="flex flex-wrap items-center gap-1 mt-1" data-controller="comment-reactions">
+        <% groups.each do |emoji, reactions| %>
+          <%= button_to comment_reactions_path(comment, emoji: emoji),
+              form: { class: "m-0" },
+              title: reactions.map { |r| r.user.display_name }.to_sentence,
+              "aria-label": "#{emoji} #{reactions.size}, reacted by #{reactions.map { |r| r.user.display_name }.to_sentence}",
+              data: { comment_reactions_target: "chip", reactor_ids: reactions.map(&:user_id).join(",") },
+              class: "flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border border-line bg-surface-0 text-ink-700 hover:bg-surface-200 cursor-pointer aria-pressed:border-brand-600 aria-pressed:bg-brand-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" do %>
+            <span aria-hidden="true"><%= emoji %></span><span aria-hidden="true"><%= reactions.size %></span>
+          <% end %>
+        <% end %>
+        <div class="relative" data-controller="dropdown" data-dropdown-float-value="true" data-action="click@window->dropdown#hide">
+          <button type="button" data-dropdown-target="trigger" data-action="click->dropdown#toggle"
+                  aria-haspopup="true" aria-expanded="false" aria-label="Add reaction" title="Add reaction"
+                  class="text-ink-500 hover:text-ink-700 hover:bg-surface-200 rounded-full px-1.5 py-0.5 text-xs bg-transparent border-0 cursor-pointer opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
+            <i class="fa-regular fa-face-smile" aria-hidden="true"></i>
+          </button>
+          <div data-dropdown-target="menu" class="hidden absolute left-0 top-full mt-1 bg-surface-0 border border-line rounded-lg shadow-xl z-30 p-1.5 grid grid-cols-4 gap-1 w-max">
+            <% CommentReaction::EMOJI.each do |emoji| %>
+              <%= button_to emoji, comment_reactions_path(comment, emoji: emoji),
+                  form: { class: "m-0" }, "aria-label": "React with #{emoji}",
+                  class: "text-lg leading-none w-9 h-9 rounded hover:bg-surface-200 bg-transparent border-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
+            <% end %>
+          </div>
+        </div>
       </div>
+
     <% end %>
   </div>
 </div>

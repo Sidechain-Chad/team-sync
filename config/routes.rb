@@ -1,4 +1,8 @@
 Rails.application.routes.draw do
+  # Trello's comment reactions (toggle one emoji for the signed-in user).
+  resources :comments, only: [] do
+    resources :reactions, only: [:create], controller: "comment_reactions"
+  end
   # 1. Standard Devise routes for Users
   devise_for :users
 
@@ -67,6 +71,10 @@ Rails.application.routes.draw do
       get :archive
       get :activity
       get :map
+      # Trello-style header: inline rename of the board name, and the Share
+      # dialog (loads into the modal frame).
+      get :edit_title
+      get :share
       patch :toggle_favorite
       # Per-board subscription, widening Card#subscribers for every card on the
       # board. Named like cards#toggle_watch, the closest precedent — same
@@ -92,6 +100,16 @@ Rails.application.routes.draw do
       patch :move
       patch :sort
       patch :archive_all_cards
+      patch :move_all_cards
+      # Trello archives lists (restored from Archived items) rather than deleting.
+      patch :archive
+      patch :unarchive
+      get   :move_cards # the target-list picker for move_all_cards (lazy frame)
+      get   :move_position # the position picker for the menu's Move list (lazy frame)
+      get   :templates     # the board's card templates, for Create from template (lazy frame)
+      # Trello's list Watch: the per-user button (lazy frame) and its toggle.
+      get   :watch_status
+      patch :toggle_watch
       post  :copy
     end
     resources :cards, only: [:new, :create]
@@ -100,15 +118,26 @@ Rails.application.routes.draw do
   # Cards (Top level access)
   resources :cards, only: [:edit, :update, :destroy, :show] do
     resources :members, only: [:create, :destroy], controller: 'card_members', param: :user_id
-    resources :comments, only: [:create, :destroy]
+    resources :comments, only: [:create, :edit, :update, :destroy]
     resources :labels, only: [:create, :destroy], controller: 'card_labels', param: :label_id
     
-    # No :update — a checklist title has no rename UI, so the action was dead
-    # code with an unchecked save in it (see ChecklistsController).
-    resources :checklists, only: [:create, :destroy] do
-      resources :checklist_items, only: [:create, :update, :destroy]
+    # edit/update: Trello-style inline rename of a checklist title and inline
+    # edit of an item's text (checklists/edit, checklist_items/edit).
+    resources :checklists, only: [:create, :edit, :update, :destroy] do
+      resources :checklist_items, only: [:create, :edit, :update, :destroy] do
+        # Trello's "Convert to card".
+        member { post :convert }
+      end
     end
-    resources :attachments, only: [:create, :destroy]
+    # Trello's link attachments.
+    resources :links, only: [:create, :destroy], controller: "card_links"
+    resources :attachments, only: [:create, :destroy] do
+      # Trello: Make cover / Remove cover on an image attachment.
+      member do
+        patch :make_cover
+        patch :remove_cover
+      end
+    end
 
     member do
       patch :move
@@ -117,6 +146,9 @@ Rails.application.routes.draw do
       patch :update_description
       get   :edit_title
       patch :update_title
+      get   :quick_edit
+      patch :cover
+      patch :toggle_template # Trello's Make template / Remove template
       patch :archive
       patch :unarchive
       patch :toggle_complete

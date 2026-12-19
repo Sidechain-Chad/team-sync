@@ -17,6 +17,10 @@ Use **Today** to jump back to the current month, and the arrows beside it to ste
   <img src="/help-images/planner-dark.jpg" alt="The same planner view in dark mode" class="help-shot__img help-shot__img--dark">
 </div>
 
+## The planner beside a board
+
+On a board, click **Planner** in the bar at the bottom. A panel opens on the left, beside the board, listing the next three weeks day by day: each day shows its cards, or *Nothing planned*. Use the arrows to step a week back or forward, **Today** to come back, and **Open full calendar** for the month grid. Click **Board** in the same bar to close the panel.
+
 ## The map
 
 Click **Map** from the same header to switch from the calendar grid to a map, still scoped to the same month. It plots every card in that month that has a location set, across all your boards, with each marker labeled by board name and due date.

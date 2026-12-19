@@ -1,0 +1,14 @@
+<%# Inline edit of an item's text (Trello: click the item). Same rules as the
+    other inline edits: Enter or blur saves, Escape discards. The update
+    response re-renders the row and its checklist. %>
+<%= turbo_frame_tag dom_id(@item) do %>
+  <%= form_with model: [@card, @checklist, @item], method: :patch,
+      data: { turbo_frame: dom_id(@item), controller: "autosubmit", autosubmit_once_value: true },
+      class: "ml-7" do |f| %>
+    <%= f.text_field :content,
+        class: "w-full text-sm text-ink-700 bg-surface-0 border-2 border-brand-700 rounded px-2 py-1 focus:outline-none focus:ring-0",
+        autofocus: true,
+        aria: { label: "Checklist item" },
+        data: { action: "blur->autosubmit#submit keydown.enter->autosubmit#submit:prevent keydown.esc->autosubmit#revert:stop:prevent" } %>
+  <% end %>
+<% end %>

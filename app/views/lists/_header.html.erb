@@ -32,6 +32,12 @@
           fight the dropdown staying open once the pointer leaves the header.
           Rename and delete deliberately stay where they are above; this menu
           only carries the new bulk/ordering actions. %>
+      <%# Trello: collapse the list to a narrow strip (lists/_list, list_collapse_controller). %>
+      <button type="button" data-action="list-collapse#collapse"
+              aria-label="Collapse list" title="Collapse list"
+              class="text-ink-300 hover:text-ink-700 bg-transparent border-0 cursor-pointer h-11 w-9 flex items-center justify-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1">
+        <i class="fa-solid fa-down-left-and-up-right-to-center text-xs" aria-hidden="true"></i>
+      </button>
       <div class="relative" data-controller="dropdown" data-action="click@document->dropdown#hide">
         <button type="button"
                 data-dropdown-target="trigger"
@@ -49,8 +55,19 @@
         <div data-dropdown-target="menu"
              class="hidden absolute right-0 top-full mt-2 w-64 bg-surface-0 rounded-lg shadow-2xl ring-1 ring-hairline z-menu overflow-hidden cursor-auto text-left">
 
-          <div class="px-4 py-3 border-b border-line">
-            <h3 class="text-sm font-semibold text-ink-700">List actions</h3>
+          <%= render "shared/popover_header", title: "List actions", flush: true %>
+
+          <%# Trello's first list action: a composer at the TOP of the list
+              (list_add_card_controller.js, via the list's gap inserter). %>
+          <div class="py-1 border-b border-line">
+            <button type="button"
+                    data-controller="list-add-card"
+                    data-list-add-card-list-id-value="<%= list.id %>"
+                    data-action="click->dropdown#close click->list-add-card#open"
+                    class="w-full flex items-center gap-3 px-4 py-2 text-sm text-ink-700 hover:bg-surface-200 transition-colors text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-700">
+              <i class="fa-solid fa-plus text-ink-500 w-4 text-center" aria-hidden="true"></i>
+              <span>Add card</span>
+            </button>
           </div>
 
           <%# --- Sort by --- one-time reorder that persists (positions are
@@ -114,6 +131,44 @@
                   class: "flex-shrink-0 bg-brand-600 hover:bg-brand-700 text-white font-medium px-3 py-1.5 rounded text-sm cursor-pointer shadow-sm transition-colors" %>
             <% end %>
             <p class="px-4 pb-2 text-[11px] text-ink-500">Copies this list's cards to the end of the board. Archived cards aren't copied.</p>
+          </div>
+
+          <%# --- Move list (Trello) --- to a position on this board (lists can't
+              leave their board: cards keep the board's labels and members).
+              The positions need the board's list count, so they load lazily
+              (lists#move_position), like Move all cards: no query per header. %>
+          <div class="py-1 border-t border-line">
+            <div class="px-4 pt-1 pb-1 text-[11px] font-bold uppercase tracking-wide text-ink-500">Move list</div>
+            <%= turbo_frame_tag dom_id(list, :move_position), src: move_position_list_path(list), loading: :lazy, data: { refresh_on_open: true } do %>
+              <p class="px-4 pb-2 text-xs text-ink-500">Loading positions…</p>
+            <% end %>
+          </div>
+
+          <%# --- Watch (Trello) --- per-user, so loaded lazily (lists#watch_status). %>
+          <div class="py-1 border-t border-line">
+            <%= turbo_frame_tag dom_id(list, :watch), src: watch_status_list_path(list), loading: :lazy do %>
+              <p class="px-4 py-2 text-xs text-ink-500">Loading…</p>
+            <% end %>
+          </div>
+
+          <%# --- Move all cards in this list (Trello) --- the target lists
+              load lazily when the menu opens (lists#move_cards). %>
+          <div class="py-1 border-t border-line">
+            <div class="px-4 pt-1 pb-1 text-[11px] font-bold uppercase tracking-wide text-ink-500">Move all cards in this list</div>
+            <%= turbo_frame_tag dom_id(list, :move_cards), src: move_cards_list_path(list), loading: :lazy, data: { refresh_on_open: true } do %>
+              <p class="px-4 pb-2 text-xs text-ink-500">Loading lists…</p>
+            <% end %>
+          </div>
+
+          <%# --- Archive this list (Trello) --- reversible, so no confirm;
+              restored from Archived items > Lists. --- %>
+          <div class="py-1 border-t border-line">
+            <%= button_to archive_list_path(list), method: :patch,
+                form: { class: "m-0 block" },
+                class: "w-full flex items-center gap-3 px-4 py-2.5 text-sm text-ink-700 bg-transparent border-0 cursor-pointer hover:bg-surface-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-700" do %>
+              <i class="fa-solid fa-box-archive text-ink-500 w-4 text-center" aria-hidden="true"></i>
+              <span>Archive this list</span>
+            <% end %>
           </div>
 
           <%# --- Archive all cards --- one activity per card, and a single

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_08_20_160000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_19_091621) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -91,6 +91,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_08_20_160000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.datetime "closed_at"
+    t.integer "background_preset"
     t.index ["closed_at"], name: "index_boards_on_closed_at"
     t.index ["name"], name: "index_boards_on_name_trgm", opclass: :gin_trgm_ops, using: :gin
     t.index ["user_id"], name: "index_boards_on_user_id"
@@ -104,6 +105,17 @@ ActiveRecord::Schema[7.1].define(version: 2026_08_20_160000) do
     t.index ["card_id", "label_id"], name: "index_card_labels_on_card_id_and_label_id", unique: true
     t.index ["card_id"], name: "index_card_labels_on_card_id"
     t.index ["label_id"], name: "index_card_labels_on_label_id"
+  end
+
+  create_table "card_links", force: :cascade do |t|
+    t.bigint "card_id", null: false
+    t.bigint "user_id"
+    t.string "url", limit: 2048, null: false
+    t.string "title"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["card_id"], name: "index_card_links_on_card_id"
+    t.index ["user_id"], name: "index_card_links_on_user_id"
   end
 
   create_table "card_members", force: :cascade do |t|
@@ -143,8 +155,15 @@ ActiveRecord::Schema[7.1].define(version: 2026_08_20_160000) do
     t.integer "comments_count", default: 0, null: false
     t.datetime "due_reminder_sent_at"
     t.datetime "start_date"
+    t.bigint "cover_attachment_id"
+    t.boolean "cover_removed", default: false, null: false
+    t.string "cover_color"
+    t.integer "due_reminder_minutes"
+    t.integer "links_count", default: 0, null: false
+    t.boolean "template", default: false, null: false
     t.index ["assignee_id"], name: "index_cards_on_assignee_id"
     t.index ["description"], name: "index_cards_on_description_trgm", opclass: :gin_trgm_ops, using: :gin
+    t.index ["due_date"], name: "index_cards_on_due_date_pending_reminder", where: "((due_reminder_sent_at IS NULL) AND (completed = false) AND (archived_at IS NULL))"
     t.index ["latitude", "longitude"], name: "index_cards_on_coordinates", where: "((latitude IS NOT NULL) AND (longitude IS NOT NULL))"
     t.index ["list_id"], name: "index_cards_on_list_id"
     t.index ["title"], name: "index_cards_on_title_trgm", opclass: :gin_trgm_ops, using: :gin
@@ -169,6 +188,17 @@ ActiveRecord::Schema[7.1].define(version: 2026_08_20_160000) do
     t.index ["card_id"], name: "index_checklists_on_card_id"
   end
 
+  create_table "comment_reactions", force: :cascade do |t|
+    t.bigint "comment_id", null: false
+    t.bigint "user_id", null: false
+    t.string "emoji", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["comment_id", "user_id", "emoji"], name: "index_comment_reactions_on_comment_id_and_user_id_and_emoji", unique: true
+    t.index ["comment_id"], name: "index_comment_reactions_on_comment_id"
+    t.index ["user_id"], name: "index_comment_reactions_on_user_id"
+  end
+
   create_table "comments", force: :cascade do |t|
     t.text "content"
     t.bigint "card_id", null: false
@@ -189,6 +219,16 @@ ActiveRecord::Schema[7.1].define(version: 2026_08_20_160000) do
     t.index ["board_id"], name: "index_labels_on_board_id"
   end
 
+  create_table "list_watchers", force: :cascade do |t|
+    t.bigint "list_id", null: false
+    t.bigint "user_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["list_id", "user_id"], name: "index_list_watchers_on_list_id_and_user_id", unique: true
+    t.index ["list_id"], name: "index_list_watchers_on_list_id"
+    t.index ["user_id"], name: "index_list_watchers_on_user_id"
+  end
+
   create_table "lists", force: :cascade do |t|
     t.string "name"
     t.bigint "board_id", null: false
@@ -196,6 +236,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_08_20_160000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.integer "card_limit"
+    t.datetime "archived_at"
     t.index ["board_id"], name: "index_lists_on_board_id"
   end
 
@@ -363,6 +404,8 @@ ActiveRecord::Schema[7.1].define(version: 2026_08_20_160000) do
   add_foreign_key "boards", "users"
   add_foreign_key "card_labels", "cards"
   add_foreign_key "card_labels", "labels"
+  add_foreign_key "card_links", "cards"
+  add_foreign_key "card_links", "users", on_delete: :nullify
   add_foreign_key "card_members", "cards"
   add_foreign_key "card_members", "users"
   add_foreign_key "card_watchers", "cards"
@@ -371,9 +414,13 @@ ActiveRecord::Schema[7.1].define(version: 2026_08_20_160000) do
   add_foreign_key "cards", "users", column: "assignee_id"
   add_foreign_key "checklist_items", "checklists"
   add_foreign_key "checklists", "cards"
+  add_foreign_key "comment_reactions", "comments"
+  add_foreign_key "comment_reactions", "users"
   add_foreign_key "comments", "cards"
   add_foreign_key "comments", "users"
   add_foreign_key "labels", "boards"
+  add_foreign_key "list_watchers", "lists"
+  add_foreign_key "list_watchers", "users"
   add_foreign_key "lists", "boards"
   add_foreign_key "notifications", "users", column: "actor_id"
   add_foreign_key "notifications", "users", column: "recipient_id"

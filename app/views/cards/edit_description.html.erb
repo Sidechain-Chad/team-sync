@@ -1,10 +1,16 @@
 <%= turbo_frame_tag dom_id(@card, :description) do %>
 
-  <%= form_with(model: @card, url: update_description_card_path(@card), method: :patch, class: "space-y-3") do |f| %>
+  <%# The tiptap controller sits on the FORM, not the editor box, so it can
+      reach Save/Cancel too: Escape stashes the draft and leaves the editor
+      (Trello), Cancel discards the draft, Save clears it. See
+      tiptap_controller.js and description_draft_controller.js. %>
+  <%= form_with(model: @card, url: update_description_card_path(@card), method: :patch, class: "space-y-3",
+                data: { controller: "tiptap",
+                        tiptap_draft_key_value: "card-description-draft:#{@card.id}",
+                        action: "submit->tiptap#clearDraft tiptap:stash->tiptap#stashAndClose" }) do |f| %>
 
     <%# EDITOR CONTAINER %>
-    <div class="border border-line rounded-md bg-surface-50 shadow-sm overflow-visible relative group"
-         data-controller="tiptap">
+    <div class="border border-line rounded-md bg-surface-50 shadow-sm overflow-visible relative group">
 
       <%# --- TOOLBAR --- %>
       <%# --- TOOLBAR --- %>
@@ -159,7 +165,8 @@
     <div class="flex items-center gap-2 mt-2">
       <%= f.submit "Save", class: "bg-brand-600 text-white px-4 py-1.5 rounded text-sm font-medium hover:bg-brand-700 cursor-pointer shadow-sm" %>
       <%= link_to "Cancel", card_path(@card),
-          class: "text-ink-500 hover:bg-surface-200 px-3 py-1.5 rounded text-sm transition-colors" %>
+          class: "text-ink-500 hover:bg-surface-200 px-3 py-1.5 rounded text-sm transition-colors",
+          data: { tiptap_target: "cancel", action: "click->tiptap#clearDraft" } %>
     </div>
 
   <% end %>

@@ -1,4 +1,4 @@
-<%= turbo_frame_tag dom_id(checklist_item) do %>
+<%= turbo_frame_tag dom_id(checklist_item), data: { checklist_item_completed: checklist_item.completed? } do %>
   <div class="flex items-center gap-3 group">
     <%# Deliberately NO autosubmit_once_value here — do not add it. This is the
         one autosubmit call site with a single trigger (change, no blur, no
@@ -15,9 +15,20 @@
           data: { action: "change->autosubmit#submit" },
           class: "h-4 w-4 rounded border-line accent-success-600 focus:ring-brand-700",
           aria: { label: "Mark \"#{checklist_item.content}\" as #{checklist_item.completed? ? 'incomplete' : 'complete'}" } %>
-      <span class="text-sm <%= checklist_item.completed? ? 'line-through text-ink-300' : 'text-ink-700' %> flex-1">
-        <%= checklist_item.content %>
-      </span>
+      <%# Click the text to edit it in place (checklist_items/edit), like Trello. %>
+      <%= link_to checklist_item.content,
+          edit_card_checklist_checklist_item_path(checklist_item.checklist.card, checklist_item.checklist, checklist_item),
+          title: "Edit item",
+          class: "text-sm #{checklist_item.completed? ? 'line-through text-ink-300' : 'text-ink-700'} flex-1 no-underline rounded px-1 -mx-1 hover:bg-surface-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
+    <% end %>
+    <%# Trello's "Convert to card": the item becomes a card in the same list. %>
+    <%= button_to convert_card_checklist_checklist_item_path(checklist_item.checklist.card, checklist_item.checklist, checklist_item),
+        method: :post,
+        form: { class: "m-0", data: { turbo_frame: dom_id(checklist_item) } },
+        class: "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 text-ink-300 hover:text-ink-700 transition-opacity bg-transparent border-0 cursor-pointer h-6 w-8 flex items-center justify-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1",
+        title: "Convert to card",
+        aria: { label: "Convert to card" } do %>
+      <i class="fa-regular fa-credit-card text-xs" aria-hidden="true"></i>
     <% end %>
     <%= button_to card_checklist_checklist_item_path(checklist_item.checklist.card, checklist_item.checklist, checklist_item),
         method: :delete,

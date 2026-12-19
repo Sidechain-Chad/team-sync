@@ -2,6 +2,12 @@ import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
   static targets = ["menu", "trigger"]
+  // float: Trello-style popover placement for the card modal. The menu is
+  // pinned (position: fixed) right under its trigger when it opens, so the
+  // card's scrolling column can't clip it and no hand-tuned top/left offsets
+  // are needed; it shifts left/up only as far as it takes to stay on screen.
+  // align: "start" lines its left edge up with the trigger's, "end" its right.
+  static values = { float: Boolean, align: { type: String, default: "start" } }
 
   // The keydown listener is bound to THIS element, not the document, and that
   // placement is the whole design. keyboard_controller.js already owns a
@@ -20,6 +26,76 @@ export default class extends Controller {
 
   disconnect() {
     this.element.removeEventListener("keydown", this.boundEscape)
+    this.stopFollowing()
+  }
+
+  // ---- floating placement (float value) ----
+
+  place() {
+    if (!this.floatValue || this.menuTarget.classList.contains("hidden")) return
+
+    const menu = this.menuTarget
+    const anchor = (this.hasTriggerTarget ? this.triggerTarget : this.element).getBoundingClientRect()
+    const gap = 6
+    const margin = 8
+
+    Object.assign(menu.style, {
+      position: "fixed", top: "0px", left: "0px", right: "auto", bottom: "auto",
+      marginTop: "0px", maxHeight: `${window.innerHeight - margin * 2}px`, overflowY: "auto"
+    })
+    const { width, height } = menu.getBoundingClientRect()
+
+    let left = this.alignValue === "end" ? anchor.right - width : anchor.left
+    left = Math.max(margin, Math.min(left, window.innerWidth - width - margin))
+
+    let top = anchor.bottom + gap
+    if (top + height > window.innerHeight - margin) top = Math.max(margin, window.innerHeight - height - margin)
+
+    menu.style.left = `${Math.round(left)}px`
+    menu.style.top = `${Math.round(top)}px`
+  }
+
+  // Keep it under its trigger while the card scrolls or the window resizes.
+  // Whatever closed the menu (this controller, closeOtherDropdowns from
+  // another one, a stream replace), the next event notices and lets go.
+  startFollowing() {
+    if (!this.floatValue || this.following) return
+    this.following = () => {
+      if (!this.element.isConnected || this.menuTarget.classList.contains("hidden")) return this.stopFollowing()
+      this.place()
+    }
+    window.addEventListener("resize", this.following)
+    window.addEventListener("scroll", this.following, true)
+  }
+
+  stopFollowing() {
+    if (!this.following) return
+    window.removeEventListener("resize", this.following)
+    window.removeEventListener("scroll", this.following, true)
+    this.following = null
+  }
+
+  opened() {
+    this.place()
+    this.startFollowing()
+    this.focusField()
+    this.refreshFrames()
+  }
+
+  // Lazy frames that show board state (the list menu's Move list and Move
+  // all cards pickers) load once, then would go stale as the board changes.
+  // Tagged data-refresh-on-open, they reload each time the menu opens after
+  // their first load.
+  refreshFrames() {
+    this.menuTarget.querySelectorAll("turbo-frame[data-refresh-on-open][complete]").forEach((frame) => frame.reload())
+  }
+
+  // The popover header's × (cards/_popover_header): close, and hand focus
+  // back to what opened it.
+  dismiss(event) {
+    event?.preventDefault()
+    this.close()
+    if (this.hasTriggerTarget) this.triggerTarget.focus()
   }
 
   toggle(event) {
@@ -35,6 +111,19 @@ export default class extends Controller {
 
     this.menuTarget.classList.toggle("hidden")
     this.syncExpanded()
+    if (willOpen) this.opened()
+  }
+
+  // Trello popovers that exist to take a value (Add checklist, Location) open
+  // with their field focused — and selected, so "Checklist" can be typed over
+  // or accepted with Enter. Opt-in per field with data-dropdown-focus; menus
+  // of plain links/buttons are left alone.
+  focusField() {
+    const field = this.menuTarget.querySelector("[data-dropdown-focus]")
+    if (!field) return
+
+    field.focus()
+    if (typeof field.select === "function") field.select()
   }
 
   // Used by inputs (e.g. the top-nav search) where calling toggle() would
@@ -47,6 +136,7 @@ export default class extends Controller {
     this.closeOpenDescriptionEditor()
     this.menuTarget.classList.remove("hidden")
     this.syncExpanded()
+    this.opened()
   }
 
   // Unconditional close. Used when something inside the dropdown is
@@ -55,6 +145,17 @@ export default class extends Controller {
   close() {
     this.menuTarget.classList.add("hidden")
     this.syncExpanded()
+  }
+
+  // For popovers holding a create form (Add checklist): close and reset once
+  // the submission lands. Validation failures here also answer 200 with only
+  // a flash (see ChecklistsController#create), so this closes on those too;
+  // the flash says what was wrong.
+  closeAfterSubmit(event) {
+    if (!event.detail.success) return
+
+    event.target.reset?.()
+    this.close()
   }
 
   hide(event) {
@@ -106,10 +207,13 @@ export default class extends Controller {
   // If the description is currently in edit mode, click its Cancel link
   // so the TipTap editor collapses back to read mode. Mirrors Trello —
   // opening a popover discards an in-progress description edit.
+  // Opening another popover leaves the description editor the way Escape
+  // does: closed, with any unsaved text kept as a draft (tiptap_controller
+  // #stashAndClose). It used to click the editor's Cancel link, silently
+  // throwing away whatever had been typed.
   closeOpenDescriptionEditor() {
     const editor = document.querySelector('[data-controller~="tiptap"]')
     if (!editor) return
-    const cancelLink = editor.closest('turbo-frame')?.querySelector('a[href*="/cards/"]')
-    if (cancelLink) cancelLink.click()
+    editor.dispatchEvent(new CustomEvent("tiptap:stash"))
   }
 }

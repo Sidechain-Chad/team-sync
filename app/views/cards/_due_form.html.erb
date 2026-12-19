@@ -2,47 +2,46 @@
     data: { turbo_frame: "card_due_pill_#{card.id}", controller: "datepicker" },
     class: "p-3 space-y-3" do |f| %>
 
-  <div class="text-[10px] font-bold text-ink-500 uppercase">Due date</div>
+  <%# Trello's Dates popover: the month calendar is open straight away and
+      sets the due date (datepicker_controller renders it inline into the
+      calendar target); time is picked under it. %>
+  <div data-datepicker-target="calendar"></div>
 
-  <div class="flex items-center gap-1.5">
-    <button type="button" data-action="click->datepicker#preset" data-datepicker-preset="today-5pm"
-            class="text-xs font-medium text-ink-500 bg-surface-200 hover:bg-surface-300 px-2.5 py-1 rounded-full transition-colors">
-      Today 5pm
-    </button>
-    <button type="button" data-action="click->datepicker#preset" data-datepicker-preset="tomorrow-9am"
-            class="text-xs font-medium text-ink-500 bg-surface-200 hover:bg-surface-300 px-2.5 py-1 rounded-full transition-colors">
-      Tomorrow 9am
-    </button>
-    <button type="button" data-action="click->datepicker#preset" data-datepicker-preset="next-week"
-            class="text-xs font-medium text-ink-500 bg-surface-200 hover:bg-surface-300 px-2.5 py-1 rounded-full transition-colors">
-      Next week
-    </button>
+  <div>
+    <div class="text-[10px] font-bold text-ink-500 uppercase mb-1">Due date</div>
+    <%= f.datetime_local_field :due_date,
+        value: due_date_for_input(card),
+        data: { datepicker_target: "input" },
+        class: "w-full text-sm border border-line rounded px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-brand-700" %>
   </div>
 
-  <%= f.datetime_local_field :due_date,
-      value: due_date_for_input(card),
-      data: { datepicker_target: "input" },
-      class: "w-full text-sm border border-line rounded px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-brand-700" %>
-
-  <%# Start date — optional. Leaving it blank keeps the card a single point on
-      its due date (exactly the pre-start_date behaviour); setting both makes
-      the Planner draw a bar across the span. Must be on or before the due
-      date; the server rejects the reverse rather than swapping them. %>
-  <div class="flex items-center justify-between gap-2">
-    <div class="text-[10px] font-bold text-ink-500 uppercase">Start date</div>
-    <% if card.start_date.present? %>
-      <button type="button"
-              data-action="click->datepicker#clearStart"
-              class="text-[10px] font-medium text-ink-500 hover:text-danger-fg underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 rounded">
-        Clear
-      </button>
-    <% end %>
+  <%# Start date — Trello: a checkbox that enables its field. Unticking
+      clears it, turning a range back into a single point on the due date.
+      Must be on or before the due date; the server rejects the reverse. %>
+  <div>
+    <label class="flex items-center gap-2 text-[10px] font-bold text-ink-500 uppercase mb-1 cursor-pointer">
+      <input type="checkbox" aria-label="Start date"
+             <%= "checked" if card.start_date.present? %>
+             data-datepicker-target="startToggle"
+             data-action="change->datepicker#toggleStart"
+             class="rounded border-line accent-brand-600 focus:ring-brand-700 h-3.5 w-3.5">
+      Start date
+    </label>
+    <%= f.datetime_local_field :start_date,
+        value: start_date_for_input(card),
+        data: { datepicker_target: "startInput" },
+        class: "w-full text-sm border border-line rounded px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-brand-700" %>
   </div>
 
-  <%= f.datetime_local_field :start_date,
-      value: start_date_for_input(card),
-      data: { datepicker_target: "startInput" },
-      class: "w-full text-sm border border-line rounded px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-brand-700" %>
+  <%# Trello's "Set due date reminder". %>
+  <div>
+    <%= f.label :due_reminder_minutes, "Set due date reminder", class: "block text-[10px] font-bold text-ink-500 uppercase mb-1" %>
+    <%= f.select :due_reminder_minutes,
+        Card::DUE_REMINDER_OPTIONS.map { |minutes, label| [label, minutes] },
+        { selected: card.due_reminder_minutes || Card::DEFAULT_DUE_REMINDER },
+        class: "w-full text-sm border border-line rounded px-2 py-1.5 bg-surface-0 focus:outline-none focus:ring-2 focus:ring-brand-700" %>
+    <p class="mt-1 text-xs text-ink-500">Reminders are sent to everyone on or watching this card.</p>
+  </div>
 
   <label class="flex items-center gap-2 text-sm text-ink-700 cursor-pointer py-1">
     <%# accent-SUCCESS, not brand: completion is status, and the design system

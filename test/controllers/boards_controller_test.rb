@@ -23,6 +23,41 @@ class BoardsControllerTest < ActionDispatch::IntegrationTest
     ActiveJob::Base.queue_adapter = @old_queue_adapter
   end
 
+  # --- Trello-style header: inline rename and the Share dialog ---
+
+  test "the board name renames inline through the title frame" do
+    patch board_url(@board, inline: true), params: { board: { name: "Renamed" } }, as: :turbo_stream
+
+    assert_response :success
+    assert_match(/target="title_board_#{@board.id}"/, response.body)
+    assert_equal "Renamed", @board.reload.name
+  end
+
+  test "a blank inline rename is refused and the old name kept" do
+    patch board_url(@board, inline: true), params: { board: { name: " " } }, as: :turbo_stream
+
+    assert_response :success
+    assert_equal "Test Board", @board.reload.name
+  end
+
+  # One request per test: sign_in only covers the next request, and a 404
+  # doesn't write the session cookie, so a second request would be signed out.
+  test "edit_title is 404 on a board you can't see" do
+    get edit_title_board_url(boards(:two))
+    assert_response :not_found
+  end
+
+  test "share is 404 on a board you can't see" do
+    get share_board_url(boards(:two))
+    assert_response :not_found
+  end
+
+  test "an inline rename is 404 on a board you can't see" do
+    patch board_url(boards(:two), inline: true), params: { board: { name: "Nope" } }, as: :turbo_stream
+    assert_response :not_found
+    assert_not_equal "Nope", boards(:two).reload.name
+  end
+
   test "should toggle favorite via patch" do
     assert_difference "BoardFavorite.count", 1 do
       patch toggle_favorite_board_url(@board), as: :turbo_stream
@@ -179,7 +214,7 @@ class BoardsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "board show renders each card with filter data attributes" do
-    list = @board.lists.first
+    list = @board.lists.create!(name: "To Do") # new boards start with no lists
     card = list.cards.create!(title: "Filtered card", due_date: 2.days.from_now)
     label = @board.labels.first
     card.labels << label
@@ -264,7 +299,7 @@ class BoardsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "board render does not synchronously process card cover or board avatar variants" do
-    list = @board.lists.first
+    list = @board.lists.create!(name: "To Do") # new boards start with no lists
     card = list.cards.create!(title: "Cover Card")
     card.attachments.attach(
       io: File.open(Rails.root.join("test/fixtures/files/test.png")),
@@ -613,6 +648,57 @@ class BoardsControllerTest < ActionDispatch::IntegrationTest
     assert_match "A comment worth seeing", response.body
     assert_match "Commented Card", response.body
     assert_match "commented on", response.body
+  end
+
+  # Review finding: Board#lists leaves archived lists out, so scoping these
+  # two pages through it hid an archived card whose list was later archived
+  # (it couldn't be seen, restored or deleted) and dropped its history.
+  test "Archived items still lists an archived card whose list is archived too" do
+    list = @board.lists.create!(name: "Shelved", position: 1)
+    card = list.cards.create!(title: "Archived before its list")
+    card.update!(archived_at: Time.current)
+    list.archive!
+
+    get archive_board_url(@board)
+
+    assert_response :success
+    assert_match "Archived before its list", response.body
+  end
+
+  test "board activity keeps the history of cards in an archived list" do
+    list = @board.lists.create!(name: "Shelved", position: 1)
+    card = list.cards.create!(title: "Old work")
+    Activity.create!(user: @user, card: card, action: "created")
+    list.archive!
+
+    get activity_board_url(@board)
+
+    assert_match "Old work", response.body
+  end
+
+  # Trello's board activity switch: All / Comments.
+  test "activity feed with filter=comments shows only comments, and Load more keeps it" do
+    list = @board.lists.create!(name: "Feed List", position: 1)
+    card = list.cards.create!(title: "Commented Card")
+    Activity.create!(user: @user, card: card, action: "created")
+    card.comments.create!(user: @user, content: "A comment worth seeing")
+
+    get activity_board_url(@board, filter: "comments")
+
+    assert_response :success
+    assert_match "A comment worth seeing", response.body
+    assert_no_match "created this card", response.body
+    assert_select "a[aria-current=page]", text: "Comments"
+  end
+
+  test "Load more on the comments view asks for more comments" do
+    list = @board.lists.create!(name: "Feed List", position: 1)
+    card = list.cards.create!(title: "Chatty")
+    51.times { |i| card.comments.create!(user: @user, content: "c#{i}") }
+
+    get activity_board_url(@board, filter: "comments")
+
+    assert_select "a#activity_load_more[href*='filter=comments']"
   end
 
   test "activity feed excludes a comment on another board's card" do

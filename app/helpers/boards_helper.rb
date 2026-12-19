@@ -19,8 +19,16 @@ module BoardsHelper
     "from-[#4A5A7C] to-[#6B7FA3]",         # slate blue (cool counterpoint)
   ].freeze
 
+  # The board's chosen background (Board#background_preset, picked when the
+  # board is created, Trello-style), falling back to the id-derived one for
+  # boards made before there was a choice.
+  def board_gradient_index(board)
+    preset = board.background_preset
+    preset && preset < BOARD_COVER_GRADIENTS.size ? preset : board.id % BOARD_COVER_GRADIENTS.size
+  end
+
   def board_cover_gradient_classes(board)
-    BOARD_COVER_GRADIENTS[board.id % BOARD_COVER_GRADIENTS.size]
+    BOARD_COVER_GRADIENTS[board_gradient_index(board)]
   end
 
   # Which .board-canvas-rich-N class (application.css) gives the dark-mode
@@ -32,7 +40,7 @@ module BoardsHelper
   # mode, since .board-canvas-gradient's light-mode rule never references
   # the --rich-* variables this class sets.
   def board_canvas_rich_class(board)
-    "board-canvas-rich-#{board.id % BOARD_COVER_GRADIENTS.size}"
+    "board-canvas-rich-#{board_gradient_index(board)}"
   end
 
   # Tile thumbnail for board cards/switcher. :tile is a named variant (see

@@ -55,6 +55,64 @@ class ListsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  # --- a move reorders the board for everyone watching it ---
+  #
+  # A replace keeps the element where it is, so re-rendering every list in
+  # place (what this used to broadcast) never reordered anything for other
+  # viewers: the move only showed up for them after a reload. The list has to
+  # be taken out and put back before its new right-hand neighbour.
+
+  test "moving a list broadcasts it into its new place for other viewers" do
+    list_two = @board.lists.create!(name: "List Two")
+    stream_name = Turbo::StreamsChannel.send(:stream_name_from, @board)
+
+    broadcasts = capture_broadcasts(stream_name) do
+      patch move_list_url(list_two), params: { list: { position: 1 } }
+    end
+
+    joined = broadcasts.join
+    assert_match(/action="remove" target="#{ActionView::RecordIdentifier.dom_id(list_two)}"/, joined)
+    assert_match(/action="before" target="#{ActionView::RecordIdentifier.dom_id(@list)}"/, joined)
+    assert joined.index('action="remove"') < joined.index('action="before"'), "remove must come first"
+  end
+
+  test "moving a list to the end puts it before the new-list form" do
+    list_two = @board.lists.create!(name: "List Two")
+    stream_name = Turbo::StreamsChannel.send(:stream_name_from, @board)
+
+    broadcasts = capture_broadcasts(stream_name) do
+      patch move_list_url(@list), params: { list: { position: 2 } }
+    end
+
+    assert_match(/action="before" target="new_list_form"/, broadcasts.join)
+  end
+
+  # Trello's list menu "Move list": a position, clamped to the board.
+  test "Move list from the menu clamps the position and returns to the board" do
+    list_two = @board.lists.create!(name: "List Two")
+
+    patch move_list_url(@list), params: { list: { position: 99 }, from_menu: true }
+    assert_redirected_to board_path(@board)
+    assert_equal [list_two, @list], @board.reload.lists.to_a
+
+    patch move_list_url(@list), params: { list: { position: 0 }, from_menu: true }
+    assert_equal [@list, list_two], @board.reload.lists.to_a
+  end
+
+  test "move_position offers every position on the board, marking the current one" do
+    @board.lists.create!(name: "List Two")
+    get move_position_list_url(@list)
+
+    assert_select "select[name='list[position]'] option", count: 2
+    assert_select "option[selected]", text: "1 (current)"
+  end
+
+  test "move_position on a list you can't see is a 404" do
+    get board_path(@board) # the session survives only a successful request
+    get move_position_list_url(lists(:two))
+    assert_response :not_found
+  end
+
   # --- broadcast-list-create: new lists appear live for every board viewer ---
 
   test "create broadcasts the new list to the board's stream exactly once" do
@@ -357,6 +415,81 @@ class ListsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_equal original, @list.reload.name
     assert_match(/can&#39;t be blank|can't be blank/, response.body)
+  end
+
+  # Trello shows every list's card count in its header; a WIP limit turns it
+  # into count/limit.
+  test "the board shows a list's card count even with no limit set" do
+    @list.update!(card_limit: nil)
+    active = @list.active_cards.count
+
+    get board_url(@board)
+
+    assert_select "#list_#{@list.id}_card_count:not(.hidden)", text: active.to_s
+  end
+
+  test "a list with a limit shows count/limit" do
+    @list.update!(card_limit: 9)
+
+    get board_url(@board)
+
+    assert_select "#list_#{@list.id}_card_count[data-card-limit-state=ok]", text: "#{@list.active_cards.count}/9"
+  end
+
+  # Trello's "Move all cards in this list".
+  test "move_all_cards moves the active cards, in order, to the bottom of the target list" do
+    target = @board.lists.create!(name: "Target")
+    target.cards.create!(title: "Already there")
+    a = @list.cards.create!(title: "A")
+    b = @list.cards.create!(title: "B")
+    kept = @list.cards.create!(title: "Archived").tap(&:archive!)
+
+    patch move_all_cards_list_url(@list), params: { target_list_id: target.id }, as: :turbo_stream
+
+    assert_response :success
+    titles = target.reload.active_cards.order(:position).pluck(:title)
+    assert_equal "Already there", titles.first
+    assert_equal [a.title, b.title], titles.last(2)
+    assert_empty @list.reload.active_cards
+    assert_equal @list.id, kept.reload.list_id
+  end
+
+  test "move_cards lists the board's other lists as targets" do
+    target = @board.lists.create!(name: "Target")
+    get move_cards_list_url(@list)
+
+    assert_response :success
+    assert_select "button", text: "Target"
+    assert_select "button", text: @list.name, count: 0
+  end
+
+  test "archive and unarchive a list" do
+    patch archive_list_url(@list), as: :turbo_stream
+    assert @list.reload.archived?
+    assert_not_includes @board.reload.lists, @list
+
+    patch unarchive_list_url(@list, from_archive: true)
+    # 303, not 302: after a PATCH the follow-up must be a GET, or a client
+    # that keeps the method re-sends PATCH to the page (seen in live QA).
+    assert_response :see_other
+    assert_redirected_to archive_board_path(@board, tab: "lists")
+    assert_not @list.reload.archived?
+  end
+
+  test "archiving a list you can't see is a 404" do
+    patch archive_list_url(lists(:two)), as: :turbo_stream
+    assert_response :not_found
+    assert_not lists(:two).reload.archived?
+  end
+
+  test "move_all_cards won't move into a list on another board" do
+    foreign = lists(:two) # boards(:two)
+    card = @list.cards.create!(title: "Stays")
+
+    patch move_all_cards_list_url(@list), params: { target_list_id: foreign.id }, as: :turbo_stream
+
+    assert_response :not_found
+    assert_equal @list.id, card.reload.list_id
   end
 
   test "a failed turbo-stream update restores the header rather than the rejected value" do

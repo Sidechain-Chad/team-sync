@@ -228,6 +228,36 @@ class PlannerControllerTest < ActionDispatch::IntegrationTest
   # Repointed when the agenda began collapsing long ranges. Original intent — a
   # range card appears on more than one day, keyed to the right days — is kept; the
   # days are now its start and due rather than every day between.
+  # Trello's Planner panel lists every day, saying "Nothing planned" on empty
+  # ones, and steps through the days with back / Today / forward.
+  test "panel: every day in the window is listed, empty ones say Nothing planned" do
+    get planner_panel_url
+
+    assert_response :success
+    days = response.body.scan(/<div class="mb-5" data-agenda-day="([^"]+)"/).flatten
+    assert_equal Date.current.iso8601, days.first
+    assert_equal 22, days.size, "today plus the next 21 days"
+    assert_match "Nothing planned", response.body
+  end
+
+  test "panel: start moves the window, and the header links step a week either way" do
+    start = Date.current + 7.days
+    get planner_panel_url(start: start.iso8601)
+
+    days = response.body.scan(/<div class="mb-5" data-agenda-day="([^"]+)"/).flatten
+    assert_equal start.iso8601, days.first
+    assert_select "a[href=?]", planner_panel_path(start: (start - 7.days).iso8601)
+    assert_select "a[href=?]", planner_panel_path(start: (start + 7.days).iso8601)
+    assert_select "a[href=?]", planner_panel_path, text: "Today"
+  end
+
+  test "panel: a nonsense start falls back to today" do
+    get planner_panel_url(start: "not-a-date")
+
+    days = response.body.scan(/<div class="mb-5" data-agenda-day="([^"]+)"/).flatten
+    assert_equal Date.current.iso8601, days.first
+  end
+
   test "panel: a range card appears on its start and due day groups" do
     card = cards(:one)
     card.update!(title: "Panel Range Card 61",

@@ -6,7 +6,7 @@ position: 2
 
 ## Write a comment
 
-Open a card and use the **Write a comment...** field on the right. Type your comment and send it. It appears immediately, newest at the top, mixed in with the card's activity log: card moves, completed checklist items, due-date changes, and the like all show in the same feed.
+Open a card and use the **Write a comment...** field on the right. Type your comment and press Ctrl+Enter (Cmd+Enter on a Mac), or click **Send**. Enter on its own starts a new line. If you close the card before sending, your unfinished comment is kept and will be waiting when you come back. It appears immediately, newest at the top, mixed in with the card's activity log: card moves, completed checklist items, due-date changes, and the like all show in the same feed.
 
 ## Mention someone
 
@@ -14,9 +14,19 @@ Type `@` followed by a few letters of a board member's name, and a list of match
 
 Only board members show up in the mention list. You can't mention someone who isn't on the board the card belongs to.
 
-## Delete a comment
 
-You can delete your own comments. Look for **Delete** on a comment you wrote; it isn't available on anyone else's.
+## React to a comment
+
+Hover a comment and click the smiley to add a reaction: 👍 ❤️ 😂 🎉 😮 😢 👀 or ✅. Reactions show under the comment with a count; hover one to see who reacted. Your own are highlighted, and clicking one takes it back (or adds yours, if someone else's). Everyone viewing the card sees reactions straight away.
+## Reply to a comment
+
+Under someone else's comment, click **Reply**. The comment box starts with an @mention of them, so they're notified when you send it.
+
+## Edit or delete a comment
+
+Your own comments show **Edit** and **Delete** underneath; other people's don't.
+
+**Edit** turns the comment into a text box in place. Press Ctrl+Enter (Cmd+Enter on a Mac) or click **Save** to keep the change, which marks the comment *(edited)* for everyone. Press Esc or click **Discard changes** to leave it as it was. **Delete** removes the comment for everyone and can't be undone.
 
 ## Hide the feed
 

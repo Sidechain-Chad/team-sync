@@ -1,0 +1,14 @@
+<%# Inline checklist rename — same rules as card and list renames
+    (cards/edit_title): autofocused, Enter or blur saves through autosubmit
+    (`once`, so Enter + the blur that follows write once), Escape discards via
+    autosubmit#revert. %>
+<%= turbo_frame_tag dom_id(@checklist, :title), class: "min-w-0" do %>
+  <%= form_with(model: [@card, @checklist], method: :patch,
+                data: { controller: "autosubmit", autosubmit_once_value: true }) do |f| %>
+    <%= f.text_field :title,
+        class: "w-full font-bold text-lg text-ink-700 bg-surface-0 border-2 border-brand-700 rounded px-1 py-0 focus:outline-none focus:ring-0",
+        autofocus: true,
+        aria: { label: "Checklist title" },
+        data: { action: "blur->autosubmit#submit keydown.enter->autosubmit#submit:prevent keydown.esc->autosubmit#revert:stop:prevent" } %>
+  <% end %>
+<% end %>

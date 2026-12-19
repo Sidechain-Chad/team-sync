@@ -1,0 +1,10 @@
+<%# The Create board popover itself, for the boards page's New Board button
+    and Create new board tile (the top bar's Create has its own two-screen
+    version). locals: prefix, align ("left"/"right") %>
+<div data-dropdown-target="menu"
+     class="hidden absolute <%= local_assigns[:align] == "left" ? "left-0" : "right-0" %> top-full mt-2 w-80 bg-surface-0 rounded-lg shadow-2xl ring-1 ring-hairline z-menu text-ink-700 text-left">
+  <%= render "shared/popover_header", title: "Create board", flush: true %>
+  <div class="p-3">
+    <%= render "boards/create_form", prefix: prefix %>
+  </div>
+</div>

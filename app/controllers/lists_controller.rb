@@ -94,9 +94,36 @@ class ListsController < ApplicationController
     end
   end
 
+  # Trello's "Archive this list": off the board for everyone (broadcast),
+  # cards kept, restorable from Archived items.
+  def archive
+    @list = current_user.all_lists.find(params[:id])
+    @list.archive!
+    Turbo::StreamsChannel.broadcast_remove_to(@list.board, target: helpers.dom_id(@list))
+
+    respond_to do |format|
+      format.turbo_stream { render turbo_stream: turbo_stream.remove(@list) }
+      format.html { redirect_to board_path(@list.board), status: :see_other }
+    end
+  end
+
+  # "Send to board" from the Archived items panel: back at the end of the
+  # board, for everyone; the panel (from_archive) re-renders.
+  def unarchive
+    @list = current_user.all_lists.find(params[:id])
+    @list.unarchive!
+    broadcast_list_insert(@list.reload)
+
+    redirect_to (params[:from_archive].present? ? archive_board_path(@list.board, tab: "lists") : board_path(@list.board)),
+                status: :see_other
+  end
+
   def destroy
     @list = current_user.all_lists.find(params[:id])
     @list.destroy
+
+    # From the Archived items panel (an archived list deleted for good).
+    return redirect_to archive_board_path(@list.board, tab: "lists"), status: :see_other if params[:from_archive].present?
 
     respond_to do |format|
       format.turbo_stream { render turbo_stream: turbo_stream.remove(@list) }
@@ -104,31 +131,84 @@ class ListsController < ApplicationController
     end
   end
 
+  # Drag (list_sort_controller) and Trello's list menu "Move list" (from_menu).
+  # The position is clamped to the board's lists.
   def move
     @list = current_user.all_lists.find(params[:id])
-    @list.insert_at(list_params[:position].to_i)
-
-    # Broadcast new ordering to everyone viewing the board so other
-    # users see the reorder without a refresh. Every list re-renders every
-    # one of its cards (lists/list -> cards/card), so this needs the same
-    # eager-loading as boards#show or it's an N+1 across the whole board.
     board = @list.board
-    lists = board.lists.includes(active_cards: Card::BOARD_PAGE_INCLUDES)
-    lists.each do |list|
-      Turbo::StreamsChannel.broadcast_replace_to(
-        board,
-        target: helpers.dom_id(list),
-        partial: "lists/list",
-        locals: { list: list }
-      )
-    end
+    @list.insert_at(list_params[:position].to_i.clamp(1, board.lists.count))
 
-    head :ok
+    broadcast_list_reposition(@list.reload)
+
+    if params[:from_menu].present?
+      redirect_to board_path(board), status: :see_other
+    else
+      head :ok
+    end
   end
 
   # "Archive all cards" (list ⋯ menu). Archives every ACTIVE card in the list
   # and logs an archived activity per card — consistent with single-card
   # archive, and honest history even though it can be many entries at once.
+  # Trello's list "Watch". Per-user, so it can't live in the list header
+  # (broadcast without a session): the menu loads this lazily instead.
+  def watch_status
+    @list = current_user.all_lists.find(params[:id])
+  end
+
+  def toggle_watch
+    @list = current_user.all_lists.find(params[:id])
+    watch = @list.list_watchers.find_by(user: current_user)
+    watch ? watch.destroy : @list.list_watchers.find_or_create_by!(user: current_user)
+
+    render turbo_stream: turbo_stream.replace(helpers.dom_id(@list, :watch), template: "lists/watch_status")
+  end
+
+  # The target picker for move_all_cards, loaded lazily into the list menu
+  # (so the board page doesn't query every list's siblings up front).
+  # Trello's Create from template: the board's open template cards, lazily
+  # loaded into the list's add-card area.
+  def templates
+    @list = current_user.all_lists.find(params[:id])
+    @templates = Card.active.where(template: true, list_id: @list.board.lists.select(:id)).order(:title)
+  end
+
+  # Positions for the list menu's "Move list" (lazy frame).
+  def move_position
+    @list = current_user.all_lists.find(params[:id])
+    @list_count = @list.board.lists.count
+  end
+
+  def move_cards
+    @list = current_user.all_lists.find(params[:id])
+    @targets = @list.board.lists.where.not(id: @list.id).order(:position)
+  end
+
+  # Trello's "Move all cards in this list": every active card, in order, to
+  # the bottom of another list on the same board (acts_as_list appends on a
+  # scope change). Quiet like archive_all_cards — one activity row per card,
+  # no notifications — and two list broadcasts rather than N moves.
+  def move_all_cards
+    @list = current_user.all_lists.find(params[:id])
+    target = @list.board.lists.find(params[:target_list_id])
+
+    unless target == @list
+      List.transaction do
+        @list.active_cards.order(:position).each do |card|
+          card.update!(list: target)
+          card.log_activity(current_user, "moved", "#{@list.name} to #{target.name}")
+        end
+      end
+      broadcast_list_replace(@list)
+      broadcast_list_replace(target)
+    end
+
+    respond_to do |format|
+      format.turbo_stream { head :no_content }
+      format.html { redirect_to board_path(@list.board), status: :see_other }
+    end
+  end
+
   def archive_all_cards
     @list = current_user.all_lists.find(params[:id])
 
@@ -264,6 +344,21 @@ class ListsController < ApplicationController
   # are both siblings of the list columns INSIDE #board_lists (see
   # boards/show.html.erb), so appending to the container would land the new
   # list after those affordances instead of before them.
+  # A replace keeps an element where it is, so a reorder has to take the list
+  # out and put it back before its new right-hand neighbour (or before the
+  # new-list form when it's now last). Only the moved list re-renders. The
+  # actor gets this too; their drag already put it there, so it lands in place.
+  def broadcast_list_reposition(list)
+    successor = list.board.lists.where("position > ?", list.position).first
+    Turbo::StreamsChannel.broadcast_remove_to(list.board, target: helpers.dom_id(list))
+    Turbo::StreamsChannel.broadcast_before_to(
+      list.board,
+      target: successor ? helpers.dom_id(successor) : "new_list_form",
+      partial: "lists/list",
+      locals: { list: list_with_cards_preloaded(list) }
+    )
+  end
+
   def broadcast_list_insert(list)
     Turbo::StreamsChannel.broadcast_before_to(
       list.board,

@@ -19,34 +19,86 @@
 <div class="board-canvas h-[calc(100vh-3.5rem)] <%= "board-canvas-gradient bg-gradient-to-br #{board_cover_gradient_classes(@board)} #{board_canvas_rich_class(@board)}" unless bg_url %> overflow-x-auto flex flex-col"
      <% if bg_url %>style="background-image: linear-gradient(rgba(0,0,0,.28), rgba(0,0,0,.28)), url('<%= bg_url %>'); background-size: cover; background-position: center; background-attachment: fixed;"<% end %>
      data-controller="board-filter keyboard"
+     data-board-filter-user-id-value="<%= current_user.id %>"
+     data-keyboard-user-id-value="<%= current_user.id %>"
+     data-keyboard-labels-value="<%= @board.labels.sort_by(&:id).map { |l| { id: l.id, color: l.color } }.to_json %>"
      data-action="shortcuts:open@window->keyboard#openHelp">
 
   <%# ===== BOARD HEADER ===== Trello-style title + action cluster.
       Title on the left (with dropdown), actions and members on the right. %>
-  <div class="flex-shrink-0 px-4 pt-4 pb-3 flex items-center justify-between gap-4">
+  <%# Wraps at narrow widths (375px): the name keeps its own row rather than
+      being squeezed to nothing beside the action cluster. %>
+  <div class="flex-shrink-0 px-4 pt-4 pb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
 
-    <%# ===== LEFT: title + dropdown ===== %>
-    <div class="relative inline-block"
-         data-controller="dropdown"
-         data-action="click@document->dropdown#hide">
+    <%# ===== LEFT: board name — click to rename in place (Trello) ===== %>
+    <%= render "boards/title", board: @board %>
 
+    <%# ===== RIGHT: header action cluster ===== %>
+    <div class="flex items-center gap-1">
+
+      <%# Filter — real, client-side (board_filter_controller.js) %>
+      <%= render "boards/filter_popover", board: @board %>
+
+      <%# Automation / lightning — placeholder %>
       <button type="button"
-              data-dropdown-target="trigger"
-              data-action="click->dropdown#toggle"
-              aria-haspopup="true"
-              aria-expanded="false"
-              class="group flex items-center gap-2 text-white font-bold text-lg px-2 py-1 rounded-md hover:bg-white/15 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-1">
-        <span class="font-display"><%= @board.name %></span>
-        <i class="fa-solid fa-chevron-down text-[10px] opacity-80 group-hover:opacity-100" aria-hidden="true"></i>
+              class="hidden sm:flex h-11 w-11 items-center justify-center rounded hover:bg-white/20 transition-colors text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-1"
+              title="Automation (coming soon)"
+              aria-label="Automation (coming soon)">
+        <i class="fa-solid fa-bolt text-sm" aria-hidden="true"></i>
       </button>
 
-      <%# Menu — hidden until toggle. Pinned to the button's lower-left edge. %>
-      <div data-dropdown-target="menu"
-           class="hidden absolute left-0 top-full mt-2 w-72 bg-surface-0 rounded-lg shadow-2xl ring-1 ring-hairline z-menu overflow-hidden">
+      <%# Power-Ups / plug — placeholder %>
+      <button type="button"
+              class="hidden sm:flex h-11 w-11 items-center justify-center rounded hover:bg-white/20 transition-colors text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-1"
+              title="Power-Ups (coming soon)"
+              aria-label="Power-Ups (coming soon)">
+        <i class="fa-solid fa-plug text-sm" aria-hidden="true"></i>
+      </button>
 
-        <div class="px-4 py-3 border-b border-line">
-          <h3 class="text-sm font-semibold text-ink-700">Board menu</h3>
-        </div>
+      <%# Star — real, toggles favorite state %>
+      <%= render "boards/star_button", board: @board %>
+
+      <%# Members — real avatars from board.members. Owner first, then
+          shared members. Capped at 3 visible plus a +N indicator. %>
+      <div class="hidden sm:flex items-center -space-x-1.5 ml-2">
+        <% members = ([@board.user] + @board.members.to_a).uniq %>
+        <% members.first(3).each do |user| %>
+          <%= render "shared/avatar", user: user, size: "h-7 w-7", text_size: "text-[10px]", css_class: "ring-2 ring-white/30", title: user.display_name %>
+        <% end %>
+        <% if members.size > 3 %>
+          <div class="h-7 w-7 rounded-full bg-white/20 text-white flex items-center justify-center text-[10px] font-bold ring-2 ring-white/30"
+               title="<%= members.size - 3 %> more members">
+            +<%= members.size - 3 %>
+          </div>
+        <% end %>
+      </div>
+
+      <%# Share — Trello's Share board dialog (boards/share, modal frame) %>
+      <%= link_to share_board_path(@board),
+          data: { turbo_frame: "modal" },
+          class: "ml-2 flex items-center gap-1.5 px-3 py-1.5 bg-white/20 hover:bg-white/30 backdrop-blur-sm rounded text-white text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-1" do %>
+        <i class="fa-solid fa-user-plus text-xs" aria-hidden="true"></i>
+        <span>Share</span>
+      <% end %>
+
+      <%# Board menu (Trello: "…" at the right end of the header). %>
+      <div class="relative" data-controller="dropdown menu-screens" data-dropdown-float-value="true" data-dropdown-align-value="end" data-action="click@document->dropdown#hide">
+        <button type="button"
+                data-dropdown-target="trigger"
+                data-action="click->menu-screens#reset click->dropdown#toggle"
+                aria-haspopup="true"
+                aria-expanded="false"
+                aria-label="Board menu"
+                title="Menu"
+                class="h-11 w-11 flex items-center justify-center rounded hover:bg-white/20 transition-colors text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-1">
+          <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
+        </button>
+
+      <div data-dropdown-target="menu"
+           class="hidden absolute right-0 top-full mt-2 w-72 bg-surface-0 rounded-lg shadow-2xl ring-1 ring-hairline z-menu overflow-hidden max-h-[80vh] overflow-y-auto">
+
+        <div data-menu-screens-target="screen" data-name="main">
+        <%= render "shared/popover_header", title: "Menu", flush: true %>
 
         <div class="py-1">
           <%# Edit board name + cover %>
@@ -55,6 +107,13 @@
             <i class="fa-solid fa-pen-to-square text-ink-500 w-4 text-center" aria-hidden="true"></i>
             <span>Edit board details</span>
           <% end %>
+
+          <%# Change background (Trello) — a sub-screen of this menu. %>
+          <button type="button" data-action="menu-screens#show" data-menu-screens-screen-param="background"
+                  class="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-ink-700 hover:bg-surface-200 transition-colors text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-700">
+            <span class="h-4 w-4 rounded-sm bg-gradient-to-br <%= board_cover_gradient_classes(@board) %>" aria-hidden="true"></span>
+            <span>Change background</span>
+          </button>
 
           <%# Members — same edit page, just scrolled to the members section %>
           <%= link_to edit_board_path(@board, anchor: "members"),
@@ -70,8 +129,10 @@
             <span>Activity</span>
           <% end %>
 
-          <%# Archived items — re-uses the existing archive page %>
+          <%# Archived items — Trello's panel over the board (boards/archive_panel,
+              loaded into the board_panel frame below). %>
           <%= link_to archive_board_path(@board),
+              data: { turbo_frame: "board_panel", action: "click->dropdown#close" },
               class: "flex items-center gap-3 px-4 py-2.5 text-sm text-ink-700 hover:bg-surface-200 transition-colors" do %>
             <i class="fa-solid fa-box-archive text-ink-500 w-4 text-center" aria-hidden="true"></i>
             <span>Archived items</span>
@@ -129,56 +190,40 @@
             <% end %>
           </div>
         <% end %>
+        </div>
 
-      </div>
-    </div>
-
-    <%# ===== RIGHT: header action cluster ===== %>
-    <div class="flex items-center gap-1">
-
-      <%# Filter — real, client-side (board_filter_controller.js) %>
-      <%= render "boards/filter_popover", board: @board %>
-
-      <%# Automation / lightning — placeholder %>
-      <button type="button"
-              class="h-11 w-11 flex items-center justify-center rounded hover:bg-white/20 transition-colors text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-1"
-              title="Automation (coming soon)"
-              aria-label="Automation (coming soon)">
-        <i class="fa-solid fa-bolt text-sm" aria-hidden="true"></i>
-      </button>
-
-      <%# Power-Ups / plug — placeholder %>
-      <button type="button"
-              class="h-11 w-11 flex items-center justify-center rounded hover:bg-white/20 transition-colors text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-1"
-              title="Power-Ups (coming soon)"
-              aria-label="Power-Ups (coming soon)">
-        <i class="fa-solid fa-plug text-sm" aria-hidden="true"></i>
-      </button>
-
-      <%# Star — real, toggles favorite state %>
-      <%= render "boards/star_button", board: @board %>
-
-      <%# Members — real avatars from board.members. Owner first, then
-          shared members. Capped at 3 visible plus a +N indicator. %>
-      <div class="flex items-center -space-x-1.5 ml-2">
-        <% members = ([@board.user] + @board.members.to_a).uniq %>
-        <% members.first(3).each do |user| %>
-          <%= render "shared/avatar", user: user, size: "h-7 w-7", text_size: "text-[10px]", css_class: "ring-2 ring-white/30", title: user.display_name %>
-        <% end %>
-        <% if members.size > 3 %>
-          <div class="h-7 w-7 rounded-full bg-white/20 text-white flex items-center justify-center text-[10px] font-bold ring-2 ring-white/30"
-               title="<%= members.size - 3 %> more members">
-            +<%= members.size - 3 %>
+        <%# Change background screen: picking a colour saves it at once and,
+            as in Trello, replaces an uploaded photo (remove_background). %>
+        <div data-menu-screens-target="screen" data-name="background" class="hidden">
+          <div class="relative flex items-center justify-center h-10 px-10 border-b border-line">
+            <button type="button" data-action="menu-screens#show" data-menu-screens-screen-param="main" aria-label="Back"
+                    class="absolute left-1 top-1 h-8 w-8 flex items-center justify-center rounded text-ink-500 hover:text-ink-700 hover:bg-surface-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
+              <i class="fa-solid fa-chevron-left text-xs" aria-hidden="true"></i>
+            </button>
+            <h3 class="text-sm font-semibold text-ink-700">Change background</h3>
+            <button type="button" data-action="dropdown#dismiss" aria-label="Close popover"
+                    class="absolute right-1 top-1 h-8 w-8 flex items-center justify-center rounded text-ink-500 hover:text-ink-700 hover:bg-surface-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
+              <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
           </div>
-        <% end %>
-      </div>
+          <div class="p-3 space-y-3">
+            <div class="grid grid-cols-4 gap-1.5">
+              <% BoardsHelper::BOARD_COVER_GRADIENTS.each_with_index do |gradient, index| %>
+                <%= button_to board_path(@board), method: :patch,
+                    params: { board: { background_preset: index, remove_background: "1" } },
+                    form: { class: "m-0" },
+                    "aria-label": "Background #{index + 1}",
+                    class: "block w-full h-12 rounded bg-gradient-to-br #{gradient} cursor-pointer hover:opacity-90 #{"ring-2 ring-brand-700 ring-offset-1" if !@board.background.attached? && board_gradient_index(@board) == index} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" do %>
+                  <span class="sr-only">Background <%= index + 1 %></span>
+                <% end %>
+              <% end %>
+            </div>
+            <%= link_to "Upload a photo…", edit_board_path(@board), class: "block text-center text-sm text-ink-700 bg-surface-200 hover:bg-surface-300 rounded py-1.5" %>
+          </div>
+        </div>
 
-      <%# Share — routes to the existing members section on edit page %>
-      <%= link_to edit_board_path(@board, anchor: "members"),
-          class: "ml-2 flex items-center gap-1.5 px-3 py-1.5 bg-white/20 hover:bg-white/30 backdrop-blur-sm rounded text-white text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-1" do %>
-        <i class="fa-solid fa-user-plus text-xs" aria-hidden="true"></i>
-        <span>Share</span>
-      <% end %>
+      </div>
+      </div>
 
     </div>
   </div>
@@ -217,18 +262,22 @@
   <% end %>
 
   <%# ===== LISTS ROW (existing) ===== %>
-  <div id="board_lists" class="flex-1 flex space-x-4 px-4 pb-4 overflow-x-auto" data-controller="list-sort">
+  <div id="board_lists" class="flex-1 flex space-x-4 px-4 pb-4 overflow-x-auto" data-controller="list-sort board-drag-scroll">
 
     <%# Render the list columns %>
     <%= render @lists %>
 
     <%# Add new list button (same column style) %>
-    <%= render "boards/new_list_form", board: @board %>
+    <%= render "boards/new_list_form", board: @board, focus: @lists.empty? %>
 
     <%# Archived items link (matches the Add new list style) %>
     <%= render "boards/archived_link", board: @board %>
 
   </div>
 
+  <%# Trello-style side panel (Archived items). Empty until opened. %>
+  <%= turbo_frame_tag "board_panel" %>
+  <%# Trello's quick card editor (tile pencil / `e`). Empty until opened. %>
+  <%= turbo_frame_tag "quick_edit" %>
   <%= render "boards/shortcuts_overlay" %>
 </div>

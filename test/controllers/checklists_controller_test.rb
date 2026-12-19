@@ -148,4 +148,35 @@ class ChecklistsControllerTest < ActionDispatch::IntegrationTest
     end
     assert_response :not_found
   end
+
+  # --- Trello's "Copy items from…" ---
+
+  test "a new checklist can copy the items of another checklist on the board" do
+    source = @card.list.cards.create!(title: "Template").checklists.create!(title: "Release")
+    source.checklist_items.create!(content: "Tag it", completed: true)
+    source.checklist_items.create!(content: "Ship it")
+
+    post card_checklists_url(@card), params: { checklist: { title: "Release" }, copy_from_id: source.id }, as: :turbo_stream
+
+    copy = @card.checklists.order(:id).last
+    assert_equal ["Tag it", "Ship it"], copy.checklist_items.map(&:content)
+    assert copy.checklist_items.none?(&:completed?), "copied items start unchecked"
+  end
+
+  test "copying items from a checklist you can't see is a 404 and creates nothing" do
+    assert_no_difference -> { Checklist.count } do
+      post card_checklists_url(@card), params: { checklist: { title: "Sneaky" }, copy_from_id: checklists(:two).id }, as: :turbo_stream
+    end
+    assert_response :not_found
+  end
+
+  test "copying items from a checklist on another of your boards is refused" do
+    other_board = Board.create!(name: "Elsewhere", user: @user)
+    source = other_board.lists.create!(name: "L").cards.create!(title: "C").checklists.create!(title: "Other")
+
+    assert_no_difference -> { Checklist.count } do
+      post card_checklists_url(@card), params: { checklist: { title: "X" }, copy_from_id: source.id }, as: :turbo_stream
+    end
+    assert_response :not_found
+  end
 end
