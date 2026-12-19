@@ -124,6 +124,20 @@ class CardTest < ActiveSupport::TestCase
     assert_not card.valid?
   end
 
+  # --- copy keeps what the card shows ---
+
+  test "a copy keeps the start date, the due reminder and a colour cover" do
+    card = cards(:one)
+    card.update!(start_date: 1.day.from_now.to_date, due_date: 3.days.from_now,
+                 due_reminder_minutes: 120, cover_color: "purple")
+
+    copy = card.copy_to(list: card.list, title: "Copy", user: users(:one))
+
+    assert_equal card.start_date, copy.start_date
+    assert_equal 120, copy.due_reminder_minutes
+    assert_equal "purple", copy.cover_color
+  end
+
   # --- reset-on-due-date-change ---
 
   test "changing a card's due date clears an existing due_reminder_sent_at" do

@@ -268,7 +268,10 @@ class Card < ApplicationRecord
       copy = list.cards.create!(
         title: new_title,
         description: description,
+        start_date: start_date,
         due_date: due_date,
+        due_reminder_minutes: due_reminder_minutes,
+        cover_color: cover_color,
         latitude: latitude,
         longitude: longitude,
         location_name: location_name,
