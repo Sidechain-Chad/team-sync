@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_18_180217) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_19_072548) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -107,6 +107,17 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_18_180217) do
     t.index ["label_id"], name: "index_card_labels_on_label_id"
   end
 
+  create_table "card_links", force: :cascade do |t|
+    t.bigint "card_id", null: false
+    t.bigint "user_id"
+    t.string "url", limit: 2048, null: false
+    t.string "title"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["card_id"], name: "index_card_links_on_card_id"
+    t.index ["user_id"], name: "index_card_links_on_user_id"
+  end
+
   create_table "card_members", force: :cascade do |t|
     t.bigint "card_id", null: false
     t.bigint "user_id", null: false
@@ -148,6 +159,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_18_180217) do
     t.boolean "cover_removed", default: false, null: false
     t.string "cover_color"
     t.integer "due_reminder_minutes"
+    t.integer "links_count", default: 0, null: false
     t.index ["assignee_id"], name: "index_cards_on_assignee_id"
     t.index ["description"], name: "index_cards_on_description_trgm", opclass: :gin_trgm_ops, using: :gin
     t.index ["latitude", "longitude"], name: "index_cards_on_coordinates", where: "((latitude IS NOT NULL) AND (longitude IS NOT NULL))"
@@ -379,6 +391,8 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_18_180217) do
   add_foreign_key "boards", "users"
   add_foreign_key "card_labels", "cards"
   add_foreign_key "card_labels", "labels"
+  add_foreign_key "card_links", "cards"
+  add_foreign_key "card_links", "users", on_delete: :nullify
   add_foreign_key "card_members", "cards"
   add_foreign_key "card_members", "users"
   add_foreign_key "card_watchers", "cards"

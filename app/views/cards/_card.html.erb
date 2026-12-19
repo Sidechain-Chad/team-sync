@@ -201,7 +201,8 @@
 
         <%
           comment_count    = card.comments.size
-          attachment_count = card.attachments.attached? ? card.attachments.size : 0
+          # Files plus links (Trello counts both); links_count is a counter cache.
+          attachment_count = (card.attachments.attached? ? card.attachments.size : 0) + card.links_count
           # Both sum blocks iterate the eager-loaded checklist_items in Ruby —
           # do NOT swap items_done back to a `.where(...)` scope, that bypasses
           # the loaded association and reintroduces a query per checklist.

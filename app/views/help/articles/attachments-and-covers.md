@@ -12,6 +12,10 @@ Each attachment appears as its own row: filename, how long ago it was added, a *
 
 
 You can also drag files from your computer and drop them anywhere on the open card; they upload the same way.
+
+## Attach a link
+
+In the same **Attach** popover, paste a web address under **Paste a link**, optionally give it **Display text**, and click **Insert link**. Links are listed under **Links** on the card and open in a new tab; the × removes one. Links count towards the paperclip number on the card's tile, and copying a card copies them. Only web addresses (http or https) can be attached; a bare address like `example.com` gets `https://` added.
 ## Card covers
 
 The first image you attach to a card becomes its cover automatically: a thumbnail shown on the board tile above the title. To use a different image, click **Make cover** under it in the card's **Attachments** list. To have no cover at all, click **Remove cover** under the current one; the card stays coverless until you upload another image, which then becomes the cover.

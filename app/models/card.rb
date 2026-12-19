@@ -286,6 +286,7 @@ class Card < ApplicationRecord
         copy.label_ids = label_map ? label_ids.filter_map { |id| label_map[id] } : label_ids
       end
       copy.member_ids = member_ids if keep[:members]
+      links.each { |link| copy.links.create!(url: link.url, title: link.title, user: link.user) }
       if attachments.attached?
         copy.attachments.attach(attachments.map(&:blob))
         # Same cover on the copy: the copied attachment sharing the cover's blob.
@@ -382,6 +383,9 @@ class Card < ApplicationRecord
 
   # Trello: after Remove cover, the next image uploaded becomes the cover.
   # Called by CardAttachmentService with the attachments it just added.
+  # Trello's link attachments (CardLink); links_count is their counter cache.
+  has_many :links, -> { order(:created_at) }, class_name: "CardLink", dependent: :destroy
+
   validates :cover_color, inclusion: { in: Label::COLORS }, allow_nil: true
 
   def adopt_cover_from!(new_attachments)

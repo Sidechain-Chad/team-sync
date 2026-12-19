@@ -124,6 +124,8 @@ Rails.application.routes.draw do
         member { post :convert }
       end
     end
+    # Trello's link attachments.
+    resources :links, only: [:create, :destroy], controller: "card_links"
     resources :attachments, only: [:create, :destroy] do
       # Trello: Make cover / Remove cover on an image attachment.
       member do

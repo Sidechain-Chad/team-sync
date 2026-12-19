@@ -9,7 +9,7 @@ class CardsController < ApplicationController
     # Eager-load everything the card modal needs
     @card = current_user.all_cards
                         .includes(
-                          :labels,
+                          :labels, :links,
                           { members: { avatar_attachment: :blob } },
                           { list: { board: [:labels, { members: { avatar_attachment: :blob } }, { user: { avatar_attachment: :blob } }] } },
                           { checklists: :checklist_items },
