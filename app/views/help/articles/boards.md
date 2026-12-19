@@ -22,6 +22,10 @@ Click the board's name in its header. It turns into a text field in place: press
 
 Click the star icon on a board tile, or on the board itself, to add it to your **Starred** section on the workspace page. Click it again to remove it. Starring is personal: it doesn't change what anyone else sees.
 
+## See a board's activity
+
+Open the board's `⋯` menu and choose **Activity** for everything that has happened on its cards, newest first, with **Load more** at the bottom. Switch between **All** and **Comments** at the top to see only the discussion.
+
 ## Close and reopen a board
 
 Open the board menu and choose **Close board**. Closed boards drop out of your workspace page and out of search, and move to **Closed boards** in the sidebar. Reopening is owner-only: click **Reopen** next to the board there.

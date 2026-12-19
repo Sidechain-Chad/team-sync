@@ -96,6 +96,8 @@ class BoardsController < ApplicationController
     depth  = offset + FEED_LIMIT
 
     card_ids = Card.where(list_id: @board.lists.select(:id)).select(:id)
+    # Trello's All / Comments switch.
+    @comments_only = params[:filter] == "comments"
 
     # `id: :desc` as a secondary sort is load-bearing, not cosmetic: without it
     # the DB's order among rows sharing a created_at is unspecified, so the
@@ -115,7 +117,7 @@ class BoardsController < ApplicationController
 
     # Same shape the card modal's @feed uses: merge, sort desc, slice. The view
     # switches partial on the row's class.
-    merged = (activities.to_a + comments.to_a).sort_by { |row| feed_sort_key(row) }.reverse
+    merged = ((@comments_only ? [] : activities.to_a) + comments.to_a).sort_by { |row| feed_sort_key(row) }.reverse
 
     @feed = merged.drop(offset).first(FEED_LIMIT)
 

@@ -11,5 +11,5 @@
 <% end %>
 
 <%= turbo_stream.replace "activity_load_more_frame" do %>
-  <%= render "boards/activity_load_more", board: @board, has_more: @has_more, next_page: @next_page %>
+  <%= render "boards/activity_load_more", board: @board, has_more: @has_more, next_page: @next_page, comments_only: @comments_only %>
 <% end %>

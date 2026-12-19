@@ -650,6 +650,31 @@ class BoardsControllerTest < ActionDispatch::IntegrationTest
     assert_match "commented on", response.body
   end
 
+  # Trello's board activity switch: All / Comments.
+  test "activity feed with filter=comments shows only comments, and Load more keeps it" do
+    list = @board.lists.create!(name: "Feed List", position: 1)
+    card = list.cards.create!(title: "Commented Card")
+    Activity.create!(user: @user, card: card, action: "created")
+    card.comments.create!(user: @user, content: "A comment worth seeing")
+
+    get activity_board_url(@board, filter: "comments")
+
+    assert_response :success
+    assert_match "A comment worth seeing", response.body
+    assert_no_match "created this card", response.body
+    assert_select "a[aria-current=page]", text: "Comments"
+  end
+
+  test "Load more on the comments view asks for more comments" do
+    list = @board.lists.create!(name: "Feed List", position: 1)
+    card = list.cards.create!(title: "Chatty")
+    51.times { |i| card.comments.create!(user: @user, content: "c#{i}") }
+
+    get activity_board_url(@board, filter: "comments")
+
+    assert_select "a#activity_load_more[href*='filter=comments']"
+  end
+
   test "activity feed excludes a comment on another board's card" do
     list = @board.lists.create!(name: "Feed List", position: 1)
     list.cards.create!(title: "Mine Card").comments.create!(user: @user, content: "Local comment body")

@@ -17,12 +17,21 @@
           Activity
         </h1>
       </div>
+      <%# Trello's All / Comments switch. %>
+      <nav class="flex gap-1 bg-surface-200 rounded-lg p-1" aria-label="Show">
+        <% [["All", nil], ["Comments", "comments"]].each do |text, filter| %>
+          <% current = (filter == "comments") == @comments_only %>
+          <%= link_to text, activity_board_path(@board, filter: filter),
+              "aria-current": (current ? "page" : nil),
+              class: "px-3 py-1 rounded text-sm font-medium #{current ? "bg-surface-0 text-ink-700 shadow-sm" : "text-ink-500 hover:text-ink-700"} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
+        <% end %>
+      </nav>
     </div>
 
     <% if @feed.empty? %>
       <div class="bg-surface-0 rounded-lg shadow-sm border border-line text-center py-12">
         <i class="fa-solid fa-clock-rotate-left text-5xl text-ink-300 mb-4" aria-hidden="true"></i>
-        <p class="text-ink-500">No activity yet.</p>
+        <p class="text-ink-500"><%= @comments_only ? "No comments yet." : "No activity yet." %></p>
         <p class="text-sm text-ink-300 mt-1">Actions taken on this board's cards will show up here.</p>
       </div>
     <% else %>
@@ -35,7 +44,7 @@
 
       <%# Replaced (not appended) on each page, so it updates itself and
           disappears once the history runs out. %>
-      <%= render "boards/activity_load_more", board: @board, has_more: @has_more, next_page: @next_page %>
+      <%= render "boards/activity_load_more", board: @board, has_more: @has_more, next_page: @next_page, comments_only: @comments_only %>
     <% end %>
 
   </div>
