@@ -804,12 +804,17 @@ class CardsController < ApplicationController
     text = title.to_s
     token = ->(prefix, word) { /(?:\A|\s)#{Regexp.escape(prefix)}#{Regexp.escape(word)}(?=\s|\z)/i }
 
-    members = board.active_members.select { |user| user.name.present? && text.match?(token.call("@", user.name)) }
-    labels = board.labels.select { |label| text.match?(token.call("#", label.name.presence || label.color)) }
-
     stripped = text.dup
-    members.each { |user| stripped.gsub!(token.call("@", user.name), " ") }
-    labels.each { |label| stripped.gsub!(token.call("#", label.name.presence || label.color), " ") }
+    # Longest names first, each match removed before the next is tried: when
+    # one name starts another ("Al" / "Al Smith"), "@Al Smith" must not also
+    # count as "@Al" (it is followed by a space).
+    take = lambda do |candidates, prefix, &name_of|
+      candidates.select { |c| name_of.call(c).present? }
+                .sort_by { |c| -name_of.call(c).length }
+                .select { |c| stripped.gsub!(token.call(prefix, name_of.call(c)), " ") }
+    end
+    members = take.call(board.active_members.to_a, "@", &:name)
+    labels = take.call(board.labels.to_a, "#") { |label| label.name.presence || label.color }
     stripped = stripped.squish
 
     [stripped.presence || text, members, labels]
