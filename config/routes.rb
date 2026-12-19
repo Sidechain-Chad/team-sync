@@ -1,4 +1,8 @@
 Rails.application.routes.draw do
+  # Trello's comment reactions (toggle one emoji for the signed-in user).
+  resources :comments, only: [] do
+    resources :reactions, only: [:create], controller: "comment_reactions"
+  end
   # 1. Standard Devise routes for Users
   devise_for :users
 

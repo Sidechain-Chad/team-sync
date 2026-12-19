@@ -15,6 +15,7 @@ class User < ApplicationRecord
   has_many :board_watchers,  dependent: :destroy   # current state, like card_watchers
   has_many :list_watchers,   dependent: :destroy   # same, for Trello's list Watch
   has_many :card_links,      dependent: :nullify   # links they attached stay on the card
+  has_many :comment_reactions, dependent: :destroy
   has_many :notifications, foreign_key: :recipient_id, dependent: :destroy
 
   has_many :shared_boards,    through: :board_users, source: :board

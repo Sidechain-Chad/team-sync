@@ -37,7 +37,10 @@ class FrameReplaceTargetsTest < ActiveSupport::TestCase
       "cards/_modal_title or cards/_tile_title partial; both partials declare their frame.",
     "app/controllers/comments_controller.rb" =>
       "update's broadcast_replace_to / turbo_stream.replace(@comment) target dom_id(comment), " \
-      "the comment's outer <div>, not a frame; comments/_comment re-renders that div whole."
+      "the comment's outer <div>, not a frame; comments/_comment re-renders that div whole.",
+    "app/controllers/comment_reactions_controller.rb" =>
+      "turbo_stream.replace(comment) targets dom_id(comment), the comment's outer <div>, " \
+      "not a frame; comments/_comment re-renders that div whole (same as comments_controller)."
   }.freeze
 
   # --- shape helpers ---------------------------------------------------------

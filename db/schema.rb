@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_19_072548) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_19_072935) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -184,6 +184,17 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_19_072548) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["card_id"], name: "index_checklists_on_card_id"
+  end
+
+  create_table "comment_reactions", force: :cascade do |t|
+    t.bigint "comment_id", null: false
+    t.bigint "user_id", null: false
+    t.string "emoji", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["comment_id", "user_id", "emoji"], name: "index_comment_reactions_on_comment_id_and_user_id_and_emoji", unique: true
+    t.index ["comment_id"], name: "index_comment_reactions_on_comment_id"
+    t.index ["user_id"], name: "index_comment_reactions_on_user_id"
   end
 
   create_table "comments", force: :cascade do |t|
@@ -401,6 +412,8 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_19_072548) do
   add_foreign_key "cards", "users", column: "assignee_id"
   add_foreign_key "checklist_items", "checklists"
   add_foreign_key "checklists", "cards"
+  add_foreign_key "comment_reactions", "comments"
+  add_foreign_key "comment_reactions", "users"
   add_foreign_key "comments", "cards"
   add_foreign_key "comments", "users"
   add_foreign_key "labels", "boards"

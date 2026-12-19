@@ -14,6 +14,10 @@ Type `@` followed by a few letters of a board member's name, and a list of match
 
 Only board members show up in the mention list. You can't mention someone who isn't on the board the card belongs to.
 
+
+## React to a comment
+
+Hover a comment and click the smiley to add a reaction: 👍 ❤️ 😂 🎉 😮 😢 👀 or ✅. Reactions show under the comment with a count; hover one to see who reacted. Your own are highlighted, and clicking one takes it back (or adds yours, if someone else's). Everyone viewing the card sees reactions straight away.
 ## Reply to a comment
 
 Under someone else's comment, click **Reply**. The comment box starts with an @mention of them, so they're notified when you send it.
