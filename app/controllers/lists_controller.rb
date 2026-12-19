@@ -103,7 +103,7 @@ class ListsController < ApplicationController
 
     respond_to do |format|
       format.turbo_stream { render turbo_stream: turbo_stream.remove(@list) }
-      format.html { redirect_to board_path(@list.board) }
+      format.html { redirect_to board_path(@list.board), status: :see_other }
     end
   end
 
@@ -114,7 +114,8 @@ class ListsController < ApplicationController
     @list.unarchive!
     broadcast_list_insert(@list.reload)
 
-    redirect_to params[:from_archive].present? ? archive_board_path(@list.board, tab: "lists") : board_path(@list.board)
+    redirect_to (params[:from_archive].present? ? archive_board_path(@list.board, tab: "lists") : board_path(@list.board)),
+                status: :see_other
   end
 
   def destroy
@@ -204,7 +205,7 @@ class ListsController < ApplicationController
 
     respond_to do |format|
       format.turbo_stream { head :no_content }
-      format.html { redirect_to board_path(@list.board) }
+      format.html { redirect_to board_path(@list.board), status: :see_other }
     end
   end
 

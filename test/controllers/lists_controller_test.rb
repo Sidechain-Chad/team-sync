@@ -469,6 +469,9 @@ class ListsControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes @board.reload.lists, @list
 
     patch unarchive_list_url(@list, from_archive: true)
+    # 303, not 302: after a PATCH the follow-up must be a GET, or a client
+    # that keeps the method re-sends PATCH to the page (seen in live QA).
+    assert_response :see_other
     assert_redirected_to archive_board_path(@board, tab: "lists")
     assert_not @list.reload.archived?
   end
