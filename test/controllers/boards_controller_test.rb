@@ -650,6 +650,32 @@ class BoardsControllerTest < ActionDispatch::IntegrationTest
     assert_match "commented on", response.body
   end
 
+  # Review finding: Board#lists leaves archived lists out, so scoping these
+  # two pages through it hid an archived card whose list was later archived
+  # (it couldn't be seen, restored or deleted) and dropped its history.
+  test "Archived items still lists an archived card whose list is archived too" do
+    list = @board.lists.create!(name: "Shelved", position: 1)
+    card = list.cards.create!(title: "Archived before its list")
+    card.update!(archived_at: Time.current)
+    list.archive!
+
+    get archive_board_url(@board)
+
+    assert_response :success
+    assert_match "Archived before its list", response.body
+  end
+
+  test "board activity keeps the history of cards in an archived list" do
+    list = @board.lists.create!(name: "Shelved", position: 1)
+    card = list.cards.create!(title: "Old work")
+    Activity.create!(user: @user, card: card, action: "created")
+    list.archive!
+
+    get activity_board_url(@board)
+
+    assert_match "Old work", response.body
+  end
+
   # Trello's board activity switch: All / Comments.
   test "activity feed with filter=comments shows only comments, and Load more keeps it" do
     list = @board.lists.create!(name: "Feed List", position: 1)

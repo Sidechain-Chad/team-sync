@@ -43,7 +43,9 @@ class BoardsController < ApplicationController
   def archive
     # All archived cards on this board, newest first.
     @archived_cards = Card.archived
-                          .where(list_id: @board.lists.select(:id))
+                          # every_list: an archived card stays here even after
+                          # its list is archived (Board#lists leaves those out).
+                          .where(list_id: @board.every_list.select(:id))
                           .includes(:list, :labels, :members)
                           .order(updated_at: :desc)
 
@@ -95,7 +97,8 @@ class BoardsController < ApplicationController
     offset = (@page - 1) * FEED_LIMIT
     depth  = offset + FEED_LIMIT
 
-    card_ids = Card.where(list_id: @board.lists.select(:id)).select(:id)
+    # every_list: history of cards in archived lists stays in the feed.
+    card_ids = Card.where(list_id: @board.every_list.select(:id)).select(:id)
     # Trello's All / Comments switch.
     @comments_only = params[:filter] == "comments"
 
