@@ -825,7 +825,7 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   # card.subscribers (members ∪ card watchers ∪ board watchers): a brand-new
   # card has no members or card watchers of its own, so notifying every board
   # MEMBER on every card created would be the spam Trello deliberately avoids.
-  # Board watching is deliberately the only way in to this audience.
+  # Watching is the only way in: the board, or the list the card lands on.
 
   def board_watcher_on(board, email:)
     watcher = User.create!(email: email, password: "password")
@@ -856,6 +856,41 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     end
 
     assert_equal [watcher], Notification.where(action: "cards_created").map(&:recipient)
+  end
+
+  # Review finding: watching a list (Trello's list Watch) is mostly about
+  # hearing of new cards on it, but only board watchers were told.
+  def list_watcher_on(list, email:)
+    watcher = User.create!(email: email, password: "password")
+    list.board.board_users.create!(user: watcher)
+    ListWatcher.create!(list: list, user: watcher)
+    watcher
+  end
+
+  test "create notifies the list's watchers" do
+    watcher = list_watcher_on(@list_three, email: "list-watch-created@example.com")
+
+    post list_cards_url(@list_three), params: { card: { title: "Watched list card" } }, as: :turbo_stream
+
+    assert_equal [watcher], Notification.where(action: "cards_created").map(&:recipient)
+  end
+
+  test "someone watching both the list and its board is told once" do
+    watcher = list_watcher_on(@list_three, email: "list-and-board-watch@example.com")
+    BoardWatcher.create!(board: @board_one, user: watcher)
+
+    post list_cards_url(@list_three), params: { card: { title: "Once only" } }, as: :turbo_stream
+
+    assert_equal [watcher], Notification.where(action: "cards_created").map(&:recipient)
+  end
+
+  test "watching another list is not enough" do
+    other = @board_one.lists.create!(name: "Elsewhere")
+    list_watcher_on(other, email: "other-list-watch@example.com")
+
+    assert_no_difference -> { Notification.where(action: "cards_created").count } do
+      post list_cards_url(@list_three), params: { card: { title: "Not for them" } }, as: :turbo_stream
+    end
   end
 
   test "creating a card never notifies its own creator" do

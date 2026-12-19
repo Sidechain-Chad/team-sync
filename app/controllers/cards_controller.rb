@@ -933,8 +933,9 @@ class CardsController < ApplicationController
   # exactly the spam Trello avoids by not having this be a thing at all.
   # Board watching is deliberately the only way in to this audience.
   # `deliver` already skips the actor.
+  # Watchers of the board or of this list (Trello's list Watch), each once.
   def notify_card_created(card, list)
-    list.board.watchers.each do |watcher|
+    (list.watchers.to_a | list.board.watchers.to_a).each do |watcher|
       Notification.deliver(recipient: watcher, actor: current_user, notifiable: card, action: "cards_created")
     end
   end

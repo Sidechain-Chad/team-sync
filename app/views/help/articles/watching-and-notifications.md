@@ -16,7 +16,7 @@ Open the board menu and choose **Watch board**. Watching a board notifies you wh
 
 ## Watch a list
 
-Open a list's **List actions** menu (`⋯`) and choose **Watch**. You're then notified about every card in that list, as if you watched each one, until you choose **Watching** again to stop.
+Open a list's **List actions** menu (`⋯`) and choose **Watch**. You're then notified when a card is added to it, and about every card in it as if you watched each one, until you choose **Watching** again to stop.
 
 ## What you get notified about
 
