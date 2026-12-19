@@ -3,7 +3,7 @@ class CardsController < ApplicationController
   include BoardPage
 
   before_action :authenticate_user!
-  before_action :set_card, only: [:show, :edit, :update, :destroy, :move, :copy, :edit_description, :update_description, :edit_title, :update_title, :archive, :unarchive, :toggle_complete, :toggle_watch, :quick_edit, :cover]
+  before_action :set_card, only: [:show, :edit, :update, :destroy, :move, :copy, :edit_description, :update_description, :edit_title, :update_title, :archive, :unarchive, :toggle_complete, :toggle_watch, :quick_edit, :cover, :toggle_template]
 
   def show
     # Eager-load everything the card modal needs
@@ -46,6 +46,15 @@ class CardsController < ApplicationController
       @card.update!(cover_color: params[:color], cover_removed: false)
     end
 
+    broadcast_card_update
+    reload_card_for_modal!
+    render turbo_stream: turbo_stream.replace("modal", template: "cards/show")
+  end
+
+  # Trello's Make template / Remove template (card actions menu). A template
+  # is badged on its tile and offered by each list's Create from template.
+  def toggle_template
+    @card.update!(template: !@card.template?)
     broadcast_card_update
     reload_card_for_modal!
     render turbo_stream: turbo_stream.replace("modal", template: "cards/show")
@@ -410,7 +419,9 @@ class CardsController < ApplicationController
       format.turbo_stream do
         # A keyboard paste (Ctrl/Cmd+V over a list) shouldn't open the copy;
         # its tile arrives by the broadcast above.
-        next head(:ok) if params[:quiet].present?
+        # An empty stream (not a bare head) so a form submission (Create from
+        # template) is answered with a stream Turbo can apply.
+        next render(turbo_stream: "") if params[:quiet].present?
 
         render turbo_stream: turbo_stream.replace("modal", template: "cards/show")
       end

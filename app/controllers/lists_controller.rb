@@ -165,6 +165,13 @@ class ListsController < ApplicationController
 
   # The target picker for move_all_cards, loaded lazily into the list menu
   # (so the board page doesn't query every list's siblings up front).
+  # Trello's Create from template: the board's open template cards, lazily
+  # loaded into the list's add-card area.
+  def templates
+    @list = current_user.all_lists.find(params[:id])
+    @templates = Card.active.where(template: true, list_id: @list.board.lists.select(:id)).order(:title)
+  end
+
   # Positions for the list menu's "Move list" (lazy frame).
   def move_position
     @list = current_user.all_lists.find(params[:id])

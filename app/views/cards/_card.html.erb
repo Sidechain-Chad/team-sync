@@ -121,6 +121,13 @@
     <%# ============ CARD BODY ============ %>
     <div class="p-3">
 
+      <%# Trello marks a template card on its tile. %>
+      <% if card.template? %>
+        <div data-template-badge class="inline-flex items-center gap-1 mb-2 text-[11px] font-semibold text-ink-500 bg-surface-100 border border-line rounded px-1.5 py-0.5">
+          <i class="fa-regular fa-clone" aria-hidden="true"></i> Template
+        </div>
+      <% end %>
+
       <%# Labels + due (separate link) %>
       <% if card.labels.any? || card.due_date.present? %>
         <%= link_to card_path(card),

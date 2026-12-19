@@ -145,6 +145,12 @@
                   <i class="fa-solid fa-share-nodes w-4 text-center" aria-hidden="true"></i> Share
                 </button>
 
+                <%# Trello's Make template / Remove template. %>
+                <%= button_to toggle_template_card_path(@card), method: :patch,
+                    class: "w-full text-left bg-surface-0 hover:bg-surface-200 text-ink-700 px-4 py-2.5 text-sm font-medium transition flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-inset" do %>
+                  <i class="fa-regular fa-clone w-4 text-center" aria-hidden="true"></i> <%= @card.template? ? "Remove template" : "Make template" %>
+                <% end %>
+
                 <%# Trello: archiving from the card keeps it open, showing the
                     archived banner (CardsController#archive's from_modal
                     branch re-renders this modal). No confirm: archiving is
@@ -284,6 +290,18 @@
               <div class="flex items-center gap-3 rounded-md bg-warn-100 text-warn-700 px-4 py-3 text-sm font-semibold">
                 <i class="fa-solid fa-box-archive" aria-hidden="true"></i>
                 <span>This card is in an archived list.</span>
+              </div>
+            <% end %>
+
+            <%# Trello's template banner, with a way to use the template. %>
+            <% if @card.template? %>
+              <div class="flex flex-wrap items-center gap-3 rounded-md bg-surface-100 border border-line text-ink-700 px-4 py-3 text-sm font-semibold">
+                <i class="fa-regular fa-clone" aria-hidden="true"></i>
+                <span class="flex-1">This is a Template card.</span>
+                <button type="button" data-action="modal#pick" data-modal-picker-param="copy"
+                        class="text-sm font-medium bg-brand-600 hover:bg-brand-700 text-white px-3 py-1.5 rounded cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1">
+                  Create card from template
+                </button>
               </div>
             <% end %>
 

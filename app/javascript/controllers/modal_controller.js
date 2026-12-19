@@ -35,8 +35,18 @@ export default class extends Controller {
   // Trello's quick editor buttons do.
   openRequestedPicker() {
     const picker = this.hasDialogTarget && this.dialogTarget.dataset.openPicker
-    if (!picker) return
+    if (picker) this.openPicker(picker)
+  }
 
+  // A button inside the card (the template banner's "Create card from
+  // template") opening one of the same popovers.
+  pick(event) {
+    event.preventDefault()
+    event.stopPropagation() // or the window click that hides dropdowns closes it again
+    this.openPicker(event.params.picker)
+  }
+
+  openPicker(picker) {
     const dialog = this.dialogTarget
     const click = (selector) => dialog.querySelector(selector)?.click()
     requestAnimationFrame(() => {
