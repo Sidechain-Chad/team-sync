@@ -27,6 +27,18 @@ class BoardUsersControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to edit_board_url(@board)
   end
 
+  test "removing a member stops their notifications through list watching" do
+    member = users(:two)
+    membership = @board.board_users.create!(user: member)
+    list = lists(:one)
+    ListWatcher.create!(list: list, user: member)
+
+    delete board_board_user_url(@board, membership)
+
+    post list_cards_url(list), params: { card: { title: "After they left" } }, as: :turbo_stream
+    assert_not Notification.exists?(recipient: member, action: "cards_created")
+  end
+
   test "a shared member cannot add other members" do
     member = User.create!(email: "member@example.com", password: "password")
     @board.board_users.create!(user: member)
