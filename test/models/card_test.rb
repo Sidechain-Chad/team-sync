@@ -104,10 +104,31 @@ class CardTest < ActiveSupport::TestCase
     assert_not_includes Card.due_reminder_pending, card
   end
 
-  test "an at-due-time reminder catches a card that fell due since the last hourly scan" do
+  test "an at-due-time reminder catches a card that fell due since the last scan" do
     card = cards(:one)
-    card.update!(due_date: 20.minutes.ago, due_reminder_minutes: 0)
+    card.update!(due_date: 3.minutes.ago, due_reminder_minutes: 0)
     assert_includes Card.due_reminder_pending, card
+  end
+
+  # Review finding: with an hourly scan and a [now, now + reminder] window, a
+  # 5-minute reminder was only sent if the card fell due within 5 minutes of a
+  # scan. The reminder is due once its time has come, and the scan runs often
+  # enough (config/recurring.yml) to send it on time.
+  test "a 5-minutes-before reminder is pending once its time has come" do
+    card = cards(:one)
+    card.update!(due_date: 3.minutes.from_now, due_reminder_minutes: 5)
+    assert_includes Card.due_reminder_pending, card
+  end
+
+  test "a reminder whose card fell due a while ago is not sent late" do
+    card = cards(:one)
+    card.update!(due_date: 30.minutes.ago, due_reminder_minutes: 5)
+    assert_not_includes Card.due_reminder_pending, card
+  end
+
+  test "the due-soon scan runs often enough for the shortest reminder" do
+    schedule = YAML.load_file(Rails.root.join("config/recurring.yml")).dig("production", "due_soon_scan", "schedule")
+    assert_equal "every 5 minutes", schedule
   end
 
   test "changing the reminder makes the card eligible again" do

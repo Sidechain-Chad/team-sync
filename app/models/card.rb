@@ -103,9 +103,10 @@ class Card < ApplicationRecord
 
   validates :due_reminder_minutes, inclusion: { in: DUE_REMINDER_OPTIONS.keys }, allow_nil: true
 
-  # Due within the card's reminder window and not yet reminded. "At time of
-  # due date" also catches cards that fell due within the last hour, since the
-  # scan runs hourly and would otherwise always miss them.
+  # Due within the card's reminder window and not yet reminded. The scan runs
+  # every 5 minutes (config/recurring.yml), so each window is caught on time.
+  # "At time of due date" also catches cards that fell due within the last
+  # hour, so a delayed or skipped run doesn't lose them.
   scope :due_reminder_pending, -> {
     now = Time.current
     window = "COALESCE(cards.due_reminder_minutes, #{DEFAULT_DUE_REMINDER}) * INTERVAL '1 minute'"

@@ -13,6 +13,10 @@ production:
   clear_solid_queue_finished_jobs:
     command: "SolidQueue::Job.clear_finished_in_batches(sleep_between_batches: 0.3)"
     schedule: every hour at minute 12
+  # Every 5 minutes, not hourly: a card's reminder can be as short as
+  # "5 minutes before" (Card::DUE_REMINDER_OPTIONS), and an hourly scan only
+  # caught those when the card fell due just after a run. Cheap: a partial
+  # index (index_cards_on_due_date_pending_reminder) serves the query.
   due_soon_scan:
     class: DueSoonScanJob
-    schedule: every hour
+    schedule: every 5 minutes
