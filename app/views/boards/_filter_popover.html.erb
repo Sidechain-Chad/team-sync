@@ -1,12 +1,15 @@
 <%# Filter cards popover — client-side only, no persistence. board_filter_controller.js
     reads these checkboxes (data-category + value) to decide which cards show. %>
+<%# Trello's due options: ranges from now, worked out in the browser
+    (board_filter_controller.js) so an open page doesn't go stale. %>
 <% due_statuses = [
-     ["overdue",  "Overdue"],
-     ["due_soon", "Due soon"],
-     ["upcoming", "Upcoming"],
-     ["complete", "Complete"],
-     ["none",     "No due date"],
+     ["none",    "No dates"],
+     ["overdue", "Overdue"],
+     ["day",     "Due in the next day"],
+     ["week",    "Due in the next week"],
+     ["month",   "Due in the next month"],
    ] %>
+<% card_statuses = [["complete", "Marked as complete"], ["incomplete", "Not marked as complete"]] %>
 
 <div class="relative inline-block"
      data-controller="dropdown"
@@ -49,6 +52,24 @@
                class="w-full text-sm border border-line rounded px-2 py-1.5 bg-surface-0 focus:outline-none focus:ring-2 focus:ring-brand-700">
         <p class="mt-1 text-xs text-ink-500">Search card titles.</p>
       </div>
+
+      <%# --- Card status (Trello) --- any card, due date or not. %>
+      <fieldset>
+        <legend class="text-[10px] font-bold text-ink-500 uppercase tracking-wider mb-2">Card status</legend>
+        <div class="space-y-1.5">
+          <% card_statuses.each do |value, label_text| %>
+            <label class="flex items-center gap-2 text-sm cursor-pointer">
+              <input type="checkbox"
+                     value="<%= value %>"
+                     data-category="status"
+                     data-board-filter-target="checkbox"
+                     data-action="change->board-filter#apply"
+                     class="rounded border-line accent-brand-600 focus:ring-2 focus:ring-brand-700">
+              <%= label_text %>
+            </label>
+          <% end %>
+        </div>
+      </fieldset>
 
       <%# --- Due status --- %>
       <fieldset>
@@ -124,6 +145,18 @@
         </div>
       </fieldset>
 
+    </div>
+
+    <%# Trello's Any match / Exact match. %>
+    <div class="px-4 py-3 border-t border-line flex items-center gap-2">
+      <label for="board_filter_match" class="text-xs font-bold text-ink-500">Match</label>
+      <select id="board_filter_match"
+              data-board-filter-target="match"
+              data-action="change->board-filter#apply"
+              class="flex-1 text-sm border border-line rounded px-2 py-1 bg-surface-0 focus:outline-none focus:ring-2 focus:ring-brand-700">
+        <option value="any">Any match</option>
+        <option value="all">Exact match</option>
+      </select>
     </div>
 
     <div class="px-4 py-3 border-t border-line">

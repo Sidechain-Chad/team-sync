@@ -34,6 +34,8 @@
        data-filter-labels="<%= card.labels.map(&:id).join(' ') %>"
        data-filter-members="<%= card.members.map(&:id).join(' ') %>"
        data-filter-due="<%= card.due_status %>"
+       data-filter-due-at="<%= card.due_date&.iso8601 %>"
+       data-filter-complete="<%= card.completed? %>"
        data-filter-title="<%= card.title.downcase %>"
        tabindex="-1">
 

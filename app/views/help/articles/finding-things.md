@@ -10,7 +10,14 @@ Click the search field in the top bar, or press `/` from anywhere on a board. Wi
 
 ## Filter a board
 
-Click **Filter cards** in a board's header, or press `f`. The **Keyword** field is focused straight away: type to show only cards whose title contains it. Below it, filters combine across three groups: due-date status, labels, and members, including an **Unassigned** option for cards with nobody on them. Checking more than one option within a group is an OR; checking options across groups, or adding a keyword, narrows further. Press `q` to toggle the cards assigned to you, and `x` to clear every filter.
+Click **Filter cards** in a board's header, or press `f`. The **Keyword** field is focused straight away: type to show only cards whose title contains it. Below it are four groups:
+
+- **Card status:** marked as complete, or not.
+- **Due date:** no dates, overdue, or due in the next day, week or month (counted from now, so the view stays right on a page left open).
+- **Labels:** including **No labels**.
+- **Members:** including **Unassigned**.
+
+With **Any match** (the default), checking several options in a group shows cards with any of them; with **Exact match**, a card needs all of them. Either way, checking options in different groups, or adding a keyword, narrows further. Press `q` to toggle the cards assigned to you, and `x` to clear every filter.
 
 Filtering only changes what's visible on screen; nothing about the cards changes. The active filters are kept in the page address, so reloading the board or sharing its link shows the same filtered view.
 
