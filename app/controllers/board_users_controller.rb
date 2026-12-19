@@ -19,7 +19,15 @@ class BoardUsersController < ApplicationController
   def destroy
     # Allow removing a member
     board_user = @board.board_users.find(params[:id])
+    card_ids = board_user.member_card_ids
     board_user.destroy
+
+    # They came off these cards (BoardUser#drop_ties_to_board): update the
+    # tiles for everyone viewing the board.
+    Card.with_board_page_includes.where(id: card_ids).find_each do |card|
+      Turbo::StreamsChannel.broadcast_replace_to(@board, target: card, partial: "cards/card", locals: { card: card })
+    end
+
     redirect_to return_path, notice: "Member removed."
   end
 

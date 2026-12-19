@@ -2,18 +2,29 @@ class BoardUser < ApplicationRecord
   belongs_to :board
   belongs_to :user
 
-  # Someone who leaves a board (or is removed) loses access to it, so their
-  # watches on it go too: otherwise board, list and card watches keep sending
-  # them notifications, card titles included. Only this board's watches;
-  # archived lists count (every_list). Runs inside the destroy's transaction.
-  after_destroy :drop_watches_on_board
+  # Someone who leaves a board (or is removed) loses access to it, so what
+  # ties them to its cards goes too: otherwise their board, list and card
+  # watches, and their card memberships, keep sending them notifications, card
+  # titles included. Like Trello, they come off the board's cards. Only this
+  # board; archived lists and cards count. Runs inside the destroy's
+  # transaction. BoardUsersController re-broadcasts the affected tiles.
+  after_destroy :drop_ties_to_board
+
+  # Cards on this board the user is a member of (what removal changes on
+  # screen). Read before the destroy.
+  def member_card_ids
+    CardMember.where(user_id: user_id, card_id: board_card_ids).pluck(:card_id)
+  end
 
   private
 
-  def drop_watches_on_board
-    lists = List.where(board_id: board_id).select(:id)
+  def board_list_ids = List.where(board_id: board_id).select(:id)
+  def board_card_ids = Card.where(list_id: board_list_ids).select(:id)
+
+  def drop_ties_to_board
     BoardWatcher.where(board_id: board_id, user_id: user_id).delete_all
-    ListWatcher.where(user_id: user_id, list_id: lists).delete_all
-    CardWatcher.where(user_id: user_id, card_id: Card.where(list_id: lists).select(:id)).delete_all
+    ListWatcher.where(user_id: user_id, list_id: board_list_ids).delete_all
+    CardWatcher.where(user_id: user_id, card_id: board_card_ids).delete_all
+    CardMember.where(user_id: user_id, card_id: board_card_ids).delete_all
   end
 end

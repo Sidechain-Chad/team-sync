@@ -43,4 +43,19 @@ class BoardUserTest < ActiveSupport::TestCase
     @membership.destroy
     assert_not_includes @card.reload.subscribers, @member
   end
+
+  # Card members get notifications too, so a removed member who was on a
+  # card kept receiving them. Like Trello, leaving a board takes you off its
+  # cards (archived ones and those on archived lists included).
+  test "removing a member takes them off the board's cards, and only this board's" do
+    archived_card = @list.cards.create!(title: "Archived card", archived_at: Time.current)
+    other_card = @other_board.lists.first.cards.create!(title: "Elsewhere")
+    [@card, archived_card, other_card].each { |c| c.members << @member }
+
+    @membership.destroy
+
+    assert_not_includes @card.reload.members, @member
+    assert_not_includes archived_card.reload.members, @member
+    assert_includes other_card.reload.members, @member
+  end
 end

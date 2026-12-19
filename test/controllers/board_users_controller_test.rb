@@ -39,6 +39,20 @@ class BoardUsersControllerTest < ActionDispatch::IntegrationTest
     assert_not Notification.exists?(recipient: member, action: "cards_created")
   end
 
+  test "removing a member takes them off cards, live, and stops card notifications" do
+    member = users(:two)
+    membership = @board.board_users.create!(user: member)
+    card = lists(:one).cards.create!(title: "They were on this")
+    card.members << member
+    stream_name = Turbo::StreamsChannel.send(:stream_name_from, @board)
+
+    broadcasts = capture_broadcasts(stream_name) { delete board_board_user_url(@board, membership) }
+
+    assert_match(/action="replace" target="#{ActionView::RecordIdentifier.dom_id(card)}"/, broadcasts.join)
+    post card_comments_url(card), params: { comment: { content: "Still there?" } }, as: :turbo_stream
+    assert_not Notification.exists?(recipient: member, action: "comment") # notifiable is the comment
+  end
+
   test "a shared member cannot add other members" do
     member = User.create!(email: "member@example.com", password: "password")
     @board.board_users.create!(user: member)

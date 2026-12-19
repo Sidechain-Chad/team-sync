@@ -12,7 +12,7 @@ This only works if that email already belongs to a TeamSync account. There's no 
 
 ## Remove a member from a board
 
-In the **Share** dialog (or the **Team Members** list on the Edit page), click **Remove** next to their name. Removing someone from a board also removes them from every card on it; it doesn't unassign them card by card first.
+In the **Share** dialog (or the **Team Members** list on the Edit page), click **Remove** next to their name. Removing someone from a board also removes them from every card on it, and stops anything they were watching on it (the board, its lists and its cards), so they get no more notifications about it.
 
 ## Add a member to a card
 
