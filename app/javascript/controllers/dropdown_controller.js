@@ -79,6 +79,15 @@ export default class extends Controller {
     this.place()
     this.startFollowing()
     this.focusField()
+    this.refreshFrames()
+  }
+
+  // Lazy frames that show board state (the list menu's Move list and Move
+  // all cards pickers) load once, then would go stale as the board changes.
+  // Tagged data-refresh-on-open, they reload each time the menu opens after
+  // their first load.
+  refreshFrames() {
+    this.menuTarget.querySelectorAll("turbo-frame[data-refresh-on-open][complete]").forEach((frame) => frame.reload())
   }
 
   // The popover header's × (cards/_popover_header): close, and hand focus

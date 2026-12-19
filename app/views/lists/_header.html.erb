@@ -139,7 +139,7 @@
               (lists#move_position), like Move all cards: no query per header. %>
           <div class="py-1 border-t border-line">
             <div class="px-4 pt-1 pb-1 text-[11px] font-bold uppercase tracking-wide text-ink-500">Move list</div>
-            <%= turbo_frame_tag dom_id(list, :move_position), src: move_position_list_path(list), loading: :lazy do %>
+            <%= turbo_frame_tag dom_id(list, :move_position), src: move_position_list_path(list), loading: :lazy, data: { refresh_on_open: true } do %>
               <p class="px-4 pb-2 text-xs text-ink-500">Loading positions…</p>
             <% end %>
           </div>
@@ -155,7 +155,7 @@
               load lazily when the menu opens (lists#move_cards). %>
           <div class="py-1 border-t border-line">
             <div class="px-4 pt-1 pb-1 text-[11px] font-bold uppercase tracking-wide text-ink-500">Move all cards in this list</div>
-            <%= turbo_frame_tag dom_id(list, :move_cards), src: move_cards_list_path(list), loading: :lazy do %>
+            <%= turbo_frame_tag dom_id(list, :move_cards), src: move_cards_list_path(list), loading: :lazy, data: { refresh_on_open: true } do %>
               <p class="px-4 pb-2 text-xs text-ink-500">Loading lists…</p>
             <% end %>
           </div>

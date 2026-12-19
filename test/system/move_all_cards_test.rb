@@ -63,3 +63,41 @@ class ListMoveMenuTest < ApplicationSystemTestCase
     end
   end
 end
+
+# Review finding: the list menu's Move list and Move all cards pickers load
+# once, so after the board changed they could offer a stale position (and
+# move the list back) or a list that no longer exists. They reload on open.
+class ListMenuPickersStayCurrentTest < ApplicationSystemTestCase
+  test "reopening the list menu shows the current position and targets" do
+    board = boards(:one)
+    first = lists(:one)
+    second = board.lists.create!(name: "Second list")
+    third = board.lists.create!(name: "Third list")
+    sign_in_as users(:one)
+    visit board_path(board)
+
+    open_menu(second)
+    assert_selector "select[aria-label='Position for this list'] option[selected]", text: "2 (current)"
+    assert_button "Third list"
+    find("body").send_keys(:escape)
+
+    # Someone else changes the board (broadcasts don't reach test browsers).
+    second.insert_at(1)
+    third.archive!
+
+    open_menu(second)
+    assert_selector "select[aria-label='Position for this list'] option[selected]", text: "1 (current)"
+    assert_no_button "Third list"
+    assert first # still on the board
+  end
+
+  private
+
+  def open_menu(list)
+    within("#header_list_#{list.id}") do
+      verified_interaction("open the list menu", effect: -> { has_selector?("select[aria-label='Position for this list']") }) do
+        find("button[aria-label='List actions']").click
+      end
+    end
+  end
+end
