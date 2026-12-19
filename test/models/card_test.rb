@@ -126,6 +126,15 @@ class CardTest < ActiveSupport::TestCase
     assert_not_includes Card.due_reminder_pending, card
   end
 
+  # Review finding: archiving a list takes its cards off the board, so they
+  # shouldn't keep sending reminders.
+  test "a card in an archived list gets no due reminder" do
+    card = cards(:one)
+    card.update!(due_date: 2.hours.from_now)
+    card.list.archive!
+    assert_not_includes Card.due_reminder_pending, card
+  end
+
   test "the due-soon scan runs often enough for the shortest reminder" do
     schedule = YAML.load_file(Rails.root.join("config/recurring.yml")).dig("production", "due_soon_scan", "schedule")
     assert_equal "every 5 minutes", schedule

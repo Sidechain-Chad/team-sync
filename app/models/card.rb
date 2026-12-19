@@ -110,7 +110,9 @@ class Card < ApplicationRecord
   scope :due_reminder_pending, -> {
     now = Time.current
     window = "COALESCE(cards.due_reminder_minutes, #{DEFAULT_DUE_REMINDER}) * INTERVAL '1 minute'"
+    # Not on an archived list either: those cards are off the board.
     active.where(completed: false, due_reminder_sent_at: nil)
+          .where(list_id: List.active.select(:id))
           .where("cards.due_reminder_minutes IS DISTINCT FROM -1")
           .where(
             "(cards.due_date >= :now AND cards.due_date <= CAST(:now AS timestamp) + #{window}) OR " \
