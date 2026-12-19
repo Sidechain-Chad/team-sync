@@ -101,6 +101,7 @@ Rails.application.routes.draw do
       patch :archive
       patch :unarchive
       get   :move_cards # the target-list picker for move_all_cards (lazy frame)
+      get   :move_position # the position picker for the menu's Move list (lazy frame)
       # Trello's list Watch: the per-user button (lazy frame) and its toggle.
       get   :watch_status
       patch :toggle_watch

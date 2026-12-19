@@ -55,6 +55,64 @@ class ListsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  # --- a move reorders the board for everyone watching it ---
+  #
+  # A replace keeps the element where it is, so re-rendering every list in
+  # place (what this used to broadcast) never reordered anything for other
+  # viewers: the move only showed up for them after a reload. The list has to
+  # be taken out and put back before its new right-hand neighbour.
+
+  test "moving a list broadcasts it into its new place for other viewers" do
+    list_two = @board.lists.create!(name: "List Two")
+    stream_name = Turbo::StreamsChannel.send(:stream_name_from, @board)
+
+    broadcasts = capture_broadcasts(stream_name) do
+      patch move_list_url(list_two), params: { list: { position: 1 } }
+    end
+
+    joined = broadcasts.join
+    assert_match(/action="remove" target="#{ActionView::RecordIdentifier.dom_id(list_two)}"/, joined)
+    assert_match(/action="before" target="#{ActionView::RecordIdentifier.dom_id(@list)}"/, joined)
+    assert joined.index('action="remove"') < joined.index('action="before"'), "remove must come first"
+  end
+
+  test "moving a list to the end puts it before the new-list form" do
+    list_two = @board.lists.create!(name: "List Two")
+    stream_name = Turbo::StreamsChannel.send(:stream_name_from, @board)
+
+    broadcasts = capture_broadcasts(stream_name) do
+      patch move_list_url(@list), params: { list: { position: 2 } }
+    end
+
+    assert_match(/action="before" target="new_list_form"/, broadcasts.join)
+  end
+
+  # Trello's list menu "Move list": a position, clamped to the board.
+  test "Move list from the menu clamps the position and returns to the board" do
+    list_two = @board.lists.create!(name: "List Two")
+
+    patch move_list_url(@list), params: { list: { position: 99 }, from_menu: true }
+    assert_redirected_to board_path(@board)
+    assert_equal [list_two, @list], @board.reload.lists.to_a
+
+    patch move_list_url(@list), params: { list: { position: 0 }, from_menu: true }
+    assert_equal [@list, list_two], @board.reload.lists.to_a
+  end
+
+  test "move_position offers every position on the board, marking the current one" do
+    @board.lists.create!(name: "List Two")
+    get move_position_list_url(@list)
+
+    assert_select "select[name='list[position]'] option", count: 2
+    assert_select "option[selected]", text: "1 (current)"
+  end
+
+  test "move_position on a list you can't see is a 404" do
+    get board_path(@board) # the session survives only a successful request
+    get move_position_list_url(lists(:two))
+    assert_response :not_found
+  end
+
   # --- broadcast-list-create: new lists appear live for every board viewer ---
 
   test "create broadcasts the new list to the board's stream exactly once" do

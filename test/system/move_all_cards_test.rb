@@ -39,3 +39,27 @@ class ListWatchMenuTest < ApplicationSystemTestCase
     assert list.reload.watched_by?(users(:one))
   end
 end
+
+# Trello's list menu Move list: pick a position on the board.
+class ListMoveMenuTest < ApplicationSystemTestCase
+  test "Move list puts the list at the chosen position" do
+    board = boards(:one)
+    first = lists(:one)
+    second = board.lists.create!(name: "Second list")
+    sign_in_as users(:one)
+    visit board_path(board)
+
+    within("#header_list_#{second.id}") do
+      find("button[aria-label='List actions']").click
+      find("select[aria-label='Position for this list']").select("1")
+      click_button "Move"
+    end
+
+    assert_eventually(message: "list never moved") { board.reload.lists.first == second }
+    # The page re-renders after the redirect: wait for the new order.
+    assert_eventually(message: "board never showed the new order") do
+      page.evaluate_script("[...document.querySelectorAll('#board_lists > [id^=\"list_\"]')].map(e => e.id)").first(2) ==
+        ["list_#{second.id}", "list_#{first.id}"]
+    end
+  end
+end

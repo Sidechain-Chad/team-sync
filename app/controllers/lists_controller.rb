@@ -130,26 +130,20 @@ class ListsController < ApplicationController
     end
   end
 
+  # Drag (list_sort_controller) and Trello's list menu "Move list" (from_menu).
+  # The position is clamped to the board's lists.
   def move
     @list = current_user.all_lists.find(params[:id])
-    @list.insert_at(list_params[:position].to_i)
-
-    # Broadcast new ordering to everyone viewing the board so other
-    # users see the reorder without a refresh. Every list re-renders every
-    # one of its cards (lists/list -> cards/card), so this needs the same
-    # eager-loading as boards#show or it's an N+1 across the whole board.
     board = @list.board
-    lists = board.lists.includes(active_cards: Card::BOARD_PAGE_INCLUDES)
-    lists.each do |list|
-      Turbo::StreamsChannel.broadcast_replace_to(
-        board,
-        target: helpers.dom_id(list),
-        partial: "lists/list",
-        locals: { list: list }
-      )
-    end
+    @list.insert_at(list_params[:position].to_i.clamp(1, board.lists.count))
 
-    head :ok
+    broadcast_list_reposition(@list.reload)
+
+    if params[:from_menu].present?
+      redirect_to board_path(board), status: :see_other
+    else
+      head :ok
+    end
   end
 
   # "Archive all cards" (list ⋯ menu). Archives every ACTIVE card in the list
@@ -171,6 +165,12 @@ class ListsController < ApplicationController
 
   # The target picker for move_all_cards, loaded lazily into the list menu
   # (so the board page doesn't query every list's siblings up front).
+  # Positions for the list menu's "Move list" (lazy frame).
+  def move_position
+    @list = current_user.all_lists.find(params[:id])
+    @list_count = @list.board.lists.count
+  end
+
   def move_cards
     @list = current_user.all_lists.find(params[:id])
     @targets = @list.board.lists.where.not(id: @list.id).order(:position)
@@ -336,6 +336,21 @@ class ListsController < ApplicationController
   # are both siblings of the list columns INSIDE #board_lists (see
   # boards/show.html.erb), so appending to the container would land the new
   # list after those affordances instead of before them.
+  # A replace keeps an element where it is, so a reorder has to take the list
+  # out and put it back before its new right-hand neighbour (or before the
+  # new-list form when it's now last). Only the moved list re-renders. The
+  # actor gets this too; their drag already put it there, so it lands in place.
+  def broadcast_list_reposition(list)
+    successor = list.board.lists.where("position > ?", list.position).first
+    Turbo::StreamsChannel.broadcast_remove_to(list.board, target: helpers.dom_id(list))
+    Turbo::StreamsChannel.broadcast_before_to(
+      list.board,
+      target: successor ? helpers.dom_id(successor) : "new_list_form",
+      partial: "lists/list",
+      locals: { list: list_with_cards_preloaded(list) }
+    )
+  end
+
   def broadcast_list_insert(list)
     Turbo::StreamsChannel.broadcast_before_to(
       list.board,
