@@ -8,6 +8,8 @@ position: 4
 
 Open the card and click **Checklist** in the quick-add row near the title. Give it a name and save. A card can hold more than one checklist; there's no limit on how many.
 
+To reuse a checklist you already have, pick it under **Copy items from…** in the same popover. The list shows every checklist on the board, grouped by card; the new checklist gets copies of its items, all unchecked.
+
 ## Add items
 
 Each checklist has its own **Add item** field at the bottom. Type an item and press Enter to add it and immediately start the next one.

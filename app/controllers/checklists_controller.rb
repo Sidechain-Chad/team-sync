@@ -5,8 +5,20 @@ class ChecklistsController < ApplicationController
   before_action :set_card
 
   def create
+    # Trello's "Copy items from…": the source must be a checklist you can see
+    # (all_checklists, so another tenant's is a 404) AND on this card's board.
+    source = if params[:copy_from_id].present?
+      current_user.all_checklists
+                  .joins(card: :list).where(lists: { board_id: @card.list.board_id })
+                  .find(params[:copy_from_id])
+    end
+
     @checklist = @card.checklists.new(checklist_params)
-    if @checklist.save
+    saved = Checklist.transaction do
+      @checklist.save && (source.nil? || copy_items(source, @checklist)) or raise ActiveRecord::Rollback
+      true
+    end
+    if saved
       @card.log_activity(current_user, "added_checklist", @checklist.title)
 
       # The tile's checklist progress badge appears the moment a card has any
@@ -117,6 +129,12 @@ class ChecklistsController < ApplicationController
 
   def set_card
     @card = current_user.all_cards.find(params[:card_id])
+  end
+
+  # Copied items start unchecked, in the source's order.
+  def copy_items(source, checklist)
+    source.checklist_items.each { |item| checklist.checklist_items.create!(content: item.content) }
+    true
   end
 
   def checklist_params

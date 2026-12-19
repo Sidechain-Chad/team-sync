@@ -382,6 +382,19 @@
                       <%= f.label :title, "Title", class: "block text-xs font-bold text-ink-700 mb-1" %>
                       <%= f.text_field :title, value: "Checklist", class: "w-full text-sm border-line rounded focus:ring-brand-700 focus:border-brand-700", data: { dropdown_focus: true } %>
                     </div>
+                    <%# Trello's "Copy items from…": any checklist on this board. %>
+                    <% board_checklists = Checklist.joins(card: :list)
+                                                   .where(lists: { board_id: @card.list.board_id, archived_at: nil }, cards: { archived_at: nil })
+                                                   .includes(:card).order("cards.title", :position) %>
+                    <% if board_checklists.any? %>
+                      <div>
+                        <%= label_tag :copy_from_id, "Copy items from…", class: "block text-xs font-bold text-ink-700 mb-1" %>
+                        <%= select_tag :copy_from_id,
+                            grouped_options_for_select(board_checklists.group_by { |c| c.card.title }.transform_values { |cls| cls.map { |c| [c.title, c.id] } }),
+                            include_blank: "(none)",
+                            class: "w-full text-sm border border-line rounded px-2 py-1.5 bg-surface-0 focus:outline-none focus:ring-2 focus:ring-brand-700" %>
+                      </div>
+                    <% end %>
                     <%= f.submit "Add", class: "w-full bg-brand-600 hover:bg-brand-700 text-white font-medium py-1.5 rounded text-sm cursor-pointer shadow-sm transition-colors" %>
                   <% end %>
                 </div>
