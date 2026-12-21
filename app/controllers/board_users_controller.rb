@@ -24,9 +24,7 @@ class BoardUsersController < ApplicationController
 
     # They came off these cards (BoardUser#drop_ties_to_board): update the
     # tiles for everyone viewing the board.
-    Card.with_board_page_includes.where(id: card_ids).find_each do |card|
-      Turbo::StreamsChannel.broadcast_replace_to(@board, target: card, partial: "cards/card", locals: { card: card })
-    end
+    BoardUser.broadcast_card_tiles(@board, card_ids)
 
     redirect_to return_path, notice: "Member removed."
   end

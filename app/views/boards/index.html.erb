@@ -1,42 +1,39 @@
+<%# The boards home page, held to Trello's (trello.com/u/<you>/boards): no page
+    title bar or New Board button (Create is in the top nav, and the Create new
+    board tile ends the boards), then Starred boards, Recently viewed, your
+    boards and Guest Workspaces, all as the same tiles, then
+    View all closed boards. %>
 <div class="canvas-golden min-h-screen">
   <div class="flex gap-8 px-4 py-10">
 
     <%= render "sidebar", starred_boards: @starred_boards %>
 
     <div class="max-w-5xl mx-auto flex-1 min-w-0">
-
-      <div class="flex justify-between items-center mb-8">
-        <h1 class="font-display text-3xl font-bold text-ink-700">My Workspaces</h1>
-        <%# Trello: creating a board is a popover, not a page. %>
-        <div class="relative" data-controller="dropdown" data-action="click@document->dropdown#hide">
-          <button type="button" data-dropdown-target="trigger" data-action="click->dropdown#toggle"
-                  aria-haspopup="true" aria-expanded="false"
-                  class="bg-brand-600 text-white px-4 py-2 rounded-md hover:bg-brand-700 font-medium transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2">
-            New Board
-          </button>
-          <%= render "boards/create_popover_menu", prefix: "create_board_header", align: "right" %>
-        </div>
-      </div>
+      <h1 class="sr-only">Boards</h1>
 
       <% if @owned_boards.empty? && @shared_boards.empty? %>
-        <p class="text-ink-500 mb-6">You don't have any boards yet — create your first one below to get started.</p>
+        <p class="text-ink-500 mb-6">You don't have any boards yet. Create your first one below to get started.</p>
       <% end %>
-
-      <%= render "recently_viewed", recent_boards: @recent_boards %>
 
       <%= render "starred_section", starred_boards: @starred_boards %>
 
-      <div class="mb-10">
+      <%= render "recently_viewed", recent_boards: @recent_boards %>
+
+      <div class="mb-10" data-home-section="owned">
         <h2 class="flex items-center gap-2 text-lg font-semibold text-ink-700 mb-4 border-b border-line pb-2">
-          <i class="fa-solid fa-user text-ink-300"></i> Created by me
+          <i class="fa-solid fa-user text-ink-300" aria-hidden="true"></i> Created by me
         </h2>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
+        <div class="<%= board_tile_grid_classes %>" data-board-grid>
+          <% @owned_boards.each do |board| %>
+            <%= render "board_card", board: board %>
+          <% end %>
 
+          <%# Trello ends the boards with this tile. %>
           <div class="relative" data-controller="dropdown" data-action="click@document->dropdown#hide">
             <button type="button" data-dropdown-target="trigger" data-action="click->dropdown#toggle"
                     aria-haspopup="true" aria-expanded="false"
-                    class="group w-full h-40 border-2 border-dashed border-line rounded-lg flex flex-col items-center justify-center hover:border-brand-700 hover:bg-brand-100 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2">
+                    class="group w-full h-full min-h-[8.5rem] border-2 border-dashed border-line rounded-lg flex flex-col items-center justify-center hover:border-brand-700 hover:bg-brand-100 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2">
               <span class="h-10 w-10 rounded-full bg-surface-200 group-hover:bg-brand-100 flex items-center justify-center mb-2 transition">
                 <i class="fa-solid fa-plus text-ink-300 group-hover:text-brand-fg" aria-hidden="true"></i>
               </span>
@@ -44,19 +41,15 @@
             </button>
             <%= render "boards/create_popover_menu", prefix: "create_board_tile", align: "left" %>
           </div>
-
-          <% @owned_boards.each do |board| %>
-            <%= render "board_card", board: board %>
-          <% end %>
         </div>
       </div>
 
       <% if @shared_boards.present? %>
-        <div>
+        <div class="mb-10" data-home-section="shared">
           <h2 class="flex items-center gap-2 text-lg font-semibold text-ink-700 mb-4 border-b border-line pb-2">
-            <i class="fa-solid fa-users text-ink-300"></i> Guest Workspaces
+            <i class="fa-solid fa-users text-ink-300" aria-hidden="true"></i> Guest Workspaces
           </h2>
-          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
+          <div class="<%= board_tile_grid_classes %>" data-board-grid>
             <% @shared_boards.each do |board| %>
               <%= render "board_card", board: board %>
             <% end %>
@@ -64,18 +57,10 @@
         </div>
       <% end %>
 
-      <%# Closed boards entry for narrow viewports. The sidebar carries this
-          link on lg+, but it's `hidden lg:flex` — without this, a closed board
-          would be unreachable on mobile, and reopening is the whole point of
-          keeping it reachable. `lg:hidden` so exactly one of the two shows at
-          any width. %>
-      <div class="mt-10 pt-4 border-t border-line lg:hidden">
-        <%= link_to closed_boards_path,
-            class: "inline-flex items-center gap-2 text-sm font-medium text-ink-500 hover:text-brand-fg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2 rounded" do %>
-          <i class="fa-solid fa-box-archive text-ink-300" aria-hidden="true"></i>
-          Closed boards
-        <% end %>
-      </div>
+      <%# Trello's View all closed boards, at every width (the sidebar's Closed
+          boards link is lg+ only). %>
+      <%= link_to "View all closed boards", closed_boards_path,
+          class: "inline-flex items-center text-sm font-medium px-3 py-1.5 rounded-md text-ink-700 bg-surface-200 hover:bg-surface-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2" %>
 
     </div>
   </div>

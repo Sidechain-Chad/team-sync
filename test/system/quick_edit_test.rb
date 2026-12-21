@@ -33,6 +33,17 @@ class QuickEditTest < ApplicationSystemTestCase
     assert_no_selector "#quick_edit textarea"
   end
 
+  test "Copy link copies the card's address and keeps the editor open" do
+    open_quick_edit
+    within("#quick_edit") do
+      click_button "Copy link"
+      assert_button "Link copied"
+      assert_selector "[data-copied*='/cards/#{@card.id}-']"
+      assert_link "Copy card"
+    end
+    assert_selector "#quick_edit textarea"
+  end
+
   test "Escape closes the quick editor without saving" do
     open_quick_edit
     find("#quick_edit textarea").send_keys [:control, "a"], "Never mind"

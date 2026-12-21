@@ -214,4 +214,18 @@ class CardMembersControllerTest < ActionDispatch::IntegrationTest
     end
     assert_equal [target], Notification.where(action: "removed_from_card").map(&:recipient)
   end
+
+  # The card ⋯ menu's Join / Leave item (Trello) follows your membership.
+  test "joining or leaving refreshes the card menu's Join / Leave item" do
+    @card.members.delete(@user)
+    target = %(target="#{ActionView::RecordIdentifier.dom_id(@card, :menu_toggles)}")
+
+    post card_members_url(@card, user_id: @user.id), as: :turbo_stream
+    assert_match target, response.body
+    assert_match "Leave", response.body
+
+    delete card_member_url(@card, @user), as: :turbo_stream
+    assert_match target, response.body
+    assert_match "Join", response.body
+  end
 end

@@ -40,6 +40,33 @@ class AttachmentsController < ApplicationController
     cover_changed
   end
 
+  # Trello's attachment Edit: rename the file. The name lives on the blob, and
+  # Card#copy_to shares blobs between a card and its copies, so renaming a
+  # shared blob in place would rename the file on the other cards too. A
+  # shared one is copied to a blob of this attachment's own first (the bytes
+  # are re-uploaded; this only happens for files that were copied with a card).
+  def update
+    @card = current_user.all_cards.find(params[:card_id])
+    @attachment = @card.attachments.find(params[:id])
+    name = params[:filename].to_s.strip
+
+    if name.blank?
+      return render turbo_stream: turbo_stream.replace(helpers.dom_id(@attachment), partial: "cards/attachment",
+                                                         locals: { card: @card, attachment: @attachment, cover: @card.cover_image, error: "Give the file a name." }),
+                    status: :unprocessable_entity
+    end
+
+    rename_attachment!(@attachment, name)
+
+    respond_to do |format|
+      format.turbo_stream do
+        render turbo_stream: turbo_stream.replace(helpers.dom_id(@attachment), partial: "cards/attachment",
+                                                  locals: { card: @card, attachment: @attachment, cover: @card.cover_image })
+      end
+      format.html { redirect_to card_path(@card), status: :see_other }
+    end
+  end
+
   def destroy
     # Scope through current_user.all_cards so users can't pass an
     # attachment id from a different user's board.
@@ -77,6 +104,19 @@ class AttachmentsController < ApplicationController
   # (#create returns JSON for the tiptap editor, #destroy removes one attachment
   # row).
   private
+
+  def rename_attachment!(attachment, name)
+    blob = attachment.blob
+    if ActiveStorage::Attachment.where(blob_id: blob.id).where.not(id: attachment.id).exists?
+      own = blob.open do |file|
+        ActiveStorage::Blob.create_and_upload!(io: file, filename: name, content_type: blob.content_type,
+                                               metadata: blob.metadata, service_name: blob.service_name)
+      end
+      attachment.update!(blob: own)
+    else
+      blob.update!(filename: name)
+    end
+  end
 
   def cover_changed
     broadcast_card_update

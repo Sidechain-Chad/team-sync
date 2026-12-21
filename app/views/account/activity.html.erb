@@ -1,32 +1,18 @@
 <%= render "account/shell", active: :activity, title: "Activity" do %>
 
-  <% if @activities.empty? %>
+  <% if @feed.empty? %>
     <div class="bg-surface-0 rounded-lg shadow-sm border border-line text-center py-12">
       <i class="fa-solid fa-clock-rotate-left text-5xl text-ink-300 mb-4" aria-hidden="true"></i>
       <p class="text-ink-500">No activity yet.</p>
-      <p class="text-sm text-ink-300 mt-1">Actions you take on cards will show up here.</p>
+      <p class="text-sm text-ink-300 mt-1">Your actions and comments on cards will show up here.</p>
     </div>
   <% else %>
-    <div class="bg-surface-0 rounded-lg shadow-sm border border-line divide-y divide-line">
-      <% @activities.each do |activity| %>
-        <% card = activity.card %>
-        <div class="flex items-start gap-3 p-4">
-          <%= render "shared/avatar", user: current_user, size: "h-8 w-8", text_size: "text-[11px]", css_class: "flex-shrink-0" %>
-          <div class="min-w-0 flex-1">
-            <p class="text-sm text-ink-700">
-              You <%= activity.message %> —
-              <%= link_to card.title, card_path(card), data: { turbo_frame: "modal", turbo_action: "advance" }, class: "font-medium text-brand-fg hover:underline" %>
-            </p>
-            <p class="text-xs text-ink-500 mt-0.5">
-              <%= card.list.board.name %> · <%= time_ago_in_words(activity.created_at) %> ago
-            </p>
-          </div>
-        </div>
-      <% end %>
+    <%# The id is the append target for each "Load more" page. %>
+    <div id="activity_feed_rows" class="bg-surface-0 rounded-lg shadow-sm border border-line divide-y divide-line">
+      <%= render "account/activity_rows", feed: @feed %>
     </div>
 
-    <% if @activities.size >= 50 %>
-      <p class="text-xs text-ink-500 mt-3">Showing your 50 most recent actions.</p>
-    <% end %>
+    <%= render "boards/activity_load_more", board: nil, has_more: @has_more, next_page: @next_page,
+               next_url: account_activity_path(page: @next_page) %>
   <% end %>
 <% end %>

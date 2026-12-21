@@ -2,8 +2,8 @@
     for editing in place over the tile, with the common actions beside it.
     quick_edit_controller.js lines the editor up with the tile; Escape or the
     backdrop closes it. Save goes through update_title (quick: closes this
-    frame; the tile updates by broadcast). Edit labels / members / dates,
-    Move and Copy open the card with that popover already showing (the
+    frame; the tile updates by broadcast). Copy link copies the card's URL. Edit labels / members / dates,
+    Move and Copy card open the card with that popover already showing (the
     modal's `picker` param, modal_controller.js). %>
 <%= turbo_frame_tag "quick_edit" do %>
   <div class="fixed inset-0 z-modal bg-scrim/60" data-controller="quick-edit"
@@ -23,11 +23,18 @@
         <%= link_to card_path(@card), data: { turbo_frame: "modal", turbo_action: "advance", action: "quick-edit#close" }, class: quick_link do %>
           <i class="fa-regular fa-credit-card w-4 text-center" aria-hidden="true"></i> Open card
         <% end %>
-        <% [["labels", "Edit labels", "fa-tag"], ["members", "Change members", "fa-user"], ["cover", "Change cover", "fa-panorama"], ["dates", "Edit dates", "fa-clock"], ["move", "Move", "fa-arrow-right"], ["copy", "Copy", "fa-copy"]].each do |picker, label, icon| %>
+        <% [["labels", "Edit labels", "fa-tag"], ["members", "Change members", "fa-user"], ["cover", "Change cover", "fa-panorama"], ["dates", "Edit dates", "fa-clock"], ["move", "Move", "fa-arrow-right"], ["copy", "Copy card", "fa-copy"]].each do |picker, label, icon| %>
           <%= link_to card_path(@card, picker: picker), data: { turbo_frame: "modal", turbo_action: "advance", action: "quick-edit#close" }, class: quick_link do %>
             <i class="fa-solid <%= icon %> w-4 text-center" aria-hidden="true"></i> <%= label %>
           <% end %>
         <% end %>
+        <%# Trello: Copy link copies the card's address and leaves the editor open. %>
+        <button type="button" class="<%= quick_link %> cursor-pointer border-0"
+                data-controller="clipboard-button" data-clipboard-button-text-value="<%= card_url(@card) %>"
+                data-action="clipboard-button#copy">
+          <i class="fa-solid fa-link w-4 text-center" aria-hidden="true"></i>
+          <span data-clipboard-button-target="label" aria-live="polite">Copy link</span>
+        </button>
         <%= button_to archive_card_path(@card), method: :patch,
             form: { class: "m-0", data: { turbo_frame: "_top" } }, class: quick_link + " cursor-pointer border-0" do %>
           <i class="fa-solid fa-box-archive w-4 text-center" aria-hidden="true"></i> Archive

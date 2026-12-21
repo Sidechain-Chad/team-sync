@@ -63,6 +63,7 @@
              data-move-picker-current-position-value="<%= @card.position %>">
 
           <button type="button" data-dropdown-target="trigger" data-action="click->dropdown#toggle"
+                  data-move-card-trigger
                   aria-haspopup="true"
                   aria-expanded="false"
                   aria-label="Move card, currently in <%= @card.list.name %>"
@@ -134,6 +135,14 @@
 
               <%# --- Menu panel --- %>
               <div data-card-actions-menu-target="menu">
+                <%# Trello's card menu: Join / Leave and Watch (per-user), and
+                    Move, which opens the list chip's Move card popover. %>
+                <%= render "cards/menu_toggles", card: @card %>
+                <button type="button" data-action="click->card-actions-menu#openMove"
+                        class="w-full text-left bg-surface-0 hover:bg-surface-200 text-ink-700 px-4 py-2.5 text-sm font-medium transition flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-inset">
+                  <i class="fa-solid fa-arrow-right w-4 text-center" aria-hidden="true"></i> Move
+                </button>
+
                 <button type="button" data-action="click->card-actions-menu#showCopyForm"
                         class="w-full text-left bg-surface-0 hover:bg-surface-200 text-ink-700 px-4 py-2.5 text-sm font-medium transition flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-inset">
                   <i class="fa-solid fa-copy w-4 text-center" aria-hidden="true"></i> Copy Card
@@ -282,7 +291,7 @@
 
         <%# --- LEFT COLUMN --- %>
         <div class="p-8 overflow-y-auto lg:border-r border-line">
-          <div class="space-y-8">
+          <div class="space-y-6">
 
             <%# Trello: a card in an archived list says so (the list is sent
                 back from Archived items > Lists). %>
@@ -379,7 +388,7 @@
             <%#    old 400px column; Attachment anchors from the right so  %>
             <%#    its popover doesn't clip the modal's right edge, being  %>
             <%#    the rightmost button in the row).                      %>
-            <div id="quick_add_row" class="ml-9 flex items-center gap-2 flex-wrap">
+            <div id="quick_add_row" class="ml-9 -mt-2 flex items-center gap-2 flex-wrap">
 
               <%# Checklist button %>
               <div class="relative" data-controller="dropdown" data-dropdown-float-value="true" data-action="click@window->dropdown#hide">
@@ -543,9 +552,15 @@
               </div>
             <% end %>
 
-            <%# 3. Chips zone — Members, Labels, Due date (Trello order),
-                grouped as one compact block under the quick-add row. %>
-            <div class="ml-9 space-y-5">
+            <%# 3. Chips zone — Members, Labels, Due date (Trello order), side
+                by side like Trello's card back, wrapping when the column is
+                narrow. Chips are 32px tall to match the avatars and the +
+                buttons; the label and due pills are shared with the board
+                tile, so the card-back size is set here, on the container
+                (it survives the streams that update the pills inside). %>
+            <div class="ml-9 flex flex-wrap items-start gap-x-8 gap-y-4
+                        [&_[data-label-pill]]:h-8 [&_[data-label-pill]]:min-w-12 [&_[data-label-pill]]:px-3 [&_[data-label-pill]]:text-sm [&_[data-label-pill]]:justify-center
+                        [&_[data-due-pill]]:h-8 [&_[data-due-pill]]:px-3 [&_[data-due-pill]]:text-sm [&_[data-due-pill]]:gap-1.5 [&_[data-due-time]]:inline">
 
               <%# Members %>
               <div>
@@ -557,14 +572,14 @@
                 <div class="relative flex items-center gap-1">
 
                   <%# Avatars of currently assigned members %>
-                  <div id="card_face_avatars_<%= @card.id %>" class="flex gap-1">
+                  <div id="card_face_avatars_<%= @card.id %>" class="flex flex-wrap gap-1">
                     <%= render "cards/avatars", card: @card %>
                   </div>
 
                   <%# Member-picker dropdown %>
                   <div data-controller="dropdown popover-search" data-dropdown-float-value="true" data-action="click@window->dropdown#hide">
                     <button type="button" data-dropdown-target="trigger" data-action="click->dropdown#toggle"
-                            class="group/tap h-11 w-11 flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1"
+                            class="group/tap h-8 w-8 flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1"
                             title="Add members"
                             aria-label="Add members"
                             aria-haspopup="true"
@@ -584,8 +599,9 @@
                              data-action="input->popover-search#filter"
                              class="w-full text-sm border border-line rounded px-2 py-1.5 bg-surface-0 focus:outline-none focus:ring-2 focus:ring-brand-700">
 
-                      <%# Members already on this card %>
-                      <div>
+                      <%# Members already on this card. Either heading hides while its
+                          list is empty (the rows move between the lists by stream). %>
+                      <div class="[&:not(:has(#assigned_members_list>*))]:hidden">
                         <div class="text-[10px] font-bold text-ink-500 uppercase mb-2">Card members</div>
                         <div id="assigned_members_list" class="space-y-1">
                           <% @card.members.each do |user| %>
@@ -595,7 +611,7 @@
                       </div>
 
                       <%# Board members (owner + invited) not yet on this card %>
-                      <div>
+                      <div class="[&:not(:has(#available_members_list>*))]:hidden">
                         <div class="text-[10px] font-bold text-ink-500 uppercase mb-2">Board members</div>
                         <div id="available_members_list" class="space-y-1 max-h-48 overflow-y-auto">
                           <% board = @card.list.board %>
@@ -627,12 +643,12 @@
                   <%# Picker dropdown %>
                   <div data-controller="dropdown popover-search" data-dropdown-float-value="true" data-action="click@window->dropdown#hide">
                     <button type="button" data-dropdown-target="trigger" data-action="click->dropdown#toggle"
-                            class="group/tap h-11 w-11 flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1"
+                            class="group/tap h-8 w-8 flex items-center justify-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1"
                             title="Add labels"
                             aria-label="Add labels"
                             aria-haspopup="true"
                             aria-expanded="false">
-                      <span class="h-8 w-8 rounded-full bg-surface-200 group-hover/tap:bg-surface-300 flex items-center justify-center transition-colors">
+                      <span class="h-8 w-8 rounded bg-surface-200 group-hover/tap:bg-surface-300 flex items-center justify-center transition-colors">
                         <i class="fa-solid fa-plus text-sm text-ink-500" aria-hidden="true"></i>
                       </span>
                     </button>
@@ -680,13 +696,13 @@
                   <%# Picker dropdown %>
                   <div data-controller="dropdown" data-dropdown-float-value="true" data-action="click@window->dropdown#hide">
                     <button type="button" data-dropdown-target="trigger" data-action="click->dropdown#toggle"
-                            class="group/tap h-11 w-11 flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1"
+                            class="group/tap h-8 w-8 flex items-center justify-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1"
                             title="Set due date"
                             aria-label="Set due date"
                             aria-haspopup="true"
                             aria-expanded="false">
-                      <span class="h-8 w-8 rounded-full bg-surface-200 group-hover/tap:bg-surface-300 flex items-center justify-center transition-colors">
-                        <i class="fa-solid fa-clock text-sm text-ink-500" aria-hidden="true"></i>
+                      <span class="h-8 w-8 rounded bg-surface-200 group-hover/tap:bg-surface-300 flex items-center justify-center transition-colors">
+                        <i class="fa-solid fa-chevron-down text-xs text-ink-500" aria-hidden="true"></i>
                       </span>
                     </button>
 
@@ -787,7 +803,7 @@
             <% end %>
 
             <% if @card.attachments.attached? %>
-              <div class="ml-9">
+              <div class="ml-9" data-controller="attachment-viewer">
                 <div class="flex items-center gap-3 mb-3">
                   <i class="fa-solid fa-paperclip text-ink-500 text-lg"></i>
                   <h3 class="font-bold text-lg text-ink-700">Attachments</h3>
@@ -795,50 +811,60 @@
                 <div class="space-y-3">
                   <% cover = @card.cover_image %>
                   <% @card.attachments.each do |attachment| %>
-                    <div id="<%= dom_id(attachment) %>" class="flex items-center gap-3 group">
-                      <div class="h-20 w-28 bg-surface-200 rounded flex items-center justify-center overflow-hidden shrink-0">
-                        <% if attachment.variable? %>
-                          <%= image_tag attachment_thumb_url(attachment) %>
-                        <% else %>
-                          <i class="fa-solid fa-file text-2xl text-ink-300"></i>
-                        <% end %>
-                      </div>
-                      <div class="flex flex-col">
-                        <span class="text-sm font-bold text-ink-700">
-                          <%= attachment.filename %>
-                          <% if attachment == cover %>
-                            <span data-cover-badge class="ml-1 align-middle text-[10px] font-semibold uppercase tracking-wide bg-surface-200 text-ink-500 px-1.5 py-0.5 rounded">Cover</span>
-                          <% end %>
-                        </span>
-                        <div class="flex flex-wrap items-center gap-2 text-xs text-ink-500">
-                          <span>Added <%= time_ago_in_words(attachment.created_at) %> ago</span>
-                          <span>•</span>
-                          <%= link_to "Download", rails_blob_path(attachment, disposition: "attachment"), class: "underline hover:text-ink-700" %>
-                          <%# Trello: an image can be made the card's cover, or stop being it. %>
-                          <% if attachment.image? %>
-                            <span>•</span>
-                            <% if attachment == cover %>
-                              <%= button_to "Remove cover", remove_cover_card_attachment_path(@card, attachment), method: :patch,
-                                  form: { class: "inline-block m-0" },
-                                  class: "text-xs text-ink-500 hover:text-ink-700 bg-transparent border-0 cursor-pointer underline p-0 m-0" %>
-                            <% else %>
-                              <%= button_to "Make cover", make_cover_card_attachment_path(@card, attachment), method: :patch,
-                                  form: { class: "inline-block m-0" },
-                                  class: "text-xs text-ink-500 hover:text-ink-700 bg-transparent border-0 cursor-pointer underline p-0 m-0" %>
-                            <% end %>
-                          <% end %>
-                          <span>•</span>
-                          <%= button_to card_attachment_path(@card, attachment),
-                              method: :delete,
-                              form: { class: "inline-block m-0", data: { turbo_confirm: "Delete this attachment?" } },
-                              class: "text-xs text-danger-fg-muted hover:text-danger-fg bg-transparent border-0 cursor-pointer underline p-0 m-0" do %>
-                            Delete
-                          <% end %>
-                        </div>
-                      </div>
-                    </div>
+                    <%= render "cards/attachment", card: @card, attachment: attachment, cover: cover %>
                   <% end %>
                 </div>
+
+                <%# Trello's attachment viewer: the file full-screen over the card,
+                    with its name, Open in new tab and Download, and arrows (or
+                    the arrow keys) to step through the card's files. A native
+                    modal dialog, so it sits above the card modal and keeps focus
+                    inside; attachment_viewer_controller.js stops its keys from
+                    reaching the board shortcuts (Escape would close the card). %>
+                <dialog data-attachment-viewer-target="dialog"
+                        aria-labelledby="attachment_viewer_name_<%= @card.id %>"
+                        data-action="keydown->attachment-viewer#keydown click->attachment-viewer#backdrop close->attachment-viewer#closed"
+                        class="m-0 h-dvh max-h-none w-dvw max-w-none bg-transparent p-0 text-scrim-fg backdrop:bg-scrim/90">
+                  <div class="flex h-full flex-col" data-attachment-viewer-target="frame">
+                    <div class="flex justify-end p-3">
+                      <button type="button" data-action="attachment-viewer#close" aria-label="Close preview"
+                              class="h-10 w-10 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                        <i class="fa-solid fa-xmark text-lg" aria-hidden="true"></i>
+                      </button>
+                    </div>
+
+                    <div class="relative flex flex-1 min-h-0 items-center justify-center px-16">
+                      <button type="button" data-action="attachment-viewer#previous" data-attachment-viewer-target="previous" aria-label="Previous attachment"
+                              class="absolute left-3 h-11 w-11 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                        <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+                      </button>
+                      <img data-attachment-viewer-target="image" alt="" class="hidden max-h-full max-w-full object-contain rounded shadow-2xl">
+                      <div data-attachment-viewer-target="empty" class="hidden text-center">
+                        <i class="fa-solid fa-file text-6xl opacity-60" aria-hidden="true"></i>
+                        <p class="mt-4 text-sm">There is no preview available for this attachment.</p>
+                      </div>
+                      <button type="button" data-action="attachment-viewer#next" data-attachment-viewer-target="next" aria-label="Next attachment"
+                              class="absolute right-3 h-11 w-11 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                        <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                      </button>
+                    </div>
+
+                    <div class="p-6 text-center">
+                      <h2 id="attachment_viewer_name_<%= @card.id %>" data-attachment-viewer-target="name" class="text-lg font-semibold break-all"></h2>
+                      <p data-attachment-viewer-target="meta" class="mt-1 text-sm opacity-80"></p>
+                      <div class="mt-3 flex justify-center gap-3 text-sm">
+                        <a data-attachment-viewer-target="open" target="_blank" rel="noopener" data-turbo="false"
+                           class="inline-flex items-center gap-2 rounded px-3 py-1.5 bg-white/10 hover:bg-white/20 no-underline text-scrim-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                          <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i> Open in new tab
+                        </a>
+                        <a data-attachment-viewer-target="download" data-turbo="false"
+                           class="inline-flex items-center gap-2 rounded px-3 py-1.5 bg-white/10 hover:bg-white/20 no-underline text-scrim-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                          <i class="fa-solid fa-download" aria-hidden="true"></i> Download
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                </dialog>
               </div>
             <% end %>
 
@@ -853,7 +879,8 @@
         </div>
 
         <%# --- RIGHT COLUMN — pure conversation: header + comment form + feed --- %>
-        <div id="conversation_column" class="bg-surface-50 p-6 overflow-y-auto flex flex-col h-full" data-controller="activity-toggle">
+        <div id="conversation_column" class="bg-surface-50 p-6 overflow-y-auto flex flex-col h-full"
+             data-controller="activity-toggle comment-anchor" data-comment-anchor-highlight-class="bg-brand-100 rounded-md ring-8 ring-brand-100">
 
           <div class="flex items-center justify-between mb-4 shrink-0">
             <div class="flex items-center gap-2">

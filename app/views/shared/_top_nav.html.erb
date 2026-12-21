@@ -3,7 +3,7 @@
     (no current_user there) the same way the bottom nav does. %>
 <% return unless user_signed_in? %>
 
-<header class="h-14 bg-nav-bg text-nav-fg flex items-center px-4 gap-3 ring-1 ring-white/10 relative z-menu">
+<header data-print-hide class="h-14 bg-nav-bg text-nav-fg flex items-center px-4 gap-3 ring-1 ring-white/10 relative z-menu">
 
   <%# ===== LEFT: logo / wordmark — links home ===== %>
   <%= link_to root_path,
@@ -21,7 +21,8 @@
        debounced fetch. They run in parallel — no conflict. %>
   <div class="relative w-[640px] max-w-[50vw]"
        data-controller="dropdown search"
-       data-search-url-value="<%= search_path %>"
+       data-search-url-value="<%= quick_search_path %>"
+       data-search-page-url-value="<%= search_path %>"
        data-action="click@document->dropdown#hide">
 
     <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-ink-300 text-xs pointer-events-none" aria-hidden="true"></i>
@@ -33,21 +34,19 @@
            aria-expanded="false"
            data-search-target="input"
            data-dropdown-target="trigger"
-           data-action="focus->dropdown#open click->dropdown#open input->search#query"
+           data-action="focus->dropdown#open click->dropdown#open input->search#query keydown.enter->search#advanced"
            class="w-full h-8 pl-8 pr-3 rounded bg-white/10 hover:bg-white/15 focus:bg-surface-0 focus:text-ink-900 placeholder-ink-300 focus:placeholder-ink-300 text-sm outline-none ring-1 ring-white/10 focus:ring-2 focus:ring-brand-700 transition-colors">
 
     <div data-dropdown-target="menu"
-         class="hidden absolute left-0 top-full mt-2 w-96 bg-surface-0 rounded-lg shadow-2xl ring-1 ring-hairline z-50 overflow-hidden text-ink-700">
+         class="hidden absolute left-0 top-full mt-2 w-full min-w-80 bg-surface-0 rounded-lg shadow-2xl ring-1 ring-hairline z-50 overflow-hidden text-ink-700">
 
       <%# Initial render: recent boards inline (no fetch on page load).
           Once the user types, the search controller swaps in
-          /search?q=... which returns the <turbo-frame id="search_results">
-          fragment. %>
+          /search/quick?q=... which returns the <turbo-frame id="search_results">
+          fragment. Enter (or the Advanced search row) opens the /search page. %>
       <%= turbo_frame_tag "search_results", data: { search_target: "frame" } do %>
-        <%# open_boards, matching SearchController#index's blank-query branch —
-            this is the same list, just rendered inline on page load. %>
-        <%= render "search/recent",
-            recent_boards: current_user.open_boards.order(updated_at: :desc).limit(5) %>
+        <%# The same list SearchController#quick renders for a blank query. %>
+        <%= render "search/recent", recent_boards: search_recent_boards %>
       <% end %>
     </div>
   </div>
@@ -133,7 +132,7 @@
     </button>
 
     <div data-dropdown-target="menu"
-         class="hidden absolute right-0 top-full mt-2 w-80 bg-surface-0 rounded-lg shadow-2xl ring-1 ring-hairline z-50 overflow-hidden text-ink-700">
+         class="hidden absolute right-0 top-full mt-2 w-96 max-w-[calc(100vw-1rem)] bg-surface-0 rounded-lg shadow-2xl ring-1 ring-hairline z-50 overflow-hidden text-ink-700">
       <turbo-frame id="notifications_list" src="<%= notifications_path %>" loading="lazy">
         <div class="px-4 py-3 border-b border-line">
           <h3 class="text-sm font-semibold">Notifications</h3>

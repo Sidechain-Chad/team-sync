@@ -14,6 +14,14 @@ export default class extends Controller {
     this.linkTarget.select()
   }
 
+  // Trello's card menu Move: opens the list chip's Move card popover (the
+  // same List + Position form). After this click has finished, so this menu's
+  // own click-outside closes it and the chip's dropdown opens.
+  openMove() {
+    const trigger = this.element.closest("turbo-frame, body").querySelector("[data-move-card-trigger]")
+    if (trigger) setTimeout(() => trigger.click())
+  }
+
   showMenu() {
     this.showOnly(this.menuTarget)
   }

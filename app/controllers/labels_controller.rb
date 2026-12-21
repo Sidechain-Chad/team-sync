@@ -5,8 +5,17 @@ class LabelsController < ApplicationController
   # These actions render a picker row for a specific card (card_id comes from
   # the link/form query string) — resolve it here, scoped, rather than each
   # view doing its own raw Card.find(params[:card_id]).
-  before_action :set_card, only: [:new, :create, :edit, :update]
+  #
+  # The board menu's Labels panel (Trello) uses the same actions with
+  # from=board and no card: everything happens inside its "board_labels"
+  # frame, and a save, create or delete lands back on the panel (#index).
+  before_action :set_card, only: [:new, :create, :edit, :update], unless: :from_board?
   before_action :set_optional_card, only: [:destroy]
+  helper_method :from_board?
+
+  def index
+    @labels = @board.labels.order(:id)
+  end
 
   def new
     @label = @board.labels.new(color: Label::COLORS.first)
@@ -15,10 +24,14 @@ class LabelsController < ApplicationController
   def create
     @label = @board.labels.new(label_params)
     if @label.save
+      return redirect_to(board_labels_path(@board), status: :see_other) if from_board?
+
       respond_to do |format|
         format.turbo_stream { render :create }
       end
     else
+      return render(:edit, status: :unprocessable_entity, formats: [:html]) if from_board?
+
       respond_to do |format|
         format.turbo_stream { render :form_errors, status: :unprocessable_entity }
       end
@@ -30,6 +43,11 @@ class LabelsController < ApplicationController
 
   def update
     if @label.update(label_params)
+      if from_board?
+        broadcast_tiles(@label.cards.with_board_page_includes)
+        return redirect_to(board_labels_path(@board), status: :see_other)
+      end
+
       respond_to do |format|
         format.turbo_stream do
           # Every card carrying this label gets re-broadcast (its pill may
@@ -40,6 +58,8 @@ class LabelsController < ApplicationController
         end
       end
     else
+      return render(:edit, status: :unprocessable_entity, formats: [:html]) if from_board?
+
       respond_to do |format|
         format.turbo_stream { render :form_errors, status: :unprocessable_entity }
       end
@@ -52,6 +72,11 @@ class LabelsController < ApplicationController
     # same reason as #update above.
     @cards_to_broadcast = Card.with_board_page_includes.where(list: @board.lists)
     @label.destroy
+    if from_board?
+      broadcast_tiles(@cards_to_broadcast)
+      return redirect_to(board_labels_path(@board), status: :see_other)
+    end
+
     respond_to { |format| format.turbo_stream }
   end
 
@@ -69,6 +94,18 @@ class LabelsController < ApplicationController
   end
 
   private
+
+  def from_board?
+    params[:from] == "board"
+  end
+
+  # The same re-broadcast labels/update and labels/destroy.turbo_stream do, for
+  # the panel, which redirects instead of rendering those templates.
+  def broadcast_tiles(cards)
+    cards.each do |card|
+      Turbo::StreamsChannel.broadcast_replace_to(@board, target: card, partial: "cards/card", locals: { card: card, board: @board })
+    end
+  end
 
   def set_board
     @board = current_user.all_boards.find(params[:board_id])

@@ -13,8 +13,10 @@
             aria-expanded="false"
             aria-label="<%= user.display_name %>"
             title="<%= user.display_name %>"
-            class="h-11 w-11 flex items-center justify-center rounded-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1">
-      <%= render "shared/avatar", user: user, size: "h-6 w-6", text_size: "text-[10px]", css_class: "border ring-1 ring-white" %>
+            class="h-8 w-8 flex items-center justify-center rounded-full cursor-pointer hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1">
+      <%# 32px with a 4px gap, like Trello's card back (it used to be a 24px
+          avatar in a 44px button, which left a wide gap between members). %>
+      <%= render "shared/avatar", user: user, size: "h-8 w-8", text_size: "text-xs" %>
     </button>
 
     <div data-dropdown-target="menu"

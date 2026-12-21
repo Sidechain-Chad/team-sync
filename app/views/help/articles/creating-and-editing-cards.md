@@ -19,7 +19,7 @@ This is the densest screen in TeamSync: members, labels, dates, description, che
 
 You can rename a card two ways, without opening it fully:
 
-- Hover a card tile on the board and click the pencil icon that appears (or press `e`). The quick editor opens over the card: change the title and press Enter, or use the buttons beside it to open the card, edit its labels, members or dates, move, copy or archive it. Esc closes it without saving. Right-clicking a card tile opens the same quick editor.
+- Hover a card tile on the board and click the pencil icon that appears (or press `e`). The quick editor opens over the card: change the title and press Enter, or use the buttons beside it to open the card, edit its labels, members or dates, move or copy it, copy its link, or archive it. Esc closes it without saving. Right-clicking a card tile opens the same quick editor.
 - Inside the open card, click the title itself, next to the completion circle.
 
 Both swap the title into an editable field in place. Edit it and press Enter, or click away, to save. Press Esc to discard the edit.
@@ -28,12 +28,14 @@ Both swap the title into an editable field in place. Edit it and press Enter, or
 
 Open the card and click **Edit** next to **Description**. The editor supports headings, bold and italic, bullet and numbered lists, links, images, code blocks, and dividers, using its own toolbar rather than markdown you type by hand. Click **Save** (or press Ctrl+Enter, Cmd+Enter on a Mac) to keep your changes. If you press Esc, or open another menu on the card, the editor closes but keeps what you typed: an **Unsaved changes** tag appears, and the text is still there when you open the editor again, even after a reload. **Cancel** throws the draft away.
 
+A long description is folded: the card shows the top of it with **Show more** underneath. **Show less** folds it again.
+
 ## Mark a card complete
 
 Click the circle to the left of the card's title, either on the board tile or inside the open card. This is separate from moving a card to a "Done"-style list: completion is its own field, and TeamSync doesn't infer it from which list a card sits in.
 
 ## The `⋯` menu
 
-Inside an open card, the `⋯` button next to the watch icon opens **Copy Card** and **Archive Card**. Moving a card to another list, and watching it, are separate controls next to `⋯`, not inside it. See [Copying and archiving](/help/copying-and-archiving) and [Watching and notifications](/help/watching-and-notifications).
+Inside an open card, the `⋯` button next to the watch icon opens **Join** (or **Leave**), **Move**, **Watch**, **Copy Card**, **Share**, **Make template** and **Archive Card**. Move and watch are also controls of their own: the list chip at the top left and the eye icon next to `⋯`. See [Copying and archiving](/help/copying-and-archiving) and [Watching and notifications](/help/watching-and-notifications).
 
 To share a card, open it, click `⋯` and choose **Share**: it shows the card's link with a **Copy** button. The address bar shows the same link while the card is open.

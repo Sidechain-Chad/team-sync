@@ -12,7 +12,9 @@ Rails.application.routes.draw do
   get "planner/panel"  => "planner#panel",  as: :planner_panel
   get "planner/map"    => "planner#map",    as: :planner_map
   get "switch_boards"  => "boards#switcher", as: :switch_boards
+  # Trello's Advanced search page, and the top-nav quick search dropdown's frame.
   get "search"         => "search#index",   as: :search
+  get "search/quick"   => "search#quick",   as: :quick_search
 
   # Help centre — public (see HelpController). :slug, not :id: articles are
   # markdown files named by slug, not database rows.
@@ -22,6 +24,8 @@ Rails.application.routes.draw do
   resources :notifications, only: [:index] do
     member do
       get :read
+      # Trello's per-notification dot: mark one read or unread.
+      patch :toggle_read
     end
     collection do
       patch :read_all
@@ -42,6 +46,8 @@ Rails.application.routes.draw do
   # in the top-nav account menu, so it is reachable from every page in the app,
   # and it saves one attribute via fetch without rendering anything.
   patch "account/theme",      to: "account#update_theme",   as: :account_theme
+  # Trello's board Labels panel button for colorblind friendly mode.
+  patch "account/colorblind", to: "account#update_colorblind", as: :account_colorblind
   patch  "account/avatar",    to: "account#update_avatar",  as: :account_avatar
   delete "account/avatar",    to: "account#destroy_avatar"
 
@@ -58,7 +64,8 @@ Rails.application.routes.draw do
   resources :boards do
     resources :lists, only: [:create, :update, :destroy]
     resources :board_users, only: [:create, :destroy]
-    resources :labels, only: [:new, :create, :edit, :update, :destroy]
+    # index: Trello's board menu > Labels panel (lazy frame "board_labels").
+    resources :labels, only: [:index, :new, :create, :edit, :update, :destroy]
 
     # #closed lists the user's closed boards. On the collection, not a member,
     # and declared BEFORE the member routes so /boards/closed can't be swallowed
@@ -75,6 +82,10 @@ Rails.application.routes.draw do
       # dialog (loads into the modal frame).
       get :edit_title
       get :share
+      # Trello's board menu > About this board (lazy frame "board_about").
+      get :about
+      # Trello's Print, export, and share > Export as JSON.
+      get :export
       patch :toggle_favorite
       # Per-board subscription, widening Card#subscribers for every card on the
       # board. Named like cards#toggle_watch, the closest precedent — same
@@ -87,6 +98,8 @@ Rails.application.routes.draw do
       # Duplicate the whole board. POST (it creates), and available to anyone with
       # access to the source, not just its owner — see BoardsController#copy.
       post  :copy
+      # Trello's Leave board: a member takes themselves off (never the owner).
+      delete :leave
     end
   end
 
@@ -131,7 +144,8 @@ Rails.application.routes.draw do
     end
     # Trello's link attachments.
     resources :links, only: [:create, :destroy], controller: "card_links"
-    resources :attachments, only: [:create, :destroy] do
+    # update: Trello's attachment Edit (rename the file).
+    resources :attachments, only: [:create, :update, :destroy] do
       # Trello: Make cover / Remove cover on an image attachment.
       member do
         patch :make_cover

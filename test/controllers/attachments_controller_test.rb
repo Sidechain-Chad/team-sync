@@ -239,4 +239,48 @@ class AttachmentsControllerTest < ActionDispatch::IntegrationTest
       delete card_attachment_url(@card, @active_storage_attachment), as: :turbo_stream
     end
   end
+
+  # --- Trello's attachment Edit: rename the file ---
+
+  test "renaming an attachment changes its file name and replaces its row" do
+    sign_in @user
+    patch card_attachment_url(@card, @active_storage_attachment), params: { filename: "  Floor plan.png  " }, as: :turbo_stream
+
+    assert_response :success
+    assert_equal "Floor plan.png", @active_storage_attachment.reload.filename.to_s
+    assert_includes response.body, %(target="#{ActionView::RecordIdentifier.dom_id(@active_storage_attachment)}")
+    assert_includes response.body, "Floor plan.png"
+  end
+
+  test "a blank name is refused and the file keeps its name" do
+    sign_in @user
+    patch card_attachment_url(@card, @active_storage_attachment), params: { filename: "   " }, as: :turbo_stream
+
+    assert_response :unprocessable_entity
+    assert_equal "test.png", @active_storage_attachment.reload.filename.to_s
+  end
+
+  # Card#copy_to shares blobs between the original and the copy, so renaming
+  # the blob in place would rename the file on the other card too.
+  test "renaming a copied card's attachment leaves the original card's file name alone" do
+    sign_in @user
+    copy = @card.copy_to(list: @list, title: "Copy", user: @user)
+    copy_attachment = copy.attachments.first
+    assert_equal @active_storage_attachment.blob_id, copy_attachment.blob_id
+
+    patch card_attachment_url(copy, copy_attachment), params: { filename: "Renamed.png" }, as: :turbo_stream
+
+    assert_response :success
+    assert_equal "Renamed.png", copy_attachment.reload.filename.to_s
+    assert_equal "test.png", @active_storage_attachment.reload.filename.to_s
+    assert_equal @active_storage_attachment.blob.checksum, copy_attachment.blob.checksum
+  end
+
+  test "should not rename an attachment on a card the user has no access to" do
+    sign_in users(:two)
+    patch card_attachment_url(@card, @active_storage_attachment), params: { filename: "Mine now.png" }, as: :turbo_stream
+
+    assert_response :not_found
+    assert_equal "test.png", @active_storage_attachment.reload.filename.to_s
+  end
 end

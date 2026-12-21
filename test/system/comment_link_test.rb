@@ -1,0 +1,25 @@
+require "application_system_test_case"
+
+# Trello: every comment has a link of its own, and opening it shows that comment.
+class CommentLinkTest < ApplicationSystemTestCase
+  setup do
+    @card = lists(:one).cards.create!(title: "Talk")
+    @comment = @card.comments.create!(user: users(:one), content: "Look at this one")
+    sign_in_as users(:one)
+  end
+
+  test "Copy link copies the card's address with the comment on the end" do
+    visit card_path(@card)
+    # Hover-revealed, like the reaction button (comment_reactions_test reaches it the same way).
+    within("#comment_#{@comment.id}") do
+      find("button", text: "Copy link", visible: :all).click
+      assert_button "Link copied"
+      assert_selector "[data-copied$='/cards/#{@card.to_param}#comment_#{@comment.id}']"
+    end
+  end
+
+  test "opening a comment's link opens the card with that comment highlighted" do
+    visit card_path(@card, anchor: "comment_#{@comment.id}")
+    assert_selector "#comment_#{@comment.id}.bg-brand-100"
+  end
+end

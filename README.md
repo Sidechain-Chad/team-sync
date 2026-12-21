@@ -15,8 +15,12 @@ Stimulus), Tailwind CSS v4, and PostgreSQL.
 - Favoriting/starring, a "recently viewed" list, and closing/reopening a board
   (closing hides it from the default views; it isn't made read-only).
 - Copying a board, with its lists, active cards, labels, and members.
-- Board-wide activity feed, a map of every located card, and full-text search
-  across boards and cards.
+- Trello's board menu: About this board (description), Settings (complete
+  status and covers on card fronts), Labels, Print and Export as JSON, Leave
+  board; a board is closed before it can be deleted.
+- Board-wide activity feed, a map of every located card, and Trello-style
+  search: a quick dropdown, plus an Advanced search page with filter chips and
+  Trello's search operators (`@me`, `#label`, `board:`, `due:`, `is:`, `has:`, `sort:`…).
 - Adding a member looks up an **existing** user by their exact email and
   attaches them directly. There's no invitation email or signup flow for a
   non-user, and the added person gets no notification about it.
@@ -53,7 +57,8 @@ Nine notification types (comments, @mentions, added/removed as a card member,
 due-soon, moves/archives/attachments on watched cards, new cards on watched
 boards), each independently toggleable in account settings. Unread count shows
 as a live badge in the top nav, kept in sync over Action Cable without a
-page reload.
+page reload. The bell's list groups notifications under their card (with its
+board and list), and each one can be marked read or unread on its own.
 
 ### Planner and map
 

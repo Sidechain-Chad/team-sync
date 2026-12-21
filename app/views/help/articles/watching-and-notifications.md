@@ -20,11 +20,11 @@ Open a list's **List actions** menu (`⋯`) and choose **Watch**. You're then no
 
 ## What you get notified about
 
-TeamSync has nine notification types, each independently switchable in **Account, Settings**: comments on cards you're a member of, being @mentioned, being added to or removed from a card, due dates coming up, and, for anything you're watching, moves, archives, new attachments, and new cards. Turn off what you don't want; the rest keep working.
+TeamSync has nine notification types, each independently switchable in **Account, Settings**: comments on cards you're a member of, being @mentioned, being added to or removed from a card, due dates coming up, and, for anything you're watching, moves, archives, new attachments, and new cards. Turn off what you don't want; the rest keep working. Each box saves as soon as you click it, and **Select all** turns every type on or off at once.
 
 ## The notification badge
 
-Unread notifications show as a count on the bell icon in the top bar, and it updates live: if someone comments on a card while you have TeamSync open elsewhere, the badge changes without a reload. Click the bell to see the list, and **Mark all as read** to clear it in one action.
+Unread notifications show as a count on the bell icon in the top bar, and it updates live: if someone comments on a card while you have TeamSync open elsewhere, the badge changes without a reload. Click the bell to see the list. Each notification sits under the card it's about, with that card's board and list, and comments show their text. Click the dot beside a notification to mark it read, or unread again, and **Mark all as read** to clear the lot in one action. The gear opens your notification settings.
 
 ## Due-soon reminders need the background worker
 

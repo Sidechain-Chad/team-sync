@@ -26,4 +26,22 @@ class NotificationsPopoverTest < ApplicationSystemTestCase
       assert_selector "[data-notification-read='true']"
     end
   end
+
+  test "the dot marks one notification read and back, and the card heading names its board and list" do
+    find("button[aria-label*='Notifications']", match: :first).click
+    card = cards(:one)
+
+    within("#notifications_list") do
+      assert_selector "[data-notification-card]", text: "#{card.list.board.name}: #{card.list.name}"
+      uncheck "Only show unread"
+
+      within("#notification_#{@unread.id}") { click_button "Mark read" }
+      assert_selector "#notification_#{@unread.id}[data-notification-read='true']"
+      assert_eventually(message: "never marked read") { @unread.reload.read? }
+
+      within("#notification_#{@unread.id}") { click_button "Mark unread" }
+      assert_selector "#notification_#{@unread.id}[data-notification-read='false']"
+      assert_eventually(message: "never marked unread") { !@unread.reload.read? }
+    end
+  end
 end

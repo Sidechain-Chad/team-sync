@@ -14,35 +14,78 @@
       <% end %>
     </div>
 
-    <%# Notifications — in-app only (no email/desktop yet). One toggle per
-        live trigger, sourced from Notification::PREFERENCE_TYPES so a new
-        trigger only needs a row added there. %>
-    <div class="bg-surface-0 rounded-lg shadow-sm border border-line p-6">
-      <h2 class="text-sm font-bold text-ink-700 uppercase tracking-wide mb-1">Notifications</h2>
-      <p class="text-sm text-ink-500 mb-4">Choose which in-app notifications you receive.</p>
+    <%# Notifications and Accessibility: ONE form, saved on every change the way
+        Trello's settings page is (settings_form_controller.js), so there is no
+        Save button. One form because update_settings writes every field each
+        time: an unchecked box submits nothing, and is saved as off. %>
+    <%= form_with url: account_settings_path, method: :patch, class: "space-y-6",
+          data: { controller: "settings-form" } do %>
 
-      <%= form_with url: account_settings_path, method: :patch, class: "space-y-4" do %>
-        <% Notification::PREFERENCE_TYPES.each do |type, meta| %>
-          <label class="flex items-start gap-3 cursor-pointer">
+      <%# Notifications — in-app only (no email/desktop yet). One toggle per
+          live trigger, sourced from Notification::PREFERENCE_TYPES so a new
+          trigger only needs a row added there. %>
+      <div class="bg-surface-0 rounded-lg shadow-sm border border-line p-6">
+        <h2 class="text-sm font-bold text-ink-700 uppercase tracking-wide mb-1">Notifications</h2>
+        <p class="text-sm text-ink-500 mb-4">Choose which in-app notifications you receive.</p>
+
+        <div class="space-y-4">
+          <%# Trello's "Select all": checks or clears every box; shows mixed when
+              only some are on. No name, so it's never saved itself. %>
+          <%# Checked on the server too, so it's right before the JS connects. %>
+          <label class="flex items-center gap-3 cursor-pointer">
             <input type="checkbox"
-                   name="user[notification_preferences][<%= type %>]"
-                   value="1"
-                   <%= "checked" if current_user.notifies?(type) %>
-                   class="mt-0.5 rounded border-line accent-brand-600 focus:ring-2 focus:ring-brand-700">
-            <span>
-              <span class="block text-sm font-semibold text-ink-700"><%= meta[:title] %></span>
-              <span class="block text-sm text-ink-500"><%= meta[:description] %></span>
-            </span>
+                   <%= "checked" if Notification::PREFERENCE_TYPES.keys.all? { |type| current_user.notifies?(type) } %>
+                   data-settings-form-target="all"
+                   data-action="change->settings-form#toggleAll"
+                   class="rounded border-line accent-brand-600 focus:ring-2 focus:ring-brand-700">
+            <span class="text-sm font-semibold text-ink-700">Select all</span>
           </label>
-        <% end %>
 
-        <div class="pt-2">
-          <button type="submit" class="inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors cursor-pointer">
-            Save
-          </button>
+          <% Notification::PREFERENCE_TYPES.each do |type, meta| %>
+            <label class="flex items-start gap-3 cursor-pointer">
+              <input type="checkbox"
+                     name="user[notification_preferences][<%= type %>]"
+                     value="1"
+                     <%= "checked" if current_user.notifies?(type) %>
+                     data-settings-form-target="item"
+                     data-action="change->settings-form#save"
+                     class="mt-0.5 rounded border-line accent-brand-600 focus:ring-2 focus:ring-brand-700">
+              <span>
+                <span class="block text-sm font-semibold text-ink-700"><%= meta[:title] %></span>
+                <span class="block text-sm text-ink-500"><%= meta[:description] %></span>
+              </span>
+            </label>
+          <% end %>
         </div>
-      <% end %>
-    </div>
+      </div>
+
+      <%# Trello's Settings > Accessibility. %>
+      <div class="bg-surface-0 rounded-lg shadow-sm border border-line p-6 space-y-5">
+        <h2 class="text-sm font-bold text-ink-700 uppercase tracking-wide">Accessibility</h2>
+        <% [
+             [:colorblind, "Colorblind friendly mode",
+              "Adds a pattern to every label colour, on every board, so labels can be told apart without relying on colour.",
+              "Enable colorblind friendly mode", current_user.colorblind?],
+             [:keyboard_shortcuts, "Keyboard shortcuts",
+              "Single-key shortcuts on boards and cards. Turn them off if they clash with your browser or assistive technology. Escape still closes things.",
+              "Enable keyboard shortcuts", current_user.keyboard_shortcuts?]
+           ].each do |field, heading, description, label, on| %>
+          <div>
+            <h3 class="text-sm font-semibold text-ink-700"><%= heading %></h3>
+            <p class="text-sm text-ink-500 mt-0.5 mb-2"><%= description %></p>
+            <label class="inline-flex items-center gap-2 cursor-pointer text-sm text-ink-700">
+              <input type="checkbox" role="switch"
+                     name="user[<%= field %>]"
+                     value="1"
+                     <%= "checked" if on %>
+                     data-action="change->settings-form#save"
+                     class="rounded border-line accent-brand-600 focus:ring-2 focus:ring-brand-700">
+              <%= label %>
+            </label>
+          </div>
+        <% end %>
+      </div>
+    <% end %>
 
     <%# Danger zone — the one real, working control on this page: soft
         deactivation. %>

@@ -1,0 +1,10 @@
+<%# The dropdown's last row, as in Trello: Advanced search, which Enter in the
+    search box also opens (search_controller.js#advanced). _top: the dropdown
+    lives in a turbo-frame, and this leaves the page. %>
+<%= link_to search_path(q: query.presence),
+    data: { turbo_frame: "_top" },
+    class: "flex items-center gap-3 px-4 py-2.5 text-sm text-ink-700 border-t border-line hover:bg-surface-200 transition-colors" do %>
+  <i class="fa-solid fa-magnifying-glass text-ink-500 text-xs w-8 text-center" aria-hidden="true"></i>
+  <span class="flex-1">Advanced search</span>
+  <kbd class="text-[10px] font-mono text-ink-500 border border-line rounded px-1">↵</kbd>
+<% end %>

@@ -17,7 +17,12 @@
 
   locals: comment (Comment, with :user and card: :list preloaded)
 %>
+<%# Optional locals, for the account Activity page (which spans boards):
+    place     - the context line's location; defaults to the card's list.
+    link_data - the card link's data attributes; defaults to a full-page visit. %>
 <% card = comment.card %>
+<% place = local_assigns[:place] || card.list.name %>
+<% link_data = local_assigns[:link_data] || { turbo_frame: "_top" } %>
 <div class="flex items-start gap-3 p-4" data-feed-row="<%= dom_id(comment) %>" data-comment-row>
   <%= render "shared/avatar", user: comment.user, size: "h-8 w-8", text_size: "text-[11px]", css_class: "flex-shrink-0" %>
   <div class="min-w-0 flex-1">
@@ -25,14 +30,14 @@
       <span class="font-semibold"><%= comment.user&.display_name || "Deleted User" %></span>
       commented on
       <%= link_to card.title, card_path(card),
-          data: { turbo_frame: "_top" },
+          data: link_data,
           class: "font-medium text-brand-fg hover:underline" %>
     </p>
     <p class="text-sm text-ink-500 mt-1 break-words">
       <%= truncate(comment.content, length: 140) %>
     </p>
     <p class="text-xs text-ink-500 mt-0.5">
-      <%= card.list.name %> · <%= time_ago_in_words(comment.created_at) %> ago
+      <%= place %> · <%= time_ago_in_words(comment.created_at) %> ago
     </p>
   </div>
 </div>

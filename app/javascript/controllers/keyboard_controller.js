@@ -29,7 +29,8 @@ export default class extends Controller {
   static targets = ["helpOverlay"]
   // userId: for space (assign self). labels: [{id, color}] in board order, for
   // the number keys. Both rendered by boards/show.
-  static values = { userId: String, labels: Array }
+  // enabled: Trello's Settings > "Enable keyboard shortcuts" (User#keyboard_shortcuts).
+  static values = { userId: String, labels: Array, enabled: { type: Boolean, default: true } }
 
   connect() {
     this.boundKeydown = this.keydown.bind(this)
@@ -91,6 +92,14 @@ export default class extends Controller {
   }
 
   keydown(event) {
+    // Shortcuts switched off in Settings: every key is left alone (the
+    // clipboard keys included), except Escape. Closing the card, a popover
+    // or a field is how every dialog works, not a Trello shortcut.
+    if (!this.enabledValue) {
+      if (event.key === "Escape") this.handleEscape(event)
+      return
+    }
+
     if (this.clipboardKeydown(event)) return
 
     // Never hijack a modifier combo (Cmd/Ctrl/Alt) — those are the

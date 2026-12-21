@@ -101,7 +101,15 @@ class NotificationsControllerTest < ActionDispatch::IntegrationTest
     small = count_queries_for_index(notification_count: 3)
     large = count_queries_for_index(notification_count: 12)
 
-    assert_operator small, :<=, 10
+    # 10 -> 17. The feed now names each notification's card with its board and
+    # list and shows the actor's avatar: notifiable is polymorphic, so cards
+    # (direct, and via comments), lists, boards, actors and their avatars are
+    # each preloaded in one IN query per type (NotificationsController#preload!),
+    # a fixed set however many notifications there are; the equality below
+    # proves it. It also fixed a real N+1 (each comment's card was loaded per
+    # row). The layout this test renders adds the search dropdown's recent
+    # boards with their covers (fixed cost, see BoardsControllerTest).
+    assert_operator small, :<=, 17
     assert_equal small, large, "notifications#index query count must not grow with notification count (N+1 regression)"
   end
 
@@ -206,13 +214,100 @@ class NotificationsControllerTest < ActionDispatch::IntegrationTest
     user = User.create!(email: "notif_perf_#{notification_count}@example.com", password: "password")
     sign_in user
 
+    # Every notification on its own card, board and actor (with a photo), half
+    # of them about a comment: the feed now names each card's board and list
+    # and shows the actor's avatar, so any per-row lookup shows up as growth.
     notification_count.times do |i|
-      Notification.create!(recipient: user, actor: users(:two), notifiable: @card, action: "added_to_card")
+      actor = User.create!(email: "notif_actor_#{notification_count}_#{i}@example.com", password: "password", name: "Actor #{i}")
+      actor.avatar.attach(io: File.open(Rails.root.join("test/fixtures/files/test.png")), filename: "a.png", content_type: "image/png")
+      board = user.boards.create!(name: "Perf board #{i}")
+      card = board.lists.create!(name: "L", position: 1).cards.create!(title: "Perf card #{i}", position: 1)
+      notifiable = i.even? ? card : card.comments.create!(user: actor, content: "Comment #{i}")
+      Notification.create!(recipient: user, actor: actor, notifiable: notifiable, action: i.even? ? "added_to_card" : "comment")
     end
 
     result = count_queries { get notifications_url }
     assert_response :success
     sign_out user
     result
+  end
+
+  # --- Trello's notifications popover (2026-12-21) ---
+
+  test "each notification sits under its card, which names the board and list" do
+    board = @user.boards.create!(name: "Roadmap")
+    card = board.lists.create!(name: "Doing", position: 1).cards.create!(title: "Ship the thing", position: 1)
+    Notification.create!(recipient: @user, actor: users(:two), notifiable: card, action: "added_to_card")
+
+    get notifications_url
+
+    assert_select "[data-notification-card]", 1 do
+      assert_select "*", text: "Ship the thing"
+      assert_select "*", text: "Roadmap: Doing"
+    end
+  end
+
+  test "notifications on the same card in a row share one card heading" do
+    2.times { Notification.create!(recipient: @user, actor: users(:two), notifiable: @card, action: "added_to_card") }
+
+    get notifications_url
+
+    assert_select "[data-notification-card]", 1
+    assert_select "[data-notification-read]", 2
+  end
+
+  test "a comment notification shows the comment's text and the actor's avatar" do
+    comment = @card.comments.create!(user: users(:two), content: "Looks good to me")
+    Notification.create!(recipient: @user, actor: users(:two), notifiable: comment, action: "comment")
+
+    get notifications_url
+
+    assert_select "[data-notification-read]", text: /Looks good to me/
+    assert_select "[data-notification-read] [data-avatar], [data-notification-read] img, [data-notification-read] .rounded-full", minimum: 1
+  end
+
+  test "toggle_read flips one notification between read and unread, like Trello's dot" do
+    n = Notification.create!(recipient: @user, actor: users(:two), notifiable: @card, action: "added_to_card")
+
+    patch toggle_read_notification_url(n), as: :turbo_stream
+    assert_response :success
+    assert n.reload.read?
+    assert_match %(target="#{ActionView::RecordIdentifier.dom_id(n)}"), response.body
+
+    patch toggle_read_notification_url(n), as: :turbo_stream
+    assert_not n.reload.read?
+  end
+
+  test "each row has a Mark read / Mark unread button" do
+    unread = Notification.create!(recipient: @user, actor: users(:two), notifiable: @card, action: "added_to_card")
+    read = Notification.create!(recipient: @user, actor: users(:two), notifiable: @card, action: "comment", read_at: 1.hour.ago)
+
+    get notifications_url
+
+    assert_select "form[action=?] button[aria-label=?]", toggle_read_notification_path(unread), "Mark read"
+    assert_select "form[action=?] button[aria-label=?]", toggle_read_notification_path(read), "Mark unread"
+  end
+
+  test "toggle_read on someone else's notification is a 404" do
+    theirs = Notification.create!(recipient: users(:two), actor: @user, notifiable: @card, action: "added_to_card")
+
+    patch toggle_read_notification_url(theirs), as: :turbo_stream
+
+    assert_response :not_found
+    assert_not theirs.reload.read?
+  end
+
+  test "Mark all as read also clears every row's unread mark, not just the badge" do
+    Notification.create!(recipient: @user, actor: users(:two), notifiable: @card, action: "added_to_card")
+
+    patch read_all_notifications_url, as: :turbo_stream
+
+    assert_match %(target="notifications_list"), response.body
+    assert_no_match %(data-notification-read="false"), response.body
+  end
+
+  test "the popover links to the notification settings" do
+    get notifications_url
+    assert_select "a[href=?]", account_settings_path
   end
 end

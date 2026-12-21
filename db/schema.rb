@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_19_091621) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_21_110329) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -92,6 +92,9 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_19_091621) do
     t.datetime "updated_at", null: false
     t.datetime "closed_at"
     t.integer "background_preset"
+    t.boolean "show_complete_status", default: true, null: false
+    t.boolean "card_covers", default: true, null: false
+    t.text "description"
     t.index ["closed_at"], name: "index_boards_on_closed_at"
     t.index ["name"], name: "index_boards_on_name_trgm", opclass: :gin_trgm_ops, using: :gin
     t.index ["user_id"], name: "index_boards_on_user_id"
@@ -387,6 +390,8 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_19_091621) do
     t.datetime "deactivated_at"
     t.jsonb "notification_preferences", default: {}, null: false
     t.string "theme", default: "light", null: false
+    t.boolean "keyboard_shortcuts", default: true, null: false
+    t.boolean "colorblind", default: false, null: false
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
   end

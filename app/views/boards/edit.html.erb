@@ -42,7 +42,8 @@
       </div>
 
       <div class="pt-4 border-t border-line flex justify-between items-center mt-6">
-        <% if @board.owner?(current_user) %>
+        <%# Only once closed, as in Trello (boards#destroy enforces it). %>
+        <% if @board.owner?(current_user) && @board.closed? %>
           <%= link_to "Delete board", board_path(@board), data: { turbo_method: :delete, turbo_confirm: "Delete this entire board and all cards?" }, class: "text-danger-fg-muted text-sm hover:text-danger-fg" %>
         <% else %>
           <span></span>

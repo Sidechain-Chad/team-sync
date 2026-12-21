@@ -98,6 +98,80 @@ class LabelsControllerTest < ActionDispatch::IntegrationTest
     assert_equal small, large, "query count must not grow with card count (N+1 regression)"
   end
 
+  # A form inside a form is dropped by the browser's parser, so the label
+  # form's Delete button used to belong to the edit form (PATCH): clicking it,
+  # after the confirm, saved the label instead of deleting it. In the card's
+  # picker and in the board's Labels panel alike.
+  test "the label edit form's Delete is its own form, not nested in the edit form" do
+    [{ card_id: @card.id }, { from: "board" }].each do |context|
+      get edit_board_label_url(@board, @label, **context)
+
+      methods = css_select("form").map { |form| form.css("input[name=_method]").map { |i| i["value"] } }
+      assert methods.all? { |m| m.size <= 1 }, "a form carries two _method inputs (a nested form): #{methods.inspect}"
+      assert_includes methods, ["delete"], "no form of its own for Delete"
+    end
+  end
+
+  # --- Trello's board menu > Labels panel (2026-12-21) ---
+
+  test "the board's Labels panel lists every label with an edit link, Create, and the colorblind switch" do
+    get board_labels_url(@board)
+
+    assert_response :success
+    assert_select "turbo-frame#board_labels" do
+      assert_select "input[placeholder=?]", "Search labels…"
+      @board.labels.each do |label|
+        assert_select "a[href=?]", edit_board_label_path(@board, label, from: "board")
+      end
+      assert_select "a[href=?]", new_board_label_path(@board, from: "board"), text: "Create a new label"
+      assert_select "form[action=?] button", account_colorblind_path, text: "Enable colorblind friendly mode"
+    end
+  end
+
+  test "the panel's edit form stays in the panel and Cancel goes back to it" do
+    get edit_board_label_url(@board, @label, from: "board")
+
+    assert_response :success
+    assert_select "turbo-frame#board_labels form[action=?]", board_label_path(@board, @label)
+    assert_select "input[type=hidden][name=from][value=board]"
+    assert_select "a[href=?]", board_labels_path(@board), text: "Cancel"
+  end
+
+  test "saving from the panel updates the label, re-broadcasts its cards, and shows the panel again" do
+    @card.labels << @label unless @card.labels.include?(@label)
+
+    assert_turbo_stream_broadcasts(@board) do
+      patch board_label_url(@board, @label), params: { from: "board", label: { name: "Shipped", color: "green" } }
+    end
+
+    assert_redirected_to board_labels_path(@board)
+    assert_equal "Shipped", @label.reload.name
+  end
+
+  test "creating and deleting from the panel show the panel again" do
+    assert_difference("Label.count", 1) do
+      post board_labels_url(@board), params: { from: "board", label: { name: "New one", color: "sky" } }
+    end
+    assert_redirected_to board_labels_path(@board)
+
+    created = @board.labels.find_by!(name: "New one")
+    assert_difference("Label.count", -1) do
+      delete board_label_url(@board, created), params: { from: "board" }
+    end
+    assert_redirected_to board_labels_path(@board)
+  end
+
+  test "another board's Labels panel is a 404" do
+    get board_labels_url(boards(:two))
+    assert_response :not_found
+  end
+
+  test "the board menu has a Labels screen that loads the panel lazily" do
+    get board_url(@board)
+    assert_select "button[data-menu-screens-screen-param=labels]", text: /Labels/
+    assert_select "turbo-frame#board_labels[src=?][loading=lazy]", board_labels_path(@board)
+  end
+
   private
 
   def count_queries_for_label_update(cards_with_label:)

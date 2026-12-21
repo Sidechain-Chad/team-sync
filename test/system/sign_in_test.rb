@@ -24,7 +24,7 @@ class SignInTest < ApplicationSystemTestCase
       click_button "Sign in"
     end
 
-    assert_selector "h1", text: "My Workspaces"
+    assert_selector "h1", text: "Boards", visible: :all
   end
 
   test "bad credentials do not sign you in" do
@@ -42,7 +42,7 @@ class SignInTest < ApplicationSystemTestCase
       click_button "Sign in"
     end
 
-    assert_no_selector "h1", text: "My Workspaces"
+    assert_no_selector "h1", text: "Boards", visible: :all
     assert_selector "h2", text: "Welcome back"
   end
 end

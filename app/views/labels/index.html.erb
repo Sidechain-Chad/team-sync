@@ -1,0 +1,44 @@
+<%# Trello's board menu > Labels panel: every label on the board, searchable,
+    each with an edit pencil; Create a new label; and the colorblind friendly
+    mode button. Loaded lazily into the menu's Labels screen; editing and
+    creating happen inside this same frame (labels#edit/new with from=board),
+    and saving lands back here. %>
+<%= turbo_frame_tag "board_labels" do %>
+  <div class="p-3 space-y-3" data-controller="popover-search">
+    <label for="board_labels_search" class="sr-only">Search labels</label>
+    <input type="search" id="board_labels_search" placeholder="Search labels…" autocomplete="off"
+           data-popover-search-target="input" data-action="input->popover-search#filter"
+           class="w-full text-sm border border-line rounded px-2 py-1.5 bg-surface-0 focus:outline-none focus:ring-2 focus:ring-brand-700">
+
+    <div>
+      <p class="text-[11px] font-bold text-ink-500 uppercase tracking-wide mb-1.5">Labels</p>
+      <ul class="space-y-1">
+        <% @labels.each do |label| %>
+          <li class="flex items-center gap-1" data-popover-search-text="<%= label.name.presence || label.color %>">
+            <span class="flex-1 min-w-0 h-8 rounded flex items-center px-3 text-sm font-semibold truncate <%= label_solid_class(label.color) %>">
+              <%= label.name %>
+            </span>
+            <%= link_to edit_board_label_path(@board, label, from: "board"),
+                aria: { label: "Edit label #{label.name.presence || label.color}" },
+                class: "h-8 w-8 flex items-center justify-center rounded text-ink-500 hover:bg-surface-200 hover:text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" do %>
+              <i class="fa-solid fa-pen text-xs" aria-hidden="true"></i>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    </div>
+
+    <%= link_to "Create a new label", new_board_label_path(@board, from: "board"),
+        class: "block w-full text-center text-sm font-medium py-1.5 rounded bg-surface-200 hover:bg-surface-300 text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
+
+    <%# Trello's button here; the same setting as Settings > Accessibility. %>
+    <% on = current_user.colorblind? %>
+    <%= button_to account_colorblind_path,
+        method: :patch,
+        params: { colorblind: on ? "0" : "1" },
+        form: { class: "m-0", data: { controller: "colorblind-toggle", action: "submit->colorblind-toggle#apply", turbo_frame: "board_labels" } },
+        class: "w-full text-center text-sm font-medium py-1.5 rounded bg-surface-200 hover:bg-surface-300 text-ink-700 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" do %>
+      <%= on ? "Disable colorblind friendly mode" : "Enable colorblind friendly mode" %>
+    <% end %>
+  </div>
+<% end %>

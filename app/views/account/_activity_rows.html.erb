@@ -1,0 +1,20 @@
+<%#
+  One page of the account Activity feed. Shared by activity.html.erb (first
+  page) and activity.turbo_stream.erb (each "Load more" page), so a paged row
+  can never render differently from a first-page one.
+
+  Reuses the board feed's row partials. The feed spans boards, so the context
+  line names the board (Trello's "on board X") instead of the list, and cards
+  open in this page's modal frame as they always have here.
+
+  locals: feed (Array of Activity/Comment, newest first)
+%>
+<% link_data = { turbo_frame: "modal", turbo_action: "advance" } %>
+<% feed.each do |entry| %>
+  <% place = entry.card.list.board.name %>
+  <% if entry.is_a?(Comment) %>
+    <%= render "activities/board_comment", comment: entry, place: place, link_data: link_data %>
+  <% else %>
+    <%= render "activities/board_activity", activity: entry, place: place, link_data: link_data %>
+  <% end %>
+<% end %>

@@ -1,23 +1,26 @@
-<%# Default state: shown when the search input is empty. Same shape as
-    the results partial so the dropdown doesn't visually jump when the
-    user starts typing. %>
-<div class="px-4 py-2 border-b border-line bg-surface-50">
+<%# Default state: shown when the search input is empty. Like Trello's: the
+    boards you last viewed, each with its own cover, then Advanced search. %>
+<div class="px-4 pt-3 pb-1">
   <p class="text-[10px] font-bold text-ink-500 uppercase tracking-wider">Recent boards</p>
 </div>
 
 <% if recent_boards.any? %>
-  <div class="py-1 max-h-72 overflow-y-auto">
+  <div class="pb-1" data-search-recent>
     <% recent_boards.each do |board| %>
       <%= link_to board_path(board),
           data: { turbo: false },
-          class: "flex items-center gap-3 px-4 py-2 text-sm hover:bg-surface-200 transition-colors" do %>
-        <div class="h-7 w-10 rounded bg-gradient-to-br from-brand-500 to-brand-400 flex-shrink-0"></div>
+          class: "flex items-center gap-3 px-4 py-1.5 text-sm hover:bg-surface-200 transition-colors" do %>
+        <div class="w-8 h-6 rounded overflow-hidden flex-shrink-0" aria-hidden="true">
+          <%= render "boards/cover", board: board, height_class: "h-full" %>
+        </div>
         <span class="truncate text-ink-700"><%= board.name %></span>
       <% end %>
     <% end %>
   </div>
 <% else %>
-  <div class="px-4 py-6 text-center text-sm text-ink-500">
+  <div class="px-4 py-4 text-center text-sm text-ink-500">
     You don't have any boards yet.
   </div>
 <% end %>
+
+<%= render "search/advanced_row", query: "" %>
