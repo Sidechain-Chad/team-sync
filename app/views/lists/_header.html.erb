@@ -1,5 +1,5 @@
 <%= turbo_frame_tag dom_id(list, :header) do %>
-  <div class="flex justify-between items-center mb-2 handle cursor-grab hover:bg-surface-200 rounded py-1 px-2 transition group">
+  <div class="flex justify-between items-center mb-2 handle cursor-grab [[data-pinned]_&]:cursor-auto hover:bg-surface-200 rounded py-1 px-2 transition group">
 
     <%# 1. The Title (Clicking it activates Edit Mode) %>
     <div class="flex-1 flex items-center gap-2 min-w-0">
@@ -27,11 +27,6 @@
         <% end %>
       </div>
 
-      <%# 3. The ⋯ actions menu. Always visible (unlike delete) — same
-          discoverability as Trello's, and a hover-revealed trigger would
-          fight the dropdown staying open once the pointer leaves the header.
-          Rename and delete deliberately stay where they are above; this menu
-          only carries the new bulk/ordering actions. %>
       <%# Trello: a pinned list shows a pin in its header, and clicking it unpins
           the list. Shown only while the list column has data-pinned. %>
       <button type="button" data-action="pinned-lists#toggle"
@@ -46,6 +41,11 @@
               class="text-ink-300 hover:text-ink-700 bg-transparent border-0 cursor-pointer h-11 w-9 flex items-center justify-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1">
         <i class="fa-solid fa-down-left-and-up-right-to-center text-xs" aria-hidden="true"></i>
       </button>
+      <%# 3. The ⋯ actions menu. Always visible (unlike delete) — same
+          discoverability as Trello's, and a hover-revealed trigger would
+          fight the dropdown staying open once the pointer leaves the header.
+          Rename and delete deliberately stay where they are above; this menu
+          only carries the new bulk/ordering actions. %>
       <div class="relative" data-controller="dropdown" data-action="click@document->dropdown#hide">
         <button type="button"
                 data-dropdown-target="trigger"

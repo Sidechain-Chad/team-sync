@@ -15,6 +15,10 @@ export default class extends Controller {
       direction: 'horizontal',
       forceFallback: true,
       fallbackTolerance: 3,
+      // The lifted list goes on <body>, not into #board_lists, where
+      // pinned_lists_controller.js would treat it as a column and clip it at
+      // the divider.
+      fallbackOnBody: true,
       ghostClass: "list-ghost",
       chosenClass: "list-chosen",
       dragClass: "list-dragging",

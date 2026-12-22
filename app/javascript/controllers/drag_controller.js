@@ -11,6 +11,11 @@ export default class extends Controller {
       easing: "cubic-bezier(0.2, 0, 0, 1)",
       forceFallback: true,
       fallbackTolerance: 3,
+      // The lifted card goes on <body>, not inside its list: a list scrolled
+      // under a pinned list is clipped (clip-path, pinned_lists_controller.js),
+      // and the clip would cut the card at the divider and trap it below the
+      // neighbouring lists.
+      fallbackOnBody: true,
       ghostClass: "card-ghost",
       chosenClass: "card-chosen",
       dragClass: "card-dragging",

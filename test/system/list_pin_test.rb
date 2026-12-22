@@ -53,6 +53,43 @@ class ListPinTest < ApplicationSystemTestCase
     assert_in_delta before, left_of(@first), 1
   end
 
+  # A list that has scrolled under a pinned one is clipped at the divider
+  # (clip-path). A card lifted out of it must not stay inside that clip, or
+  # it's cut off at the divider and drawn below the neighbouring lists.
+  test "a card dragged out of a list under a pinned list isn't clipped" do
+    5.times { |i| @board.lists.create!(name: "Extra #{i}", position: 4 + i) }
+    visit board_path(@board)
+    pin(@last)
+
+    page.execute_script("document.getElementById('board_lists').scrollLeft = 150")
+    assert_selector "#list_#{@first.id}[style*='clip-path']"
+
+    ghost_clipped = page.evaluate_async_script(<<~JS, @first.id)
+      const [listId, done] = arguments
+      const card = document.querySelector(`#list_${listId} [data-controller~="drag"] > [data-id]`)
+      const r = card.getBoundingClientRect()
+      const x = r.right - 15, y = r.top + 15
+      const fire = (target, type, dx, buttons) => {
+        const o = { bubbles: true, cancelable: true, clientX: x + dx, clientY: y + dx / 2, button: 0, buttons, pointerId: 1, isPrimary: true }
+        target.dispatchEvent(new PointerEvent("pointer" + type, o))
+        target.dispatchEvent(new MouseEvent("mouse" + type, o))
+      }
+      const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+      ;(async () => {
+        fire(card, "down", 0, 1)
+        for (let i = 1; i <= 8; i++) { await wait(30); fire(document, "move", i * 8, 1) }
+        await wait(100)
+        const ghost = document.querySelector(".sortable-fallback")
+        const clipped = ghost ? ghost.closest("[style*='clip-path']") !== null : "no ghost"
+        for (let i = 7; i >= 0; i--) { await wait(30); fire(document, "move", i * 8, 1) }
+        fire(document, "up", 0, 0)
+        done(clipped)
+      })()
+    JS
+
+    assert_equal false, ghost_clipped
+  end
+
   private
 
   def pin(list)
