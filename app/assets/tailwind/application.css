@@ -315,6 +315,8 @@
        z-index 2, so it constrains nothing.
      ============================================================ */
   --z-index-content:     10;     /* in-page: map container, gap-inserter overlay */
+  --z-index-pinned:      30;     /* a pinned list column, above the lists that
+                                    scroll under it (gap inserter is 20) */
   --z-index-chrome:      40;     /* static furniture: bottom nav, planner side panel */
   --z-index-menu:        50;     /* transient page-level overlays, AND the top nav
                                     bar itself — see below */
@@ -985,6 +987,35 @@ input:autofill:focus {
   opacity: 1 !important;
 }
 .list-chosen { cursor: grabbing; }
+
+/* Trello's Pin list (pinned_lists_controller.js sets data-pinned, `order`
+   and `left`). Pinned lists stick to the left of #board_lists while the
+   other lists scroll under them, so they sit above list content (the gap
+   inserter is z 20). While a pinned list's own ⋯ menu is open it rises to
+   the menu tier; otherwise its z would cap the menu below the bottom nav.
+   A thin rule after the last pinned list marks where the rest begin, as in
+   Trello; it runs the lists' full height (their max-h in lists/_list).
+   Below 640px a 288px pinned column would cover nearly the whole board, so
+   there a pinned list only moves to the front and scrolls normally. */
+@media (min-width: 640px) {
+  [data-pinned] {
+    position: sticky;
+    z-index: var(--z-index-pinned);
+  }
+  [data-pinned]:has([data-dropdown-target="menu"]:not(.hidden)) {
+    z-index: var(--z-index-menu);
+  }
+  [data-pinned-last]::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: calc(var(--pinned-gap, 0.75rem) / -2);
+    width: 1px;
+    height: calc(100vh - 180px);
+    background: rgb(255 255 255 / 0.35);
+    pointer-events: none;
+  }
+}
 
 /* ============================================================
    Card-modal feed empty state (cards/show.html.erb).

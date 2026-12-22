@@ -32,6 +32,14 @@
           fight the dropdown staying open once the pointer leaves the header.
           Rename and delete deliberately stay where they are above; this menu
           only carries the new bulk/ordering actions. %>
+      <%# Trello: a pinned list shows a pin in its header, and clicking it unpins
+          the list. Shown only while the list column has data-pinned. %>
+      <button type="button" data-action="pinned-lists#toggle"
+              data-pinned-lists-id-param="<%= list.id %>"
+              aria-label="Unpin list" title="Unpin list"
+              class="hidden [[data-pinned]_&]:flex text-ink-500 hover:text-ink-700 bg-transparent border-0 cursor-pointer h-11 w-9 items-center justify-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1">
+        <i class="fa-solid fa-thumbtack text-xs" aria-hidden="true"></i>
+      </button>
       <%# Trello: collapse the list to a narrow strip (lists/_list, list_collapse_controller). %>
       <button type="button" data-action="list-collapse#collapse"
               aria-label="Collapse list" title="Collapse list"
@@ -142,6 +150,20 @@
             <%= turbo_frame_tag dom_id(list, :move_position), src: move_position_list_path(list), loading: :lazy, data: { refresh_on_open: true } do %>
               <p class="px-4 pb-2 text-xs text-ink-500">Loading positions…</p>
             <% end %>
+          </div>
+
+          <%# --- Pin list (Trello) --- this browser's own layout, not saved to
+              the board (pinned_lists_controller.js, on #board_lists). The label
+              follows the list's data-pinned, so a re-render can't leave it stale. %>
+          <div class="py-1 border-t border-line">
+            <button type="button"
+                    data-action="click->dropdown#close click->pinned-lists#toggle"
+                    data-pinned-lists-id-param="<%= list.id %>"
+                    class="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-ink-700 hover:bg-surface-200 transition-colors text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-700">
+              <i class="fa-solid fa-thumbtack text-ink-500 w-4 text-center" aria-hidden="true"></i>
+              <span class="[[data-pinned]_&]:hidden">Pin list</span>
+              <span class="hidden [[data-pinned]_&]:inline">Unpin list</span>
+            </button>
           </div>
 
           <%# --- Watch (Trello) --- per-user, so loaded lazily (lists#watch_status). %>
