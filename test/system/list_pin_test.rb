@@ -57,12 +57,7 @@ class ListPinTest < ApplicationSystemTestCase
   # (clip-path). A card lifted out of it must not stay inside that clip, or
   # it's cut off at the divider and drawn below the neighbouring lists.
   test "a card dragged out of a list under a pinned list isn't clipped" do
-    5.times { |i| @board.lists.create!(name: "Extra #{i}", position: 4 + i) }
-    visit board_path(@board)
-    pin(@last)
-
-    page.execute_script("document.getElementById('board_lists').scrollLeft = 150")
-    assert_selector "#list_#{@first.id}[style*='clip-path']"
+    scroll_first_under_pin
 
     ghost_clipped = page.evaluate_async_script(<<~JS, @first.id)
       const [listId, done] = arguments
@@ -80,7 +75,11 @@ class ListPinTest < ApplicationSystemTestCase
         for (let i = 1; i <= 8; i++) { await wait(30); fire(document, "move", i * 8, 1) }
         await wait(100)
         const ghost = document.querySelector(".sortable-fallback")
-        const clipped = ghost ? ghost.closest("[style*='clip-path']") !== null : "no ghost"
+        let clipped = "no ghost"
+        if (ghost) {
+          clipped = false
+          for (let el = ghost; el; el = el.parentElement) if (getComputedStyle(el).clipPath !== "none") clipped = true
+        }
         for (let i = 7; i >= 0; i--) { await wait(30); fire(document, "move", i * 8, 1) }
         fire(document, "up", 0, 0)
         done(clipped)
@@ -90,7 +89,86 @@ class ListPinTest < ApplicationSystemTestCase
     assert_equal false, ghost_clipped
   end
 
+  test "pinning a list that is partly under a pinned list shows all of it" do
+    scroll_first_under_pin
+    pin(@first)
+
+    assert_selector "#list_#{@first.id}[data-pinned]"
+    assert_not clipped?(@first), "a pinned list kept the clip it had while unpinned"
+  end
+
+  # A clipped column is its own stacking context and cuts off whatever pokes
+  # out of its left edge, menus included. Opening a menu there scrolls the
+  # list clear of the divider first.
+  test "opening a list's menu while it is under a pinned list shows the whole menu" do
+    scroll_first_under_pin
+    within("#header_list_#{@first.id}") { find("button[aria-label='List actions']").click }
+
+    assert_not clipped?(@first)
+    hit = page.evaluate_script(<<~JS)
+      (() => {
+        const menu = document.querySelector("#header_list_#{@first.id} [data-dropdown-target='menu']")
+        const r = menu.getBoundingClientRect()
+        return [[r.left + 4, r.top + 20], [r.left + r.width / 2, r.bottom - 8]]
+          .every(([x, y]) => menu.contains(document.elementFromPoint(x, y)))
+      })()
+    JS
+    assert hit, "part of the menu is hidden behind something"
+  end
+
+  test "collapsing a list re-clips the list that slides under the pinned one" do
+    scroll_first_under_pin
+    assert_not clipped?(@middle)
+
+    page.execute_script("document.querySelector('#list_#{@first.id} [aria-label=\"Collapse list\"]').click()")
+    assert_eventually(message: "the list that slid under the pin was never clipped") { clipped?(@middle) }
+  end
+
+  test "a list dragged from under a pinned list isn't clipped while it moves" do
+    scroll_first_under_pin
+
+    ghost_clip = page.evaluate_async_script(<<~JS, @first.id)
+      const [listId, done] = arguments
+      const handle = document.querySelector(`#list_${listId} .handle`)
+      const r = handle.getBoundingClientRect()
+      const x = r.right - 80, y = r.top + 12
+      const fire = (target, type, dx, buttons) => {
+        const o = { bubbles: true, cancelable: true, clientX: x + dx, clientY: y, button: 0, buttons, pointerId: 1, isPrimary: true }
+        target.dispatchEvent(new PointerEvent("pointer" + type, o))
+        target.dispatchEvent(new MouseEvent("mouse" + type, o))
+      }
+      const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+      ;(async () => {
+        fire(handle, "down", 0, 1)
+        for (let i = 1; i <= 6; i++) { await wait(30); fire(document, "move", i * 4, 1) }
+        await wait(100)
+        const ghost = document.querySelector(".sortable-fallback")
+        const clip = ghost ? getComputedStyle(ghost).clipPath : "no ghost"
+        for (let i = 5; i >= 0; i--) { await wait(30); fire(document, "move", i * 4, 1) }
+        fire(document, "up", 0, 0)
+        done(clip)
+      })()
+    JS
+
+    assert_equal "none", ghost_clip
+    assert_equal 1, @first.reload.position
+  end
+
   private
+  # Pin a list, add a few so the board overflows, and scroll until @first
+  # is partly under the pinned list (and so clipped at the divider).
+  def scroll_first_under_pin
+    5.times { |i| @board.lists.create!(name: "Extra #{i}", position: 4 + i) }
+    visit board_path(@board)
+    pin(@last)
+    page.execute_script("document.getElementById('board_lists').scrollLeft = 150")
+    assert_eventually(message: "@first never went under the pinned list") { clipped?(@first) }
+  end
+
+  def clipped?(list)
+    page.evaluate_script("getComputedStyle(document.getElementById('list_#{list.id}')).clipPath") != "none"
+  end
+
 
   def pin(list)
     within("#header_list_#{list.id}") do

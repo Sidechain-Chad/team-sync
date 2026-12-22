@@ -997,6 +997,14 @@ input:autofill:focus {
    Trello; it runs the lists' full height (their max-h in lists/_list).
    Below 640px a 288px pinned column would cover nearly the whole board, so
    there a pinned list only moves to the front and scrolls normally. */
+/* A column partly under the pinned lists, cut at the divider. Only the left
+   edge is inset; the other sides are pushed far out so nothing that overflows
+   the column's other edges is cut. Scoped to #board_lists so SortableJS's
+   lifted copy on <body>, which carries the same attributes, is never cut. */
+#board_lists > [data-pinned-cut] {
+  clip-path: inset(-100vh -100vw -100vh var(--pinned-cut));
+}
+
 @media (min-width: 640px) {
   [data-pinned] {
     position: sticky;

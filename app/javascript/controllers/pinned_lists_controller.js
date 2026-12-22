@@ -16,16 +16,29 @@ import { Controller } from "@hotwired/stimulus"
 //
 // The other columns are clipped at the divider as they scroll under the
 // pinned ones, as in Trello; otherwise a short pinned list leaves the cards
-// of a taller list showing beneath it, left of the divider.
+// of a taller list showing beneath it, left of the divider. The clip is a
+// CSS rule on `#board_lists > [data-pinned-cut]` (application.css), not an
+// inline style, so the copy SortableJS lifts onto <body> during a drag
+// (which clones attributes and inline styles) is never clipped.
+//
+// A clip-path also makes its column a stacking context, which would trap an
+// open ⋯ menu under the bottom nav and cut off the part of it left of the
+// divider. So a menu opened in a clipped list first scrolls the board until
+// that list is clear of the divider (reveal).
 //
 // Re-applied when a list is added or replaced (broadcasts replace whole list
-// columns) and whenever a pinned list changes width (collapse/expand).
+// columns), whenever any column changes width (collapse/expand), and when a
+// list drag's slide animation ends (positions read mid-animation are stale).
 export default class extends Controller {
   static values = { boardId: String }
 
   connect() {
     this.clip = this.clip.bind(this)
+    this.reveal = this.reveal.bind(this)
+    this.settled = this.settled.bind(this)
     this.element.addEventListener("scroll", this.clip, { passive: true })
+    this.element.addEventListener("dropdown:opened", this.reveal)
+    this.element.addEventListener("transitionend", this.settled)
     window.addEventListener("resize", this.clip)
     this.resizeObserver = new ResizeObserver(() => this.position())
     this.mutationObserver = new MutationObserver(() => this.apply())
@@ -35,6 +48,8 @@ export default class extends Controller {
 
   disconnect() {
     this.element.removeEventListener("scroll", this.clip)
+    this.element.removeEventListener("dropdown:opened", this.reveal)
+    this.element.removeEventListener("transitionend", this.settled)
     window.removeEventListener("resize", this.clip)
     this.mutationObserver.disconnect()
     this.resizeObserver.disconnect()
@@ -65,13 +80,15 @@ export default class extends Controller {
         list.removeAttribute("data-pinned-last")
         list.style.removeProperty("order")
         list.style.removeProperty("left")
-        list.style.removeProperty("clip-path")
       } else {
         list.setAttribute("data-pinned", "")
         list.style.order = String(at - ids.length)
-        this.resizeObserver.observe(list)
+        this.uncut(list)
       }
     })
+    // Every column: a pinned one changing width moves the divider, any other
+    // changing width (collapse) slides the columns after it under the pin.
+    Array.from(this.element.children).forEach(column => this.resizeObserver.observe(column))
     this.position()
   }
 
@@ -95,8 +112,8 @@ export default class extends Controller {
   }
 
   // Cut every other column (lists, the add-list column, Archived items) at
-  // the divider. Only the left edge is inset; the other sides are pushed far
-  // out so an open ⋯ menu that overflows its list is never cut off.
+  // the divider: data-pinned-cut plus --pinned-cut, the width to cut off its
+  // left edge (application.css draws the clip).
   clip() {
     const last = this.element.querySelector(":scope > [data-pinned-last]")
     const others = Array.from(this.element.children).filter(child => !child.hasAttribute("data-pinned"))
@@ -106,9 +123,38 @@ export default class extends Controller {
 
     others.forEach(column => {
       const cut = edge === null ? 0 : edge - column.getBoundingClientRect().left
-      if (cut > 0) column.style.clipPath = `inset(-100vh -100vw -100vh ${cut}px)`
-      else column.style.removeProperty("clip-path")
+      if (cut > 0) {
+        column.setAttribute("data-pinned-cut", "")
+        column.style.setProperty("--pinned-cut", `${cut}px`)
+      } else {
+        this.uncut(column)
+      }
     })
+  }
+
+  uncut(column) {
+    column.removeAttribute("data-pinned-cut")
+    column.style.removeProperty("--pinned-cut")
+  }
+
+  // A menu (any dropdown) opened inside a clipped list: scroll the board
+  // right until that list sits a gap clear of the divider, so neither the
+  // clip nor its stacking context can hide part of the menu.
+  reveal(event) {
+    const column = event.target.closest("#board_lists > *")
+    if (!column || column.parentElement !== this.element || !column.hasAttribute("data-pinned-cut")) return
+
+    const last = this.element.querySelector(":scope > [data-pinned-last]")
+    const gap = parseFloat(last?.style.getPropertyValue("--pinned-gap")) || 0
+    const cut = parseFloat(column.style.getPropertyValue("--pinned-cut")) || 0
+    this.element.scrollLeft -= cut + gap / 2
+    this.clip()
+  }
+
+  // A list column finished sliding into place (SortableJS animates the
+  // columns around a drop with a transform transition).
+  settled(event) {
+    if (event.target.parentElement === this.element) this.clip()
   }
 
   get lists() {

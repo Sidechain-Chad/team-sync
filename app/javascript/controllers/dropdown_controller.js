@@ -80,6 +80,9 @@ export default class extends Controller {
     this.startFollowing()
     this.focusField()
     this.refreshFrames()
+    // "dropdown:opened", for pinned_lists_controller.js: a menu opened in a
+    // list that is partly under a pinned list scrolls that list into view.
+    this.dispatch("opened")
   }
 
   // Lazy frames that show board state (the list menu's Move list and Move

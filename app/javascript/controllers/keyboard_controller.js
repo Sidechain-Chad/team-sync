@@ -665,8 +665,15 @@ export default class extends Controller {
   // The card containers only. Other elements carry data-list-id too (the
   // board filter's "3 of 7" count in each list header), and counting those
   // as lists made "the next list" the next header's counter.
+  //
+  // In on-screen order: a pinned list (pinned_lists_controller.js) is shown
+  // first by CSS `order` while keeping its DOM place, so sort by each list
+  // column's `order`. The sort is stable, so ties keep DOM order.
   allLists() {
     return Array.from(this.element.querySelectorAll('[id^="list_"][id$="_cards"][data-list-id]'))
+      .map(list => [list, Number(getComputedStyle(list.closest("#board_lists > *") || list).order) || 0])
+      .sort((a, b) => a[1] - b[1])
+      .map(([list]) => list)
   }
 
   // Cards currently visible in a list container, in DOM (visual) order —
