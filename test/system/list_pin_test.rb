@@ -154,6 +154,25 @@ class ListPinTest < ApplicationSystemTestCase
     assert_equal 1, @first.reload.position
   end
 
+  # Pinning is this browser's view of the board, measured for the screen.
+  # The printed board wraps its lists onto the page in their saved order, so
+  # none of it applies there: no cut, no sticky column, no reordering.
+  test "a printed board ignores pinning" do
+    scroll_first_under_pin
+    page.driver.browser.execute_cdp("Emulation.setEmulatedMedia", media: "print")
+
+    styles = page.evaluate_script(<<~JS)
+      [#{@first.id}, #{@last.id}].map(id => {
+        const s = getComputedStyle(document.getElementById(`list_${id}`))
+        return [s.clipPath, s.position, s.order, getComputedStyle(document.getElementById(`list_${id}`), "::after").content]
+      })
+    JS
+    assert_equal ["none", "static", "0", "none"], styles[0], "the list under the pin"
+    assert_equal ["none", "static", "0", "none"], styles[1], "the pinned list"
+  ensure
+    page.driver.browser.execute_cdp("Emulation.setEmulatedMedia", media: "")
+  end
+
   private
   # Pin a list, add a few so the board overflows, and scroll until @first
   # is partly under the pinned list (and so clipped at the divider).

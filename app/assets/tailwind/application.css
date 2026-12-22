@@ -1551,4 +1551,14 @@ span.flatpickr-weekday {
     border: 1px solid var(--color-line);
     box-shadow: none !important;
   }
+  /* Pin list is this browser's screen view (pinned_lists_controller.js): its
+     cut, sticky column, divider and reordering were all measured for the
+     scrolling board, so the printed board drops them and keeps saved order.
+     `order` is an inline style, hence !important. */
+  #board_lists > [data-pinned-cut] { clip-path: none !important; }
+  #board_lists > [data-pinned] {
+    position: static !important;
+    order: 0 !important;
+  }
+  #board_lists > [data-pinned-last]::after { content: none; }
 }
