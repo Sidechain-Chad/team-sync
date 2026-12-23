@@ -20,7 +20,7 @@ Click the collapse icon beside a list's `⋯` menu. The list shrinks to a narrow
 
 Open **List actions** (the `⋯` beside the list's name) and choose **Pin list**. The list moves to the front of the board and stays in view while you scroll sideways through the others; a thin line marks where the pinned lists end. Pin more than one and they line up in the order you pinned them. To unpin, click the pin icon in the list's header, or choose **Unpin list** from the same menu.
 
-Pinning only changes your own view in this browser. Other members don't see it, and the list keeps its real place on the board. On a phone, a pinned list moves to the front but scrolls with the rest.
+Pinning only changes your own view in this browser. Other members don't see it, and the list keeps its real place on the board. A pinned list can't be dragged; to change its real place, use **Move list** in the same menu. A printed board ignores pins and shows every list in its real place. On a phone, a pinned list moves to the front but scrolls with the rest.
 
 ## Reorder lists
 
