@@ -46,10 +46,10 @@
           fight the dropdown staying open once the pointer leaves the header.
           Rename and delete deliberately stay where they are above; this menu
           only carries the new bulk/ordering actions. %>
-      <div class="relative" data-controller="dropdown" data-action="click@document->dropdown#hide">
+      <div class="relative" data-controller="dropdown menu-screens" data-action="click@document->dropdown#hide">
         <button type="button"
                 data-dropdown-target="trigger"
-                data-action="click->dropdown#toggle"
+                data-action="click->menu-screens#reset click->dropdown#toggle"
                 class="text-ink-300 hover:text-ink-700 bg-transparent border-0 cursor-pointer h-11 w-11 flex items-center justify-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1"
                 title="List actions"
                 aria-label="List actions"
@@ -63,6 +63,10 @@
         <div data-dropdown-target="menu"
              class="hidden absolute right-0 top-full mt-2 w-64 bg-surface-0 rounded-lg shadow-2xl ring-1 ring-hairline z-menu overflow-hidden cursor-auto text-left">
 
+          <%# Two screens (menu_screens_controller): the actions, and Trello's
+              "Are you sure?" before archiving the list. Each open starts on
+              the actions. %>
+          <div data-menu-screens-target="screen" data-name="main">
           <%= render "shared/popover_header", title: "List actions", flush: true %>
 
           <%# Trello's first list action: a composer at the TOP of the list
@@ -182,15 +186,18 @@
             <% end %>
           </div>
 
-          <%# --- Archive this list (Trello) --- reversible, so no confirm;
-              restored from Archived items > Lists. --- %>
+          <%# --- Archive this list (Trello) --- asks first, as Trello does
+              (the confirm screen below); restored from Archived items > Lists.
+              Back from the confirm screen returns focus here. --- %>
           <div class="py-1 border-t border-line">
-            <%= button_to archive_list_path(list), method: :patch,
-                form: { class: "m-0 block" },
-                class: "w-full flex items-center gap-3 px-4 py-2.5 text-sm text-ink-700 bg-transparent border-0 cursor-pointer hover:bg-surface-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-700" do %>
+            <button type="button"
+                    data-action="menu-screens#show"
+                    data-menu-screens-screen-param="archive"
+                    data-menu-screens-focus
+                    class="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-ink-700 bg-transparent border-0 cursor-pointer hover:bg-surface-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-700">
               <i class="fa-solid fa-box-archive text-ink-500 w-4 text-center" aria-hidden="true"></i>
               <span>Archive this list</span>
-            <% end %>
+            </button>
           </div>
 
           <%# --- Archive all cards --- one activity per card, and a single
@@ -203,6 +210,30 @@
               <i class="fa-solid fa-box-archive text-ink-500 w-4 text-center" aria-hidden="true"></i>
               <span>Archive all cards</span>
             <% end %>
+          </div>
+          </div>
+
+          <%# Trello's confirm for Archive this list, in the menu rather than a
+              browser dialog. Focus starts on the button. %>
+          <div data-menu-screens-target="screen" data-name="archive" class="hidden">
+            <div class="relative flex items-center justify-center h-10 px-10 border-b border-line">
+              <button type="button" data-action="menu-screens#show" data-menu-screens-screen-param="main" aria-label="Back"
+                      class="absolute left-1 top-1 h-8 w-8 flex items-center justify-center rounded text-ink-500 hover:text-ink-700 hover:bg-surface-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
+                <i class="fa-solid fa-chevron-left text-xs" aria-hidden="true"></i>
+              </button>
+              <h3 class="text-sm font-semibold text-ink-700">Are you sure?</h3>
+              <button type="button" data-action="dropdown#dismiss" aria-label="Close popover"
+                      class="absolute right-1 top-1 h-8 w-8 flex items-center justify-center rounded text-ink-500 hover:text-ink-700 hover:bg-surface-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+              </button>
+            </div>
+            <div class="p-3 space-y-3">
+              <p class="text-sm text-ink-700">This list will be archived.</p>
+              <%= button_to "Archive list", archive_list_path(list), method: :patch,
+                  form: { class: "m-0 block" },
+                  data: { menu_screens_focus: true },
+                  class: "w-full bg-danger-600 hover:opacity-90 text-white px-3 py-1.5 rounded text-sm font-medium border-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1" %>
+            </div>
           </div>
 
         </div>

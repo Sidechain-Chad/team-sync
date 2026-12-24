@@ -1005,6 +1005,13 @@ input:autofill:focus {
   clip-path: inset(-100vh -100vw -100vh var(--pinned-cut));
 }
 
+/* Pinned lists are shown first by `order`, not moved in the DOM, so Tab and
+   screen readers follow the order on screen instead of the DOM's. Browsers
+   without reading-flow keep DOM order, as before. */
+#board_lists {
+  reading-flow: flex-visual;
+}
+
 @media (min-width: 640px) {
   [data-pinned] {
     position: sticky;

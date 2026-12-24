@@ -154,6 +154,22 @@ class ListPinTest < ApplicationSystemTestCase
     assert_equal 1, @first.reload.position
   end
 
+  # A pinned list is shown first by CSS `order`, not by moving it in the DOM,
+  # so Tab has to be told to follow the screen: from the pinned list it goes
+  # on to the list shown next to it, not to the one after it in the DOM.
+  test "Tab moves through the lists in the order they're shown" do
+    pin(@last)
+    assert_selector "#list_#{@last.id}[data-pinned]"
+
+    focus_tabbable(@last, :last)
+    page.driver.browser.action.send_keys(:tab).perform
+    assert_equal "list_#{@first.id}", focused_list, "Tab after the pinned list"
+
+    focus_tabbable(@first, :first)
+    page.driver.browser.action.key_down(:shift).send_keys(:tab).key_up(:shift).perform
+    assert_equal "list_#{@last.id}", focused_list, "Shift+Tab before the first unpinned list"
+  end
+
   # Pinning is this browser's view of the board, measured for the screen.
   # The printed board wraps its lists onto the page in their saved order, so
   # none of it applies there: no cut, no sticky column, no reordering.
@@ -188,6 +204,24 @@ class ListPinTest < ApplicationSystemTestCase
     page.evaluate_script("getComputedStyle(document.getElementById('list_#{list.id}')).clipPath") != "none"
   end
 
+  # Focus the first or last control in a list that Tab can reach.
+  def focus_tabbable(list, which)
+    focused = page.evaluate_script(<<~JS)
+      (() => {
+        const all = Array.from(document.getElementById("list_#{list.id}").querySelectorAll(
+          "a[href], button:not([disabled]), input:not([type=hidden]), textarea, select, [tabindex]"
+        )).filter(el => el.tabIndex >= 0 && el.getClientRects().length && getComputedStyle(el).visibility !== "hidden")
+        const el = #{which == :first ? "all[0]" : "all.at(-1)"}
+        el.focus()
+        return document.activeElement === el
+      })()
+    JS
+    assert focused, "couldn't focus a control in #{list.name}"
+  end
+
+  def focused_list
+    page.evaluate_script("document.activeElement.closest('#board_lists > *')?.id")
+  end
 
   def pin(list)
     within("#header_list_#{list.id}") do

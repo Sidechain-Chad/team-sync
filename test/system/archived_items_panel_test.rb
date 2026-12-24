@@ -50,6 +50,35 @@ end
 
 # Trello archives lists too; Archived items > Lists sends them back.
 class ArchivedListsTest < ApplicationSystemTestCase
+  # As in Trello, Archive this list asks first, inside the menu: "Are you
+  # sure?" / "This list will be archived." with a red Archive list button.
+  test "Archive this list asks first, and Back or closing the menu keeps the list" do
+    board = boards(:one)
+    list = board.lists.create!(name: "Parked list")
+    sign_in_as users(:one)
+    visit board_path(board)
+
+    within("#header_list_#{list.id}") do
+      find("button[aria-label='List actions']").click
+      click_button "Archive this list"
+
+      assert_text "Are you sure?"
+      assert_text "This list will be archived."
+      assert_no_button "Archive this list"
+      assert_equal "Archive list", page.evaluate_script("document.activeElement.textContent.trim()"),
+        "focus should move to the confirm button"
+
+      find("button[aria-label='Back']").click
+      assert_button "Archive this list"
+      click_button "Archive this list"
+      find("button[aria-label='List actions']").click
+
+      find("button[aria-label='List actions']").click
+      assert_button "Archive this list" # reopening the menu starts on the main screen
+    end
+    assert_not list.reload.archived?
+  end
+
   test "Archive this list, then Send to board from Archived items" do
     board = boards(:one)
     list = board.lists.create!(name: "Parked list")
@@ -59,6 +88,7 @@ class ArchivedListsTest < ApplicationSystemTestCase
     within("#header_list_#{list.id}") do
       find("button[aria-label='List actions']").click
       click_button "Archive this list"
+      click_button "Archive list"
     end
     assert_eventually(message: "list never archived") { list.reload.archived? }
     assert_no_selector "#list_#{list.id}"

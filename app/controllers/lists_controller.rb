@@ -114,6 +114,7 @@ class ListsController < ApplicationController
   def unarchive
     @list = current_user.all_lists.find(params[:id])
     @list.unarchive!
+    @list.board.log_activity(current_user, "restored_list", @list.name)
     broadcast_list_insert(@list.reload)
 
     redirect_to (params[:from_archive].present? ? archive_board_path(@list.board, tab: "lists") : board_path(@list.board)),

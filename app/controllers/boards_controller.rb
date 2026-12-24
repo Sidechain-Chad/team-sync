@@ -255,12 +255,14 @@ class BoardsController < ApplicationController
 
   def close
     @board.close!
+    @board.log_activity(current_user, "closed_board")
     redirect_to boards_path,
                 notice: "\"#{@board.name}\" is closed. You can reopen it any time from Closed boards."
   end
 
   def reopen
     @board.reopen!
+    @board.log_activity(current_user, "reopened_board")
     redirect_to board_path(@board), notice: "\"#{@board.name}\" is open again."
   end
 

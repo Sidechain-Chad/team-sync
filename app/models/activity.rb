@@ -18,7 +18,8 @@ class Activity < ApplicationRecord
 
   def message
     case action
-    # Board events, in Trello's words (trello.com board activity, 2026-12-23).
+    # Board events, in Trello's words (trello.com board activity, 2026-12-23
+    # and 2026-12-24).
     # description holds the name at the time: the list's or member's name, or
     # the board's old name for a rename.
     when "created_board"
@@ -31,6 +32,12 @@ class Activity < ApplicationRecord
       "added #{description} to this board"
     when "archived_list"
       "archived list #{description}"
+    when "restored_list"
+      "sent list #{description} to the board"
+    when "closed_board"
+      "closed this board"
+    when "reopened_board"
+      "re-opened this board"
     when "added_member"
       "added #{description} to this board"
     when "created"

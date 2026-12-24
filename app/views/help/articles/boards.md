@@ -36,7 +36,7 @@ Open the board menu and choose **Settings** for two switches that change what ev
 
 ## See a board's activity
 
-Open the board's `⋯` menu and choose **Activity** for everything that has happened on the board, newest first, with **Load more** at the bottom. That covers its cards and the board itself: who created or renamed it, changed its description, added or archived a list, or added a member. Renaming or moving a list isn't listed. Switch between **All** and **Comments** at the top to see only the discussion. Your own board changes also show on your account's **Activity** page.
+Open the board's `⋯` menu and choose **Activity** for everything that has happened on the board, newest first, with **Load more** at the bottom. That covers its cards and the board itself: who created, renamed, closed or reopened it, changed its description, added, archived or restored a list, or added a member. Renaming or moving a list isn't listed. Switch between **All** and **Comments** at the top to see only the discussion. Your own board changes also show on your account's **Activity** page.
 
 ## Close and reopen a board
 

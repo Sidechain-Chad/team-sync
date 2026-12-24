@@ -52,7 +52,7 @@ Drag a list by its header, or open **List actions** and pick a position under **
 
 ## Archive a list
 
-In **List actions**, choose **Archive this list**. The list and its cards leave the board (and search and the planner) but nothing is deleted. To bring it back, open **Archived items**, switch to **Lists** and click **Send to board**; it returns at the end of the board.
+In **List actions**, choose **Archive this list**, then **Archive list** to confirm. The list and its cards leave the board (and search and the planner) but nothing is deleted. To bring it back, open **Archived items**, switch to **Lists** and click **Send to board**; it returns at the end of the board.
 
 ## Delete a list
 

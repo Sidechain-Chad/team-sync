@@ -3,9 +3,11 @@ require "test_helper"
 # Trello's board-level activity: alongside card events, a board's Activity
 # (and the actor's account Activity) shows what happened to the board itself.
 # Only the events Trello was seen showing, in its words (checked on trello.com
-# 2026-12-23): created this board, renamed this board (from …), changed
-# description of this board, added <list> to this board, archived list <list>,
-# added <member> to this board. Trello records list renames, list moves and
+# 2026-12-23 and 2026-12-24): created this board, renamed this board
+# (from …), changed description of this board, added <list> to this board,
+# archived list <list>, sent list <list> to the board, added <member> to this
+# board, closed this board, re-opened this board. Trello records list renames,
+# list moves and
 # list colours but does not show them, so neither does TeamSync.
 class BoardActivityEventsTest < ActionDispatch::IntegrationTest
   include Devise::Test::IntegrationHelpers
@@ -84,6 +86,22 @@ class BoardActivityEventsTest < ActionDispatch::IntegrationTest
     assert_equal [["archived_list", "Old stuff"]], board_events.pluck(:action, :description)
   end
 
+  test "sending an archived list back to the board logs sent list <list> to the board" do
+    list = @board.lists.create!(name: "Old stuff", position: 1)
+    list.archive!
+
+    patch unarchive_list_url(list, from_archive: 1)
+
+    assert_equal [["restored_list", "Old stuff"]], board_events.pluck(:action, :description)
+  end
+
+  test "closing and reopening a board logs both" do
+    patch close_board_url(@board)
+    patch reopen_board_url(@board)
+
+    assert_equal %w[closed_board reopened_board], board_events.pluck(:action)
+  end
+
   test "adding a member logs added <member> to this board, once" do
     friend = User.create!(email: "events_member@example.com", password: "password", name: "Kit Member")
 
@@ -113,6 +131,9 @@ class BoardActivityEventsTest < ActionDispatch::IntegrationTest
     @board.log_activity(@user, "added_list", "Review")
     @board.log_activity(@user, "archived_list", "Review")
     @board.log_activity(@user, "added_member", "Sam Friend")
+    @board.log_activity(@user, "restored_list", "Review")
+    @board.log_activity(@user, "closed_board")
+    @board.log_activity(@user, "reopened_board")
 
     get activity_board_url(@board)
 
@@ -124,7 +145,10 @@ class BoardActivityEventsTest < ActionDispatch::IntegrationTest
     assert_match "added Review to this board", body
     assert_match "archived list Review", body
     assert_match "added Sam Friend to this board", body
-    assert_select "[data-activity-row]", 6
+    assert_match "sent list Review to the board", body
+    assert_match "closed this board", body
+    assert_match "re-opened this board", body
+    assert_select "[data-activity-row]", 9
 
     get activity_board_url(@board, filter: "comments")
     assert_no_match "created this board", response.body
