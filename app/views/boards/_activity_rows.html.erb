@@ -6,11 +6,14 @@
   Deliberately just the rows — no wrapper element. The html page supplies the
   bordered container, and the turbo_stream appends into that same container.
 
-  locals: feed (Array of Activity/Comment, newest first)
+  locals: feed (Array of Activity/Comment, newest first; an Activity with no
+          card is a board event)
 %>
 <% feed.each do |entry| %>
   <% if entry.is_a?(Comment) %>
     <%= render "activities/board_comment", comment: entry %>
+  <% elsif entry.board_event? %>
+    <%= render "activities/board_event", activity: entry %>
   <% else %>
     <%= render "activities/board_activity", activity: entry %>
   <% end %>

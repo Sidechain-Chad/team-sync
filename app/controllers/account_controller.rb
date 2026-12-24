@@ -51,8 +51,12 @@ class AccountController < ApplicationController
     # Rails' automatic inverse, so that costs no query per row; only the
     # card → list → board chain needs preloading.
     # `id: :desc` breaks created_at ties so pages can't overlap or skip.
-    activities = current_user.activities.where(card_id: card_ids)
-                             .includes(card: { list: :board })
+    # Your card events on cards you can still open, plus your board events
+    # (Trello's "added <list> to this board", ...) on boards you can still open.
+    activities = current_user.activities
+                             .where(card_id: card_ids)
+                             .or(current_user.activities.where(card_id: nil, board_id: current_user.open_boards.select(:id)))
+                             .includes(:board, card: { list: :board })
                              .order(created_at: :desc, id: :desc).limit(depth)
     comments = current_user.comments.where(card_id: card_ids)
                            .includes(card: { list: :board })

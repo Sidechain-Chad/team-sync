@@ -9,7 +9,8 @@ class BoardUsersController < ApplicationController
     # 2. Check if user exists
     if user
       # 3. Create the connection (unless they are already connected)
-      @board.board_users.find_or_create_by(user: user)
+      membership = @board.board_users.find_or_create_by(user: user)
+      @board.log_activity(current_user, "added_member", user.display_name) if membership.previously_new_record?
       redirect_to return_path, notice: "#{user.display_name} added to the board."
     else
       redirect_to return_path, alert: "User not found. Check the email."

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_21_110329) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_23_092838) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -46,13 +46,16 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_21_110329) do
 
   create_table "activities", force: :cascade do |t|
     t.bigint "user_id", null: false
-    t.bigint "card_id", null: false
+    t.bigint "card_id"
     t.string "action"
     t.text "description"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "board_id"
+    t.index ["board_id"], name: "index_activities_on_board_id"
     t.index ["card_id"], name: "index_activities_on_card_id"
     t.index ["user_id"], name: "index_activities_on_user_id"
+    t.check_constraint "card_id IS NOT NULL OR board_id IS NOT NULL", name: "activities_card_or_board"
   end
 
   create_table "board_favorites", force: :cascade do |t|
@@ -398,6 +401,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_21_110329) do
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "activities", "boards"
   add_foreign_key "activities", "cards"
   add_foreign_key "activities", "users"
   add_foreign_key "board_favorites", "boards"

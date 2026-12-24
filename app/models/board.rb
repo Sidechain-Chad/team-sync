@@ -20,6 +20,8 @@ class Board < ApplicationRecord
   # Card#subscribers (members ∪ card watchers ∪ board watchers) for every card
   # on this board — see that method for the audience it does and doesn't reach.
   has_many :board_watchers, dependent: :destroy
+  # Board-level events only (card events reach the board through its cards).
+  has_many :board_activities, -> { where(card_id: nil) }, class_name: "Activity", dependent: :delete_all
   has_many :watchers, through: :board_watchers, source: :user
 
   # :tile is a named variant. NOT preprocessed — on Cloudinary it's only a
@@ -182,6 +184,11 @@ class Board < ApplicationRecord
   # Returns the subset of addresses that matched no account, so the caller
   # can report them — self-invites are matched (and silently skipped) rather
   # than reported, same as before.
+  # Trello's board-level activity: see Activity#message for the actions.
+  def log_activity(user, action, description = nil)
+    board_activities.create!(user: user, action: action, description: description)
+  end
+
   def invite_users(emails_string, inviter)
     return [] if emails_string.blank?
 
@@ -192,7 +199,8 @@ class Board < ApplicationRecord
       if user.nil?
         unmatched << email
       elsif user != inviter
-        board_users.find_or_create_by(user: user)
+        membership = board_users.find_or_create_by(user: user)
+        log_activity(inviter, "added_member", user.display_name) if membership.previously_new_record?
       end
     end
     unmatched

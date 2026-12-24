@@ -6,6 +6,7 @@ class ListsController < ApplicationController
     @list = @board.lists.new(list_params)
 
     if @list.save
+      @board.log_activity(current_user, "added_list", @list.name)
       # Insertion is broadcast (see broadcast_list_insert), not rendered into
       # this response — the actor is subscribed to the same board stream, so
       # rendering it here too would double it up. Only the form reset below
@@ -99,6 +100,7 @@ class ListsController < ApplicationController
   def archive
     @list = current_user.all_lists.find(params[:id])
     @list.archive!
+    @list.board.log_activity(current_user, "archived_list", @list.name)
     Turbo::StreamsChannel.broadcast_remove_to(@list.board, target: helpers.dom_id(@list))
 
     respond_to do |format|
@@ -260,6 +262,7 @@ class ListsController < ApplicationController
     # (therefore empty) list and needs no preload, but a COPY arrives full of
     # cards, and rendering lists/_list without the preload is an N+1 across every
     # one of them. Same preload broadcast_list_replace uses.
+    @list.board.log_activity(current_user, "added_list", new_list.name)
     broadcast_list_insert_after(list_with_cards_preloaded(new_list), after: @list)
 
     respond_to do |format|

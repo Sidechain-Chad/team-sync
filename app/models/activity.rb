@@ -1,15 +1,38 @@
 class Activity < ApplicationRecord
   belongs_to :user, optional: true
-  belongs_to :card
+  # A card event has a card. A board event (Trello's "created this board",
+  # "added <list> to this board", ...) has a board and no card; see
+  # Board#log_activity. The DB enforces one or the other
+  # (activities_card_or_board).
+  belongs_to :card, optional: true
+  belongs_to :board, optional: true
 
   validates :action, presence: true
+  validate :card_or_board
 
-  after_create_commit do
+  after_create_commit if: :card_id do
     broadcast_prepend_to card, target: "activities_and_comments", partial: "activities/activity"
   end
 
+  def board_event? = card_id.nil?
+
   def message
     case action
+    # Board events, in Trello's words (trello.com board activity, 2026-12-23).
+    # description holds the name at the time: the list's or member's name, or
+    # the board's old name for a rename.
+    when "created_board"
+      "created this board"
+    when "renamed_board"
+      "renamed this board (from #{description})"
+    when "changed_board_description"
+      "changed description of this board"
+    when "added_list"
+      "added #{description} to this board"
+    when "archived_list"
+      "archived list #{description}"
+    when "added_member"
+      "added #{description} to this board"
     when "created"
       "created this card"
     when "moved"
@@ -43,5 +66,11 @@ class Activity < ApplicationRecord
       # as a blank row in the feed.
       description.presence || "made a change to this card"
     end
+  end
+
+  private
+
+  def card_or_board
+    errors.add(:base, "Activity needs a card or a board") if card_id.nil? && board_id.nil? && card.nil? && board.nil?
   end
 end

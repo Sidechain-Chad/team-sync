@@ -11,6 +11,10 @@
 %>
 <% link_data = { turbo_frame: "modal", turbo_action: "advance" } %>
 <% feed.each do |entry| %>
+  <% if entry.is_a?(Activity) && entry.board_event? %>
+    <%= render "activities/board_event", activity: entry, place: entry.board.name %>
+    <% next %>
+  <% end %>
   <% place = entry.card.list.board.name %>
   <% if entry.is_a?(Comment) %>
     <%= render "activities/board_comment", comment: entry, place: place, link_data: link_data %>

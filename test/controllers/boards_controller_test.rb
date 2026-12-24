@@ -1887,10 +1887,11 @@ class BoardsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # The copy logs one board event ("created this board") and no card events.
   test "copy creates NO per-card activities" do
     board, = rich_board
 
-    assert_no_difference -> { Activity.count } do
+    assert_no_difference -> { Activity.where.not(card_id: nil).count } do
       post copy_board_url(board), params: { name: "Quiet Copy" }
     end
   end

@@ -100,8 +100,10 @@ class BoardsController < ApplicationController
     # the DB's order among rows sharing a created_at is unspecified, so the
     # LIMIT could cut a tied group differently on two requests and page 2 would
     # repeat or skip a row. Within one table (created_at, id) is a total order.
+    # Card events on this board's cards, plus the board's own events (Trello's
+    # "added <list> to this board" and the like, Board#log_activity).
     activities = Activity
-                   .where(card_id: card_ids)
+                   .where(card_id: card_ids).or(Activity.where(board_id: @board.id, card_id: nil))
                    .includes(:user, { user: { avatar_attachment: :blob } }, card: :list)
                    .order(created_at: :desc, id: :desc)
                    .limit(depth)
@@ -150,6 +152,7 @@ class BoardsController < ApplicationController
     @board = current_user.boards.new(board_params)
 
     if @board.save
+      @board.log_activity(current_user, "created_board")
       unmatched = @board.invite_users(params[:emails], current_user)
       redirect_to @board, notice: creation_notice(unmatched)
     else
@@ -185,8 +188,12 @@ class BoardsController < ApplicationController
       # on failure so a rejected (blank) name is never left on screen. 200
       # either way — the form is frame-targeted, and Turbo drops a 4xx
       # turbo-stream response for those.
-      flash.now[:alert] = @board.errors.full_messages.to_sentence unless @board.update(params.require(:board).permit(:name))
-      @board.reload if flash.now[:alert]
+      if @board.update(params.require(:board).permit(:name))
+        log_board_changes
+      else
+        flash.now[:alert] = @board.errors.full_messages.to_sentence
+        @board.reload
+      end
 
       streams = [turbo_stream.replace(helpers.dom_id(@board, :title), partial: "boards/title", locals: { board: @board })]
       streams << turbo_stream.replace("flash", partial: "shared/flash") if flash.now[:alert]
@@ -194,6 +201,8 @@ class BoardsController < ApplicationController
     end
 
     if @board.update(board_params)
+      log_board_changes
+
       if params.dig(:board, :remove_background) == "1" && params.dig(:board, :background).blank?
         @board.background.purge_later
       end
@@ -279,6 +288,7 @@ class BoardsController < ApplicationController
                          alert: "Couldn't copy this board: #{e.record.errors.full_messages.to_sentence}"
     end
 
+    new_board.log_activity(current_user, "created_board")
     redirect_to board_path(new_board), notice: "Copied to \"#{new_board.name}\"."
   end
 
@@ -376,6 +386,13 @@ class BoardsController < ApplicationController
   end
 
   private
+
+  # After a successful update: Trello's "renamed this board (from …)" and
+  # "changed description of this board". Only real changes count.
+  def log_board_changes
+    @board.log_activity(current_user, "renamed_board", @board.name_before_last_save) if @board.saved_change_to_name?
+    @board.log_activity(current_user, "changed_board_description") if @board.saved_change_to_description?
+  end
 
   # 1-based page for the activity feed. Anything junk, zero or negative reads as
   # page 1 — `to_i` turns "abc" and "" into 0, so one guard covers all of them.
