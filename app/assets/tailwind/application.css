@@ -315,6 +315,8 @@
        z-index 2, so it constrains nothing.
      ============================================================ */
   --z-index-content:     10;     /* in-page: map container, gap-inserter overlay */
+  --z-index-pinned:      30;     /* a pinned list column, above the lists that
+                                    scroll under it (gap inserter is 20) */
   --z-index-chrome:      40;     /* static furniture: bottom nav, planner side panel */
   --z-index-menu:        50;     /* transient page-level overlays, AND the top nav
                                     bar itself — see below */
@@ -986,6 +988,50 @@ input:autofill:focus {
 }
 .list-chosen { cursor: grabbing; }
 
+/* Trello's Pin list (pinned_lists_controller.js sets data-pinned, `order`
+   and `left`). Pinned lists stick to the left of #board_lists while the
+   other lists scroll under them, so they sit above list content (the gap
+   inserter is z 20). While a pinned list's own ⋯ menu is open it rises to
+   the menu tier; otherwise its z would cap the menu below the bottom nav.
+   A thin rule after the last pinned list marks where the rest begin, as in
+   Trello; it runs the lists' full height (their max-h in lists/_list).
+   Below 640px a 288px pinned column would cover nearly the whole board, so
+   there a pinned list only moves to the front and scrolls normally. */
+/* A column partly under the pinned lists, cut at the divider. Only the left
+   edge is inset; the other sides are pushed far out so nothing that overflows
+   the column's other edges is cut. Scoped to #board_lists so SortableJS's
+   lifted copy on <body>, which carries the same attributes, is never cut. */
+#board_lists > [data-pinned-cut] {
+  clip-path: inset(-100vh -100vw -100vh var(--pinned-cut));
+}
+
+/* Pinned lists are shown first by `order`, not moved in the DOM, so Tab and
+   screen readers follow the order on screen instead of the DOM's. Browsers
+   without reading-flow keep DOM order, as before. */
+#board_lists {
+  reading-flow: flex-visual;
+}
+
+@media (min-width: 640px) {
+  [data-pinned] {
+    position: sticky;
+    z-index: var(--z-index-pinned);
+  }
+  [data-pinned]:has([data-dropdown-target="menu"]:not(.hidden)) {
+    z-index: var(--z-index-menu);
+  }
+  [data-pinned-last]::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: calc(var(--pinned-gap, 0.75rem) / -2);
+    width: 1px;
+    height: calc(100vh - 180px);
+    background: rgb(255 255 255 / 0.35);
+    pointer-events: none;
+  }
+}
+
 /* ============================================================
    Card-modal feed empty state (cards/show.html.erb).
 
@@ -1403,4 +1449,123 @@ span.flatpickr-weekday {
    the year out of view). */
 [data-datepicker-target="calendar"] .flatpickr-current-month {
   font-size: 1rem;
+}
+
+/* ============================================================
+   Colorblind friendly mode — Trello's Settings > Accessibility.
+   <html data-colorblind> (User#colorblind) lays a distinct pattern over
+   every label colour, so labels can be told apart without colour. The
+   hooks are the label-color-* classes CardLabelsHelper#label_solid_class
+   appends, so every surface showing a label colour gets one: tile pills,
+   the card's labels, the pickers, the filter, covers.
+
+   The pattern ink is a translucent white over the dark fills and a
+   translucent black over the two light ones (yellow, lime, which carry
+   dark text). Kept faint so the pill's text keeps its contrast. These are
+   user-content colours, not chrome, so they don't use the theme tokens and
+   don't change in dark mode — the same rule as Label::COLORS itself.
+   ============================================================ */
+[data-colorblind] [class*="label-color-"] { --cb-ink: rgb(255 255 255 / 0.3); }
+[data-colorblind] .label-color-yellow,
+[data-colorblind] .label-color-lime { --cb-ink: rgb(0 0 0 / 0.2); }
+
+/* diagonal stripes */
+[data-colorblind] .label-color-green {
+  background-image: repeating-linear-gradient(45deg, var(--cb-ink) 0 2px, transparent 2px 7px);
+}
+/* dots */
+[data-colorblind] .label-color-yellow {
+  background-image: radial-gradient(circle, var(--cb-ink) 1.2px, transparent 1.6px);
+  background-size: 6px 6px;
+}
+/* horizontal stripes */
+[data-colorblind] .label-color-orange {
+  background-image: repeating-linear-gradient(0deg, var(--cb-ink) 0 2px, transparent 2px 6px);
+}
+/* vertical stripes */
+[data-colorblind] .label-color-red {
+  background-image: repeating-linear-gradient(90deg, var(--cb-ink) 0 2px, transparent 2px 6px);
+}
+/* diagonal stripes, the other way */
+[data-colorblind] .label-color-purple {
+  background-image: repeating-linear-gradient(-45deg, var(--cb-ink) 0 2px, transparent 2px 7px);
+}
+/* checkerboard */
+[data-colorblind] .label-color-blue {
+  background-image: conic-gradient(var(--cb-ink) 25%, transparent 0 50%, var(--cb-ink) 0 75%, transparent 0);
+  background-size: 8px 8px;
+}
+/* crosshatch */
+[data-colorblind] .label-color-sky {
+  background-image:
+    repeating-linear-gradient(45deg, var(--cb-ink) 0 1px, transparent 1px 6px),
+    repeating-linear-gradient(-45deg, var(--cb-ink) 0 1px, transparent 1px 6px);
+}
+/* grid */
+[data-colorblind] .label-color-lime {
+  background-image:
+    linear-gradient(var(--cb-ink) 1px, transparent 1px),
+    linear-gradient(90deg, var(--cb-ink) 1px, transparent 1px);
+  background-size: 6px 6px;
+}
+/* rings */
+[data-colorblind] .label-color-pink {
+  background-image: radial-gradient(circle, transparent 1.5px, var(--cb-ink) 2px 3px, transparent 3.5px);
+  background-size: 9px 9px;
+}
+/* sawtooth */
+[data-colorblind] .label-color-black {
+  background-image: linear-gradient(45deg, var(--cb-ink) 50%, transparent 50%);
+  background-size: 8px 8px;
+}
+
+/* ============================================================
+   Printing a board — Trello's board menu > Print, export, and share > Print.
+   The app chrome drops out ([data-print-hide]: the nav bars, the board
+   header's action cluster, Add a card / Add another list, Archived items),
+   and the board stops being a horizontally scrolling canvas: its lists wrap
+   onto the page at their full height on a plain surface, each kept whole
+   where it fits. Hover-only controls on tiles stay hidden.
+   ============================================================ */
+@media print {
+  [data-print-hide] { display: none !important; }
+
+  body,
+  .board-canvas {
+    background: var(--color-surface-0) !important;
+    background-image: none !important;
+  }
+  .board-canvas,
+  #board_lists,
+  .list-cards-scroll {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  #board_lists {
+    flex-wrap: wrap;
+    row-gap: 1rem;
+  }
+  /* The board name is white over the wallpaper; on paper it needs ink. */
+  .board-canvas h1,
+  .board-canvas h1 + *,
+  .board-canvas a:has(> h1) {
+    color: var(--color-ink-900) !important;
+  }
+  #board_lists > [id^="list_"] {
+    max-height: none !important;
+    break-inside: avoid;
+    border: 1px solid var(--color-line);
+    box-shadow: none !important;
+  }
+  /* Pin list is this browser's screen view (pinned_lists_controller.js): its
+     cut, sticky column, divider and reordering were all measured for the
+     scrolling board, so the printed board drops them and keeps saved order.
+     `order` is an inline style, hence !important. */
+  #board_lists > [data-pinned-cut] { clip-path: none !important; }
+  #board_lists > [data-pinned] {
+    position: static !important;
+    order: 0 !important;
+  }
+  #board_lists > [data-pinned-last]::after { content: none; }
 }

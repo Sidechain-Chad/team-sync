@@ -10,3 +10,8 @@
 <%= turbo_stream.update "card_face_avatars_#{@card.id}" do %>
   <%= render "cards/avatars", card: @card %>
 <% end %>
+
+<%# The card ⋯ menu's Join / Leave item, for the signed-in user. %>
+<%= turbo_stream.replace dom_id(@card, :menu_toggles) do %>
+  <%= render "cards/menu_toggles", card: @card %>
+<% end %>

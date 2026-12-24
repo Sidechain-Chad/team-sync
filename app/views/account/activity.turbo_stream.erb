@@ -1,0 +1,11 @@
+<%# A "Load more" page: append the rows, then replace the control with the
+    next page's version of itself (empty once the history runs out). Same
+    shape as boards/activity.turbo_stream.erb. %>
+<%= turbo_stream.append "activity_feed_rows" do %>
+  <%= render "account/activity_rows", feed: @feed %>
+<% end %>
+
+<%= turbo_stream.replace "activity_load_more_frame" do %>
+  <%= render "boards/activity_load_more", board: nil, has_more: @has_more, next_page: @next_page,
+             next_url: account_activity_path(page: @next_page) %>
+<% end %>

@@ -171,6 +171,270 @@ class BoardsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match(/animate-complete-pop/, response.body)
   end
 
+  # --- Trello's board menu > Print, export, and share (2026-12-21) ---
+
+  test "the board menu's Print, export, and share screen has the link, Print and Export as JSON" do
+    get board_url(@board)
+
+    assert_select "button[data-menu-screens-screen-param=export]", text: /Print, export, and share/
+    assert_select "[data-name=export]" do
+      assert_select "input[readonly][value=?]", board_url(@board)
+      assert_select "button[data-action~='click->copy-link#copy']", text: "Copy"
+      assert_select "button[data-action~='click->print#print']", text: "Print"
+      assert_select "a[href=?][download]", export_board_path(@board, format: :json), text: "Export as JSON"
+    end
+  end
+
+  test "Export as JSON downloads the board with its lists, cards, labels, checklists and comments" do
+    @user.update!(name: "Exporter")
+    @board.update!(description: "About it")
+    label = @board.labels.create!(color: "red", name: "Hot")
+    list = @board.lists.create!(name: "Doing", position: 1)
+    card = list.cards.create!(title: "Exported card", position: 1, description: "Body", due_date: 2.days.from_now)
+    card.labels << label
+    card.members << @user
+    card.checklists.create!(title: "Steps").checklist_items.create!(content: "Do it", completed: true)
+    card.comments.create!(user: @user, content: "Nice")
+    list.cards.create!(title: "Old card", position: 2, archived_at: 1.day.ago)
+
+    get export_board_url(@board, format: :json)
+
+    assert_response :success
+    assert_match "attachment", response.headers["Content-Disposition"]
+    assert_match ".json", response.headers["Content-Disposition"]
+    data = JSON.parse(response.body)
+    assert_equal "Test Board", data["name"]
+    assert_equal "About it", data["description"]
+    assert_includes data["lists"].map { |l| l["name"] }, "Doing"
+    exported = data["cards"].find { |c| c["name"] == "Exported card" }
+    assert_equal "Body", exported["description"]
+    assert_equal [label.id], exported["label_ids"]
+    assert_equal [@user.id], exported["member_ids"]
+    assert_equal "Steps", exported["checklists"].first["name"]
+    assert_equal [{ "name" => "Do it", "complete" => true }], exported["checklists"].first["items"].map { |i| i.slice("name", "complete") }
+    assert_equal "Nice", exported["comments"].first["text"]
+    assert data["cards"].find { |c| c["name"] == "Old card" }["archived"]
+    assert_includes data["labels"].map { |l| l.slice("id", "name", "color") }, { "id" => label.id, "name" => "Hot", "color" => "red" }
+    assert_equal "Exporter", data["members"].find { |m| m["id"] == @user.id }["name"]
+    assert_no_match @user.email, response.body, "no email addresses in the export"
+  end
+
+  test "exporting another user's board is a 404" do
+    other = User.create!(email: "export_stranger@example.com", password: "password").boards.create!(name: "Theirs")
+    get export_board_url(other, format: :json)
+    assert_response :not_found
+  end
+
+  test "the export's query count stays flat as cards grow" do
+    counts = [3, 9].map do |n|
+      user = User.create!(email: "export_perf_#{n}@example.com", password: "password", name: "P")
+      board = user.boards.create!(name: "Perf")
+      list = board.lists.create!(name: "L", position: 1)
+      label = board.labels.create!(color: "red")
+      n.times do |i|
+        card = list.cards.create!(title: "C#{i}", position: i + 1)
+        card.labels << label
+        card.members << user
+        card.checklists.create!(title: "S").checklist_items.create!(content: "x")
+        card.comments.create!(user: user, content: "c")
+      end
+      sign_in user
+      count = count_queries { get export_board_url(board, format: :json) }
+      assert_response :success
+      count
+    end
+    assert_equal counts.first, counts.last, "export queries must not grow with cards (N+1)"
+  end
+
+  # --- Trello's board menu > About this board (2026-12-21) ---
+
+  test "the board menu has About this board, loading its panel lazily" do
+    get board_url(@board)
+    assert_select "button[data-menu-screens-screen-param=about]", text: /About this board/
+    assert_select "turbo-frame#board_about[src=?][loading=lazy]", about_board_path(@board)
+  end
+
+  test "About shows the board admin and the description, or Trello's prompt for one" do
+    @user.update!(name: "Owner Person")
+    get about_board_url(@board)
+
+    assert_select "turbo-frame#board_about" do
+      assert_select "*", text: "Board admins"
+      assert_select "*", text: /Owner Person/
+      assert_select "*", text: /Add a description so everyone knows what this board is for/
+      assert_select "a[href=?]", about_board_path(@board, edit: 1)
+    end
+
+    @board.update!(description: "Where launches get planned.\nOne card per task.")
+    get about_board_url(@board)
+    assert_select "turbo-frame#board_about p", text: /Where launches get planned\./
+    assert_select "turbo-frame#board_about p br"
+  end
+
+  test "editing the description happens in the panel and saving returns to it" do
+    get about_board_url(@board, edit: 1)
+    assert_select "turbo-frame#board_about form[action=?] textarea[name=?]", board_path(@board), "board[description]"
+    assert_select "turbo-frame#board_about input[type=hidden][name=about][value=1]"
+    assert_select "a[href=?]", about_board_path(@board), text: "Cancel"
+
+    patch board_url(@board), params: { about: "1", board: { description: "<script>x</script>Plans" } }
+    assert_redirected_to about_board_path(@board)
+    assert_equal "<script>x</script>Plans", @board.reload.description
+
+    get about_board_url(@board)
+    assert_no_match "<script>x</script>", response.body
+  end
+
+  test "another board's About panel is a 404" do
+    get about_board_url(User.create!(email: "about_stranger@example.com", password: "password").boards.create!(name: "No"))
+    assert_response :not_found
+  end
+
+  # --- Trello's board menu > Settings (2026-12-21) ---
+
+  test "the board menu's Settings screen has Trello's two switches, on by default" do
+    get board_url(@board)
+
+    assert_select "button[data-menu-screens-screen-param=settings]", text: /Settings/
+    assert_select "[data-name=settings] form[action=?]", board_path(@board) do
+      assert_select "input[type=checkbox][role=switch][name=?][checked]", "board[show_complete_status]"
+      assert_select "input[type=checkbox][role=switch][name=?][checked]", "board[card_covers]"
+    end
+  end
+
+  test "turning off complete status takes the completion circle off the board's tiles" do
+    list = @board.lists.create!(name: "L", position: 1)
+    list.cards.create!(title: "Open one", position: 1)
+    list.cards.create!(title: "Done one", position: 2, completed: true)
+
+    get board_url(@board)
+    assert_select "#board_lists button[aria-label=?]", "Mark complete"
+    assert_select "#board_lists button[aria-label=?]", "Mark incomplete"
+
+    @board.update!(show_complete_status: false)
+    get board_url(@board)
+    assert_select "#board_lists button[aria-label=?]", "Mark complete", count: 0
+    assert_select "#board_lists button[aria-label=?]", "Mark incomplete", count: 0
+  end
+
+  test "turning off card covers takes covers off the board's tiles" do
+    list = @board.lists.create!(name: "L", position: 1)
+    list.cards.create!(title: "Coloured", position: 1, cover_color: "green")
+
+    get board_url(@board)
+    assert_select "#board_lists [data-cover-color=green]"
+
+    @board.update!(card_covers: false)
+    get board_url(@board)
+    assert_select "#board_lists [data-cover-color]", count: 0
+  end
+
+  test "saving the settings redraws every list for everyone viewing the board" do
+    @board.lists.create!(name: "One", position: 1)
+    @board.lists.create!(name: "Two", position: 2)
+
+    assert_turbo_stream_broadcasts(@board, count: 2) do
+      patch board_url(@board), params: { settings: "1", board: { show_complete_status: "0", card_covers: "1" } }
+    end
+    assert_redirected_to board_url(@board)
+    @board.reload
+    assert_not @board.show_complete_status
+    assert @board.card_covers
+  end
+
+  # --- Trello's Leave board (2026-12-21) ---
+
+  def shared_board_with_me
+    owner = User.create!(email: "leave_owner@example.com", password: "password", name: "Owner")
+    board = owner.boards.create!(name: "Their Board")
+    board.board_users.create!(user: @user)
+    card = board.lists.create!(name: "L", position: 1).cards.create!(title: "Shared card", position: 1)
+    card.members << @user
+    [board, card]
+  end
+
+  test "a member sees Leave board in the board menu; the owner doesn't" do
+    board, = shared_board_with_me
+    get board_url(board)
+    assert_select "a[href=?][data-turbo-method=delete]", leave_board_path(board), text: /Leave board/
+
+    get board_url(@board)
+    assert_select "a[href=?]", leave_board_path(@board), count: 0
+  end
+
+  test "leaving takes you off the board and its cards, and lands on your boards" do
+    board, card = shared_board_with_me
+
+    delete leave_board_url(board)
+
+    assert_redirected_to boards_path
+    assert_not board.reload.members.include?(@user)
+    assert_not card.reload.members.include?(@user)
+  end
+
+  test "the owner can't leave their own board, and a stranger's board is a 404" do
+    delete leave_board_url(@board)
+    assert_response :not_found
+    assert @board.reload.user == @user
+
+    stranger_board = User.create!(email: "leave_stranger@example.com", password: "password").boards.create!(name: "Nope")
+    sign_in @user # the 404 page above doesn't carry the session on
+    delete leave_board_url(stranger_board)
+    assert_response :not_found
+  end
+
+  # --- the boards home page, held to Trello's (trello.com/u/<you>/boards, 2026-12-21) ---
+
+  def home_section_headings
+    css_select("main h2, h2").map { |h| h.text.squish }.uniq
+  end
+
+  test "home page sections run Starred boards, Recently viewed, then your boards, like Trello" do
+    @user.board_favorites.create!(board: @board)
+    get board_url(@board)
+
+    get boards_url
+
+    headings = home_section_headings
+    starred, recent, mine = ["Starred boards", "Recently viewed", "Created by me"].map { |h| headings.index(h) }
+    assert starred && recent && mine, "missing a section: #{headings.inspect}"
+    assert_operator starred, :<, recent
+    assert_operator recent, :<, mine
+  end
+
+  test "your boards are alphabetical, starred or not, with Create new board last" do
+    zed = @user.boards.create!(name: "Zed Board")
+    @user.boards.create!(name: "Alpha Board")
+    @user.board_favorites.create!(board: zed)
+
+    get boards_url
+
+    section = css_select("[data-home-section=owned]").first
+    tiles = section.css("[data-board-tile] h3").map { |h| h.text.strip }
+    assert_equal ["Alpha Board", "Test Board", "Zed Board"], tiles
+    last = section.css("[data-board-grid] > *").last
+    assert_match "Create new board", last.text
+  end
+
+  test "home page tiles are Trello's: name only, and recently viewed uses the same tile, four at most" do
+    5.times { |i| get board_url(@user.boards.create!(name: "Recent #{i}")) }
+
+    get boards_url
+
+    assert_no_match(/Updated .* ago/, response.body)
+    recent = css_select("[data-home-section=recent]").first
+    assert_equal 4, recent.css("[data-board-tile]").size
+    assert recent.css("form.board-star-#{@user.boards.find_by!(name: "Recent 4").id}").any?, "recent tiles carry the star"
+  end
+
+  test "home page has no page-level New Board button, and always shows View all closed boards" do
+    get boards_url
+
+    assert_select "h1.sr-only", text: "Boards"
+    assert_select "button", text: "New Board", count: 0
+    assert_select "a[href=?]:not(.lg\\:hidden)", closed_boards_path, text: "View all closed boards"
+  end
+
   test "visiting boards A, B, A yields recents in [A, B] order, most-recent first" do
     board_b = @user.boards.create!(name: "Board B")
 
@@ -243,11 +507,42 @@ class BoardsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 5, response.body.scan(/data-category="due"/).size
   end
 
-  test "owner can destroy their board" do
+  # Trello deletes a board only once it's closed (Close board, then Delete).
+  test "owner can destroy their board once it's closed" do
+    @board.close!
     assert_difference('Board.count', -1) do
       delete board_url(@board)
     end
     assert_redirected_to root_url
+  end
+
+  test "an open board isn't deleted: close it first, like Trello" do
+    assert_no_difference('Board.count') do
+      delete board_url(@board)
+    end
+    assert_redirected_to board_url(@board)
+    assert_equal "Close the board before deleting it.", flash[:alert]
+  end
+
+  test "the board menu offers Delete board only on a closed board" do
+    get board_url(@board)
+    assert_select "a[href=?][data-turbo-method=delete]", board_path(@board), count: 0
+
+    @board.close!
+    get board_url(@board)
+    assert_select "a[href=?][data-turbo-method=delete]", board_path(@board), text: /Delete board/
+  end
+
+  test "the closed boards page offers Delete beside Reopen, to the owner only" do
+    @board.close!
+    get closed_boards_url
+    assert_select "form[action=?] input[name=_method][value=delete]", board_path(@board)
+
+    member = User.create!(email: "closed_member@example.com", password: "password")
+    @board.board_users.create!(user: member)
+    sign_in member
+    get closed_boards_url
+    assert_select "form[action=?]", board_path(@board), count: 0
   end
 
   test "a shared member cannot destroy the board" do
@@ -419,7 +714,12 @@ class BoardsControllerTest < ActionDispatch::IntegrationTest
     # (board.watched_by?(current_user) in boards/_watch_menu_item) — one
     # fixed-cost lookup on the current user's own board_watchers row, once per
     # page load, independent of card count.
-    assert_operator small, :<=, 23
+    # Bumped 23 -> 25 for the top-nav search dropdown's Recent boards, which
+    # like Trello's are the recently viewed boards drawn with their own covers:
+    # ApplicationController#recently_viewed_boards preloads both cover
+    # attachments, two fixed-cost queries however many boards are listed (four
+    # at most) and independent of card count.
+    assert_operator small, :<=, 25
 
     assert_equal small, large, "query count must not grow with card count (N+1 regression)"
   end
@@ -1333,17 +1633,8 @@ class BoardsControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", close_board_path(@board), count: 0
   end
 
-  # --- the Delete control is untouched by any of this ---
+  # --- deleting a closed board ---
 
-  test "the Delete board control is unaffected by closing" do
-    @board.close!
-
-    get board_url(@board)
-
-    assert_response :success
-    assert_select "a[href=?]", board_path(@board), minimum: 1
-    assert_match(/Delete board/, response.body)
-  end
 
   test "a closed board can still be destroyed by its owner" do
     @board.close!
@@ -1596,10 +1887,11 @@ class BoardsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # The copy logs one board event ("created this board") and no card events.
   test "copy creates NO per-card activities" do
     board, = rich_board
 
-    assert_no_difference -> { Activity.count } do
+    assert_no_difference -> { Activity.where.not(card_id: nil).count } do
       post copy_board_url(board), params: { name: "Quiet Copy" }
     end
   end

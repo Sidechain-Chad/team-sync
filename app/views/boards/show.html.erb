@@ -21,6 +21,7 @@
      data-controller="board-filter keyboard"
      data-board-filter-user-id-value="<%= current_user.id %>"
      data-keyboard-user-id-value="<%= current_user.id %>"
+     data-keyboard-enabled-value="<%= current_user.keyboard_shortcuts? %>"
      data-keyboard-labels-value="<%= @board.labels.sort_by(&:id).map { |l| { id: l.id, color: l.color } }.to_json %>"
      data-action="shortcuts:open@window->keyboard#openHelp">
 
@@ -34,7 +35,7 @@
     <%= render "boards/title", board: @board %>
 
     <%# ===== RIGHT: header action cluster ===== %>
-    <div class="flex items-center gap-1">
+    <div class="flex items-center gap-1" data-print-hide>
 
       <%# Filter — real, client-side (board_filter_controller.js) %>
       <%= render "boards/filter_popover", board: @board %>
@@ -101,6 +102,15 @@
         <%= render "shared/popover_header", title: "Menu", flush: true %>
 
         <div class="py-1">
+          <%# About this board (Trello): the admin and the board's description. %>
+          <button type="button" data-action="menu-screens#show" data-menu-screens-screen-param="about"
+                  class="w-full flex items-start gap-3 px-4 py-2.5 text-sm text-ink-700 hover:bg-surface-200 transition-colors text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-700">
+            <i class="fa-solid fa-circle-info text-ink-500 w-4 text-center mt-0.5" aria-hidden="true"></i>
+            <span>About this board
+              <% if @board.description.blank? %><span class="block text-xs text-ink-500">Add a description to your board</span><% end %>
+            </span>
+          </button>
+
           <%# Edit board name + cover %>
           <%= link_to edit_board_path(@board),
               class: "flex items-center gap-3 px-4 py-2.5 text-sm text-ink-700 hover:bg-surface-200 transition-colors" do %>
@@ -113,6 +123,27 @@
                   class="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-ink-700 hover:bg-surface-200 transition-colors text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-700">
             <span class="h-4 w-4 rounded-sm bg-gradient-to-br <%= board_cover_gradient_classes(@board) %>" aria-hidden="true"></span>
             <span>Change background</span>
+          </button>
+
+          <%# Print, export, and share (Trello). %>
+          <button type="button" data-action="menu-screens#show" data-menu-screens-screen-param="export"
+                  class="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-ink-700 hover:bg-surface-200 transition-colors text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-700">
+            <i class="fa-solid fa-share-nodes text-ink-500 w-4 text-center" aria-hidden="true"></i>
+            <span>Print, export, and share</span>
+          </button>
+
+          <%# Settings (Trello) — what card fronts show on this board. %>
+          <button type="button" data-action="menu-screens#show" data-menu-screens-screen-param="settings"
+                  class="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-ink-700 hover:bg-surface-200 transition-colors text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-700">
+            <i class="fa-solid fa-gear text-ink-500 w-4 text-center" aria-hidden="true"></i>
+            <span>Settings</span>
+          </button>
+
+          <%# Labels (Trello) — the board's labels, managed without opening a card. %>
+          <button type="button" data-action="menu-screens#show" data-menu-screens-screen-param="labels"
+                  class="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-ink-700 hover:bg-surface-200 transition-colors text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-700">
+            <i class="fa-solid fa-tag text-ink-500 w-4 text-center" aria-hidden="true"></i>
+            <span>Labels</span>
           </button>
 
           <%# Members — same edit page, just scrolled to the members section %>
@@ -177,10 +208,23 @@
           </div>
         <% end %>
 
+        <%# Trello's Leave board, for a member (the owner can't leave). The
+            confirm says what it does to their cards. %>
+        <% unless @board.owner?(current_user) %>
+          <div class="py-1 border-t border-line">
+            <%= link_to leave_board_path(@board),
+                data: { turbo_method: :delete, turbo_confirm: "Leave this board? You'll be taken off all its cards, and you'll need to be added again to get back in." },
+                class: "flex items-center gap-3 px-4 py-2.5 text-sm text-ink-700 hover:bg-surface-200 transition-colors" do %>
+              <i class="fa-solid fa-right-from-bracket text-ink-500 w-4 text-center" aria-hidden="true"></i>
+              <span>Leave board</span>
+            <% end %>
+          </div>
+        <% end %>
+
         <%# Destructive action separated by a divider, styled red.
-            Owner-only — matches boards#destroy's enforcement. Unchanged, and
-            deliberately independent of closing: neither gates the other. %>
-        <% if @board.owner?(current_user) %>
+            Owner-only, and only on a closed board: like Trello, a board is
+            closed first and deleted after (boards#destroy enforces both). %>
+        <% if @board.owner?(current_user) && @board.closed? %>
           <div class="py-1 border-t border-line">
             <%= link_to board_path(@board),
                 data: { turbo_method: :delete, turbo_confirm: "Delete this entire board and all cards? This cannot be undone." },
@@ -194,6 +238,111 @@
 
         <%# Change background screen: picking a colour saves it at once and,
             as in Trello, replaces an uploaded photo (remove_background). %>
+        <%# Print, export, and share screen: the board's link to copy, Print
+            (the browser's print dialog; print styles in application.css) and
+            Export as JSON (boards#export). %>
+        <div data-menu-screens-target="screen" data-name="export" class="hidden">
+          <div class="relative flex items-center justify-center h-10 px-10 border-b border-line">
+            <button type="button" data-action="menu-screens#show" data-menu-screens-screen-param="main" aria-label="Back"
+                    class="absolute left-1 top-1 h-8 w-8 flex items-center justify-center rounded text-ink-500 hover:text-ink-700 hover:bg-surface-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
+              <i class="fa-solid fa-chevron-left text-xs" aria-hidden="true"></i>
+            </button>
+            <h3 class="text-sm font-semibold text-ink-700">Print, export, and share</h3>
+            <button type="button" data-action="dropdown#dismiss" aria-label="Close popover"
+                    class="absolute right-1 top-1 h-8 w-8 flex items-center justify-center rounded text-ink-500 hover:text-ink-700 hover:bg-surface-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
+              <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div class="p-4 space-y-3">
+            <div data-controller="copy-link">
+              <label for="board_share_link" class="block text-[11px] font-bold text-ink-500 uppercase tracking-wide mb-1">Link to this board</label>
+              <div class="flex items-center gap-2">
+                <input type="text" id="board_share_link" readonly value="<%= board_url(@board) %>"
+                       data-copy-link-target="field" data-action="focus->copy-link#select"
+                       class="flex-1 min-w-0 text-sm border border-line rounded px-2 py-1.5 bg-surface-50 text-ink-700 focus:outline-none focus:ring-2 focus:ring-brand-700">
+                <button type="button" data-action="click->copy-link#copy"
+                        class="text-sm font-medium px-3 py-1.5 rounded bg-surface-200 hover:bg-surface-300 text-ink-700 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">Copy</button>
+              </div>
+              <p class="hidden mt-1 text-xs text-success-fg" data-copy-link-target="done" aria-live="polite">Copied</p>
+              <p class="mt-1 text-xs text-ink-500">Only members of this board can open it.</p>
+            </div>
+            <div class="border-t border-line pt-2 -mx-4">
+              <button type="button" data-controller="print" data-action="click->dropdown#dismiss click->print#print"
+                      class="w-full text-left px-4 py-2 text-sm text-ink-700 hover:bg-surface-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-700">Print</button>
+              <%= link_to "Export as JSON", export_board_path(@board, format: :json), download: true, data: { turbo: false },
+                  class: "block px-4 py-2 text-sm text-ink-700 hover:bg-surface-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-700" %>
+            </div>
+          </div>
+        </div>
+
+        <%# About screen (lazy frame, boards#about). %>
+        <div data-menu-screens-target="screen" data-name="about" class="hidden">
+          <div class="relative flex items-center justify-center h-10 px-10 border-b border-line">
+            <button type="button" data-action="menu-screens#show" data-menu-screens-screen-param="main" aria-label="Back"
+                    class="absolute left-1 top-1 h-8 w-8 flex items-center justify-center rounded text-ink-500 hover:text-ink-700 hover:bg-surface-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
+              <i class="fa-solid fa-chevron-left text-xs" aria-hidden="true"></i>
+            </button>
+            <h3 class="text-sm font-semibold text-ink-700">About this board</h3>
+            <button type="button" data-action="dropdown#dismiss" aria-label="Close popover"
+                    class="absolute right-1 top-1 h-8 w-8 flex items-center justify-center rounded text-ink-500 hover:text-ink-700 hover:bg-surface-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
+              <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+          </div>
+          <turbo-frame id="board_about" src="<%= about_board_path(@board) %>" loading="lazy">
+            <p class="p-4 text-center text-sm text-ink-500">Loading…</p>
+          </turbo-frame>
+        </div>
+
+        <%# Settings screen: Trello's two card-front switches for this board.
+            Each saves as soon as it's flipped (auto-submit); the board then
+            redraws every list for everyone viewing it (boards#update). %>
+        <div data-menu-screens-target="screen" data-name="settings" class="hidden">
+          <div class="relative flex items-center justify-center h-10 px-10 border-b border-line">
+            <button type="button" data-action="menu-screens#show" data-menu-screens-screen-param="main" aria-label="Back"
+                    class="absolute left-1 top-1 h-8 w-8 flex items-center justify-center rounded text-ink-500 hover:text-ink-700 hover:bg-surface-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
+              <i class="fa-solid fa-chevron-left text-xs" aria-hidden="true"></i>
+            </button>
+            <h3 class="text-sm font-semibold text-ink-700">Settings</h3>
+            <button type="button" data-action="dropdown#dismiss" aria-label="Close popover"
+                    class="absolute right-1 top-1 h-8 w-8 flex items-center justify-center rounded text-ink-500 hover:text-ink-700 hover:bg-surface-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
+              <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+          </div>
+          <%= form_with model: @board, url: board_path(@board), method: :patch, data: { controller: "auto-submit" }, class: "p-4 space-y-4" do |f| %>
+            <%= hidden_field_tag :settings, "1" %>
+            <% [[:show_complete_status, "Complete status", "Show complete status on card front", "The circle that marks a card complete."],
+                [:card_covers, "Covers", "Card covers enabled", "Show image attachments and colours on the front of cards."]].each do |field, heading, label, hint| %>
+              <div>
+                <h4 class="text-[11px] font-bold text-ink-500 uppercase tracking-wide mb-1"><%= heading %></h4>
+                <label class="flex items-start gap-2 text-sm text-ink-700 cursor-pointer">
+                  <%= f.check_box field, role: "switch", data: { action: "change->auto-submit#submit" },
+                      class: "mt-0.5 rounded border-line accent-brand-600 focus:ring-2 focus:ring-brand-700" %>
+                  <span><%= label %><span class="block text-xs text-ink-500"><%= hint %></span></span>
+                </label>
+              </div>
+            <% end %>
+          <% end %>
+        </div>
+
+        <%# Labels screen: the panel loads when the screen is first shown (lazy
+            frame) and edits happen inside it (labels#index, from=board). %>
+        <div data-menu-screens-target="screen" data-name="labels" class="hidden">
+          <div class="relative flex items-center justify-center h-10 px-10 border-b border-line">
+            <button type="button" data-action="menu-screens#show" data-menu-screens-screen-param="main" aria-label="Back"
+                    class="absolute left-1 top-1 h-8 w-8 flex items-center justify-center rounded text-ink-500 hover:text-ink-700 hover:bg-surface-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
+              <i class="fa-solid fa-chevron-left text-xs" aria-hidden="true"></i>
+            </button>
+            <h3 class="text-sm font-semibold text-ink-700">Labels</h3>
+            <button type="button" data-action="dropdown#dismiss" aria-label="Close popover"
+                    class="absolute right-1 top-1 h-8 w-8 flex items-center justify-center rounded text-ink-500 hover:text-ink-700 hover:bg-surface-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
+              <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+          </div>
+          <turbo-frame id="board_labels" src="<%= board_labels_path(@board) %>" loading="lazy">
+            <p class="p-4 text-center text-sm text-ink-500">Loading…</p>
+          </turbo-frame>
+        </div>
+
         <div data-menu-screens-target="screen" data-name="background" class="hidden">
           <div class="relative flex items-center justify-center h-10 px-10 border-b border-line">
             <button type="button" data-action="menu-screens#show" data-menu-screens-screen-param="main" aria-label="Back"
@@ -262,7 +411,7 @@
   <% end %>
 
   <%# ===== LISTS ROW (existing) ===== %>
-  <div id="board_lists" class="flex-1 flex space-x-4 px-4 pb-4 overflow-x-auto" data-controller="list-sort board-drag-scroll">
+  <div id="board_lists" class="flex-1 flex space-x-4 px-4 pb-4 overflow-x-auto" data-controller="list-sort board-drag-scroll pinned-lists" data-pinned-lists-board-id-value="<%= @board.id %>">
 
     <%# Render the list columns %>
     <%= render @lists %>

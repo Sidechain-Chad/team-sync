@@ -14,8 +14,12 @@ module CardLabelsHelper
     "black"  => { solid: "bg-gray-800   text-white",  hover: "hover:bg-gray-900"   }
   }.freeze
 
+  # The trailing label-color-* class is the hook for colorblind friendly mode's
+  # patterns (application.css, under [data-colorblind]). It goes LAST: callers
+  # such as label_preview_test read the colour as the first class.
   def label_solid_class(color)
-    LABEL_COLOR_CLASSES.dig(color, :solid) || "bg-gray-300 text-gray-800"
+    solid = LABEL_COLOR_CLASSES.dig(color, :solid)
+    solid ? "#{solid} label-color-#{color}" : "bg-gray-300 text-gray-800"
   end
 
   def label_hover_class(color)

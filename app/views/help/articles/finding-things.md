@@ -6,7 +6,20 @@ position: 1
 
 ## Search
 
-Click the search field in the top bar, or press `/` from anywhere on a board. With nothing typed, it shows your recently viewed boards. Type a query and it searches board names and card titles, descriptions, and comments together, showing boards and cards as two separate groups. Closed boards, and cards on them, are left out of results.
+Click the search field in the top bar, or press `/` from anywhere on a board. With nothing typed, it shows the boards you viewed most recently. Type and it shows matching boards, and cards whose names have a word starting with what you typed ("che" finds *Checkout*, not *schema*), each card with its board and list.
+
+Press Enter, or click **Advanced search** at the bottom, for the full search page. Its filters on the left (last updated, a board, starred boards only, sort by last updated) each add a search operator to your query, and you can type these operators yourself too:
+
+- `@me` or `@name` for a member's cards, `#label` for a label (by name or colour)
+- `board:name` and `list:name` (put quotes around names with spaces: `list:"to do"`)
+- `name:`, `description:` or `comment:` to search that part of a card
+- `is:complete`, `is:incomplete`, `is:starred`, `is:archived`
+- `has:attachments`, `has:description`, `has:cover`, `has:members`
+- `due:day`, `due:week`, `due:month`, `due:overdue`, `due:complete`, `due:incomplete`
+- `edited:` and `created:` with `day`, `week`, `month`, `year` or a number of days
+- `sort:edited`, `sort:created`, `sort:due`
+
+Click the ⓘ beside the search box for the list. Closed boards, and cards on them, never appear in search. Archived cards appear only with `is:archived`.
 
 ## Filter a board
 
@@ -39,3 +52,5 @@ Press `?` on a board to see the full list. They follow Trello's: card shortcuts 
 - `Esc` closes whichever is open on top: the shortcuts overlay first, then a popover or the filter, then the card. Inside an open card, if you're typing in a field, the first `Esc` only leaves that field (a title edit is discarded, a description is kept as a draft); press it again to close the card.
 
 Shortcuts only work on the board screen. They're not active on the planner, the map, or account pages.
+
+To turn them off, open **Account, Settings** and untick **Enable keyboard shortcuts** under **Accessibility**. `Esc` keeps closing things either way.

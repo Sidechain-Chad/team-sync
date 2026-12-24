@@ -1,4 +1,11 @@
 module BoardsHelper
+  # The boards home page's tile grid, shared by every section (Starred boards,
+  # Recently viewed, your boards, Guest Workspaces) so they line up the way
+  # Trello's do: four across on a wide screen.
+  def board_tile_grid_classes
+    "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"
+  end
+
   include MediaHelper
 
   # Deterministic cover gradient for boards without an avatar — same board

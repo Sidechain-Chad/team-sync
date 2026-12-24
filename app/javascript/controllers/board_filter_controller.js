@@ -152,7 +152,9 @@ export default class extends Controller {
     }
 
     const query = params.toString()
-    const url = window.location.pathname + (query ? `?${query}` : "")
+    // Keep the #fragment: a comment's link ends in #comment_<id>, which
+    // comment_anchor_controller reads once the card arrives in the modal.
+    const url = window.location.pathname + (query ? `?${query}` : "") + window.location.hash
     history.replaceState(history.state, "", url)
   }
 

@@ -10,14 +10,23 @@
 
   <% if @cards.any? %>
     <div class="flex items-center justify-end gap-1 mb-3" data-controller="account-cards-filter">
-    <div class="flex items-center gap-1" role="group" aria-label="Sort cards">
-      <span class="text-xs text-ink-500 mr-1">Sort:</span>
-      <%= link_to "Due date", account_cards_path(sort: "due"),
-          class: "text-xs font-medium px-2.5 py-1 rounded-md transition-colors #{@sort == "due" ? "bg-brand-100 text-brand-fg" : "text-ink-500 hover:bg-surface-100"}",
-          "aria-current": (@sort == "due" ? "true" : nil) %>
-      <%= link_to "Recently updated", account_cards_path(sort: "updated"),
-          class: "text-xs font-medium px-2.5 py-1 rounded-md transition-colors #{@sort == "updated" ? "bg-brand-100 text-brand-fg" : "text-ink-500 hover:bg-surface-100"}",
-          "aria-current": (@sort == "updated" ? "true" : nil) %>
+    <%# Trello's sort dropdown: "Sort by board" / "Sort by due date". %>
+    <% sort_options = [["board", "Sort by board"], ["due", "Sort by due date"]] %>
+    <div class="relative" data-controller="dropdown" data-dropdown-float-value="true" data-dropdown-align-value="end"
+         data-action="click@document->dropdown#hide">
+      <button type="button" data-dropdown-target="trigger" data-action="click->dropdown#toggle"
+              aria-haspopup="true" aria-expanded="false"
+              class="flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-md text-ink-700 bg-surface-200 hover:bg-surface-300 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
+        <%= sort_options.to_h.fetch(@sort) %>
+        <i class="fa-solid fa-chevron-down text-[9px]" aria-hidden="true"></i>
+      </button>
+      <div data-dropdown-target="menu" class="hidden absolute right-0 top-full mt-2 w-44 bg-surface-0 rounded-lg shadow-2xl ring-1 ring-hairline z-menu py-1 text-left">
+        <% sort_options.each do |value, label| %>
+          <%= link_to label, account_cards_path(sort: value),
+              "aria-current": (@sort == value ? "true" : nil),
+              class: "block px-3 py-1.5 text-sm #{@sort == value ? "bg-brand-100 text-brand-fg font-medium" : "text-ink-700 hover:bg-surface-100"} focus-visible:outline-none focus-visible:bg-surface-100" %>
+        <% end %>
+      </div>
     </div>
 
     <%# Trello's Filter cards + Clear filters (account_cards_filter_controller.js). %>

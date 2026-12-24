@@ -29,7 +29,8 @@ export default class extends Controller {
   static targets = ["helpOverlay"]
   // userId: for space (assign self). labels: [{id, color}] in board order, for
   // the number keys. Both rendered by boards/show.
-  static values = { userId: String, labels: Array }
+  // enabled: Trello's Settings > "Enable keyboard shortcuts" (User#keyboard_shortcuts).
+  static values = { userId: String, labels: Array, enabled: { type: Boolean, default: true } }
 
   connect() {
     this.boundKeydown = this.keydown.bind(this)
@@ -91,6 +92,14 @@ export default class extends Controller {
   }
 
   keydown(event) {
+    // Shortcuts switched off in Settings: every key is left alone (the
+    // clipboard keys included), except Escape. Closing the card, a popover
+    // or a field is how every dialog works, not a Trello shortcut.
+    if (!this.enabledValue) {
+      if (event.key === "Escape") this.handleEscape(event)
+      return
+    }
+
     if (this.clipboardKeydown(event)) return
 
     // Never hijack a modifier combo (Cmd/Ctrl/Alt) — those are the
@@ -656,8 +665,15 @@ export default class extends Controller {
   // The card containers only. Other elements carry data-list-id too (the
   // board filter's "3 of 7" count in each list header), and counting those
   // as lists made "the next list" the next header's counter.
+  //
+  // In on-screen order: a pinned list (pinned_lists_controller.js) is shown
+  // first by CSS `order` while keeping its DOM place, so sort by each list
+  // column's `order`. The sort is stable, so ties keep DOM order.
   allLists() {
     return Array.from(this.element.querySelectorAll('[id^="list_"][id$="_cards"][data-list-id]'))
+      .map(list => [list, Number(getComputedStyle(list.closest("#board_lists > *") || list).order) || 0])
+      .sort((a, b) => a[1] - b[1])
+      .map(([list]) => list)
   }
 
   // Cards currently visible in a list container, in DOM (visual) order —

@@ -8,7 +8,11 @@ position: 5
 
 Open the card and click **Attachment** in the quick-add row. Choose a file. Images, PDFs, and most common document and media formats are accepted, up to a size cap enforced on upload.
 
-Each attachment appears as its own row: filename, how long ago it was added, a **Download** link, and a **Delete** link.
+Each attachment appears as its own row: filename, how long ago it was added, a **Download** link, **Edit**, and a **Delete** link.
+
+Click a thumbnail to see the file full-screen. Use the arrows (or the left and right arrow keys) to step through the card's other attachments, **Open in new tab** or **Download** to get the file, and Esc or the × to close it; the card stays open. Files other than images show their name with no preview.
+
+To rename a file, click **Edit** on its row, change the name and click **Update**. Renaming a file on a copied card doesn't rename it on the original.
 
 
 You can also drag files from your computer and drop them anywhere on the open card; they upload the same way.

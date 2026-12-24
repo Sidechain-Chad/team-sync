@@ -6,7 +6,10 @@
     means the theme applies to <body>'s own background before any content
     renders. Rendered server-side from the stored preference so there is no
     first-paint flash. %>
-<html data-theme="<%= current_theme %>">
+<%# data-colorblind: Trello's colorblind friendly mode (Settings > Accessibility)
+    adds a pattern to every label colour; the rules hang off this attribute in
+    application.css, next to the label colour hook classes. %>
+<html data-theme="<%= current_theme %>"<%= " data-colorblind" if user_signed_in? && current_user.colorblind? %>>
   <head>
     <title>TeamSync</title>
     <meta name="viewport" content="width=device-width,initial-scale=1">

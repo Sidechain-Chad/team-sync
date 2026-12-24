@@ -2,38 +2,32 @@ class BoardsController < ApplicationController
   include BoardPage
 
   before_action :authenticate_user!
-  before_action :set_board, only: [:show, :edit, :update, :archive, :activity, :map, :edit_title, :share]
+  before_action :set_board, only: [:show, :edit, :update, :archive, :activity, :map, :edit_title, :share, :about, :export]
   # Closing/reopening a board is owner-only, the same policy #destroy uses — a
   # shared member can view and use a board but not close it out from under its
   # owner.
   before_action :set_owned_board, only: [:destroy, :close, :reopen]
 
   def index
-    # Per-user favorites first (most-recently-starred at top), then the rest
-    # alphabetically. LEFT JOIN brings in the current user's favorite row if
-    # one exists; un-favorited boards have NULL and sort last via NULLS LAST.
-    # The composite index on board_favorites(user_id, created_at) keeps this
-    # fast even with many favorites per user.
-    favorites_join = "LEFT JOIN board_favorites ON board_favorites.board_id = boards.id AND board_favorites.user_id = #{current_user.id.to_i}"
-
+    # Held to Trello's boards page: a Starred boards section up top, then
+    # Recently viewed, then the boards themselves in plain alphabetical order
+    # (starring doesn't move a board within its section; the Starred section
+    # is where starred boards come first).
+    #
     # Every section here is `.open` — a closed board vanishes from the index
     # entirely (owned, shared, starred and recently-viewed alike) and is reached
     # only via #closed or its direct URL.
-    @owned_boards = current_user.boards.open
-                                .joins(favorites_join)
-                                .order(Arel.sql("board_favorites.created_at DESC NULLS LAST, boards.name ASC"))
+    @owned_boards = current_user.boards.open.order(:name, :id)
+    @shared_boards = current_user.shared_boards.open.order(:name, :id)
 
-    @shared_boards = current_user.shared_boards.open
-                                 .joins(favorites_join)
-                                 .order(Arel.sql("board_favorites.created_at DESC NULLS LAST, boards.name ASC"))
-
-    # Starred boards (owned or shared) shown in their own section up top.
-    # They still appear in their home section below too — same as Trello.
+    # Starred boards (owned or shared), most recently starred first. They still
+    # appear in their home section below too — same as Trello.
     # `.open` matters here specifically: favouriting is independent of closing,
     # so a starred board that gets closed would otherwise keep its Starred tile.
     @starred_boards = starred_boards_scope
 
-    @recent_boards = recent_boards_from_session
+    # Trello shows one row of four, the most recent first.
+    @recent_boards = recently_viewed_boards.first(4)
   end
 
   def show
@@ -106,8 +100,10 @@ class BoardsController < ApplicationController
     # the DB's order among rows sharing a created_at is unspecified, so the
     # LIMIT could cut a tied group differently on two requests and page 2 would
     # repeat or skip a row. Within one table (created_at, id) is a total order.
+    # Card events on this board's cards, plus the board's own events (Trello's
+    # "added <list> to this board" and the like, Board#log_activity).
     activities = Activity
-                   .where(card_id: card_ids)
+                   .where(card_id: card_ids).or(Activity.where(board_id: @board.id, card_id: nil))
                    .includes(:user, { user: { avatar_attachment: :blob } }, card: :list)
                    .order(created_at: :desc, id: :desc)
                    .limit(depth)
@@ -156,6 +152,7 @@ class BoardsController < ApplicationController
     @board = current_user.boards.new(board_params)
 
     if @board.save
+      @board.log_activity(current_user, "created_board")
       unmatched = @board.invite_users(params[:emails], current_user)
       redirect_to @board, notice: creation_notice(unmatched)
     else
@@ -191,8 +188,12 @@ class BoardsController < ApplicationController
       # on failure so a rejected (blank) name is never left on screen. 200
       # either way — the form is frame-targeted, and Turbo drops a 4xx
       # turbo-stream response for those.
-      flash.now[:alert] = @board.errors.full_messages.to_sentence unless @board.update(params.require(:board).permit(:name))
-      @board.reload if flash.now[:alert]
+      if @board.update(params.require(:board).permit(:name))
+        log_board_changes
+      else
+        flash.now[:alert] = @board.errors.full_messages.to_sentence
+        @board.reload
+      end
 
       streams = [turbo_stream.replace(helpers.dom_id(@board, :title), partial: "boards/title", locals: { board: @board })]
       streams << turbo_stream.replace("flash", partial: "shared/flash") if flash.now[:alert]
@@ -200,8 +201,19 @@ class BoardsController < ApplicationController
     end
 
     if @board.update(board_params)
+      log_board_changes
+
       if params.dig(:board, :remove_background) == "1" && params.dig(:board, :background).blank?
         @board.background.purge_later
+      end
+
+      return redirect_to(about_board_path(@board), status: :see_other) if params[:about].present?
+
+      # Trello's board menu > Settings change what every tile shows, so every
+      # viewer gets every list redrawn (lists/_list, as ListsController does).
+      if params[:settings].present?
+        broadcast_all_lists(@board)
+        return redirect_to @board
       end
 
       # A background picked from the board menu just shows; no flash (Trello).
@@ -216,7 +228,12 @@ class BoardsController < ApplicationController
     end
   end
 
+  # Like Trello, a board is deleted only once it's closed (Close board, then
+  # Delete, from the closed board or the closed boards page). Closing is
+  # reversible; this isn't, so it takes the two steps.
   def destroy
+    return redirect_to board_path(@board), alert: "Close the board before deleting it." unless @board.closed?
+
     @board.destroy
     redirect_to root_path, notice: "Board deleted."
   end
@@ -238,12 +255,14 @@ class BoardsController < ApplicationController
 
   def close
     @board.close!
+    @board.log_activity(current_user, "closed_board")
     redirect_to boards_path,
                 notice: "\"#{@board.name}\" is closed. You can reopen it any time from Closed boards."
   end
 
   def reopen
     @board.reopen!
+    @board.log_activity(current_user, "reopened_board")
     redirect_to board_path(@board), notice: "\"#{@board.name}\" is open again."
   end
 
@@ -271,12 +290,43 @@ class BoardsController < ApplicationController
                          alert: "Couldn't copy this board: #{e.record.errors.full_messages.to_sentence}"
     end
 
+    new_board.log_activity(current_user, "created_board")
     redirect_to board_path(new_board), notice: "Copied to \"#{new_board.name}\"."
   end
 
   # Toggle the board's favorite state. Stores the timestamp when starred
   # so we can later sort favorites by most-recently-starred. Responds with
   # turbo_stream so the star icon flips in place without a full reload.
+  # Trello's board menu > About this board: the board admin (TeamSync's
+  # owner) and the description, edited in place (edit=1). Rendered into the
+  # menu's "board_about" frame; saving lands back here (#update, about=1).
+  def about
+    @editing = params[:edit].present?
+    render layout: false
+  end
+
+  # Trello's Export as JSON: the whole board as a download (BoardExport).
+  # Any member can export, as in Trello; set_board scopes it to their boards.
+  def export
+    json = JSON.pretty_generate(BoardExport.new(@board).as_json)
+    send_data json, type: "application/json", disposition: "attachment",
+                    filename: "#{@board.name.parameterize.presence || "board"}.json"
+  end
+
+  # Trello's Leave board. Scoped to the boards the user is a MEMBER of
+  # (shared_boards), so the owner's own board, or a board they aren't on, is a
+  # 404: the owner can't leave. The membership's destroy takes them off the
+  # board's cards and watches (BoardUser#drop_ties_to_board).
+  def leave
+    board = current_user.shared_boards.find(params[:id])
+    membership = board.board_users.find_by!(user: current_user)
+    card_ids = membership.member_card_ids
+    membership.destroy
+    BoardUser.broadcast_card_tiles(board, card_ids)
+
+    redirect_to boards_path, notice: "You left #{board.name}."
+  end
+
   def toggle_favorite
     @board = current_user.all_boards.find(params[:id])
     favorite = current_user.board_favorites.find_by(board: @board)
@@ -339,6 +389,13 @@ class BoardsController < ApplicationController
 
   private
 
+  # After a successful update: Trello's "renamed this board (from …)" and
+  # "changed description of this board". Only real changes count.
+  def log_board_changes
+    @board.log_activity(current_user, "renamed_board", @board.name_before_last_save) if @board.saved_change_to_name?
+    @board.log_activity(current_user, "changed_board_description") if @board.saved_change_to_description?
+  end
+
   # 1-based page for the activity feed. Anything junk, zero or negative reads as
   # page 1 — `to_i` turns "abc" and "" into 0, so one guard covers all of them.
   def feed_page
@@ -362,21 +419,11 @@ class BoardsController < ApplicationController
     current_user.favorited_boards.open.order("board_favorites.created_at DESC")
   end
 
-  # Resolves the session's id list to real boards the user still has access
-  # to, in session order. Ids for boards since deleted or un-shared are
-  # dropped silently, and the pruned list is written back to the session.
-  #
-  # `open_boards`, not `all_boards`: a board the user closed is usually one they
-  # just visited, so it would otherwise sit at the top of Recently viewed —
-  # the most visible possible place for a board that's supposed to be hidden.
-  # Its id is pruned from the session here too, so it doesn't linger.
-  def recent_boards_from_session
-    ids = session[:recent_board_ids] || []
-    boards_by_id = current_user.open_boards.where(id: ids).index_by(&:id)
-    ordered = ids.filter_map { |id| boards_by_id[id] }
-
-    session[:recent_board_ids] = ordered.map(&:id)
-    ordered
+  def broadcast_all_lists(board)
+    board.lists.includes(active_cards: Card::BOARD_PAGE_INCLUDES).each do |list|
+      Turbo::StreamsChannel.broadcast_replace_to(board, target: helpers.dom_id(list), partial: "lists/list",
+                                                         locals: { list: list, board: board })
+    end
   end
 
   def set_board
@@ -394,7 +441,7 @@ class BoardsController < ApplicationController
   def board_params
     # Allow name, avatar, and background. remove_background is handled
     # separately in #update — it's not a model attribute.
-    params.require(:board).permit(:name, :avatar, :background, :background_preset)
+    params.require(:board).permit(:name, :avatar, :background, :background_preset, :show_complete_status, :card_covers, :description)
   end
 
   # Wording matches BoardUsersController#create's single-add flash

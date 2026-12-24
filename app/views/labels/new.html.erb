@@ -1,2 +1,2 @@
-<% card = @card %>
+<% card = from_board? ? nil : @card %>
 <%= render "cards/label_form", board: @board, label: @label, card: card %>

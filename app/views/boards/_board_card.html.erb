@@ -1,15 +1,15 @@
 <%# Trello-style tile: cover banner (avatar or a deterministic gradient)
-    + compact footer with name/updated-at. Star and gear float above the
+    + compact footer with the name. Star and gear float above the
     cover as siblings of the link — not nested inside it — so clicking
     either never triggers navigation into the board. %>
-<div class="group relative bg-surface-0 rounded-lg shadow-sm hover:shadow-lg border border-line hover:outline-2 hover:outline-brand-600 hover:-outline-offset-2 focus-within:outline-2 focus-within:outline-brand-600 focus-within:-outline-offset-2 overflow-hidden transition-all duration-300 ease-out">
+<div data-board-tile class="group relative bg-surface-0 rounded-lg shadow-sm hover:shadow-lg border border-line hover:outline-2 hover:outline-brand-600 hover:-outline-offset-2 focus-within:outline-2 focus-within:outline-brand-600 focus-within:-outline-offset-2 overflow-hidden transition-all duration-300 ease-out">
 
   <%= link_to board_path(board), class: "block" do %>
     <%= render "boards/cover", board: board, height_class: "h-24" %>
 
+    <%# Name only, like Trello's tile. %>
     <div class="px-3 py-2.5">
       <h3 class="font-display text-sm font-semibold text-ink-700 truncate"><%= board.name %></h3>
-      <p class="text-xs text-ink-500 mt-0.5">Updated <%= time_ago_in_words(board.updated_at) %> ago</p>
     </div>
   <% end %>
 

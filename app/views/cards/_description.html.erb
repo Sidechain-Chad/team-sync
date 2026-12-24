@@ -10,11 +10,13 @@
 
   <% if card.description.present? %>
     <%# READ MODE: Just text, clicking acts as edit shortcut %>
-    <div class="group relative">
+    <%# Trello folds a long description behind "Show more" (show_more_controller.js);
+        the button sits outside the link, which opens the editor. %>
+    <div class="group relative" data-controller="show-more" data-show-more-collapsed-class="max-h-80">
       <%= link_to edit_description_card_path(card),
           class: "block w-full text-sm text-ink-700 min-h-[40px] cursor-pointer bg-surface-50 hover:bg-surface-200 rounded-md p-2 transition-colors" do %>
 
-        <div class="tiptap-content text-sm text-ink-700">
+        <div class="tiptap-content text-sm text-ink-700 max-h-80 overflow-hidden" data-show-more-target="content">
           <%
             # Sanitize first, then add target="_blank" + rel="noopener" to all links
             # so clicking opens in a new tab and keeps the user's session safe.
@@ -27,6 +29,8 @@
           <%= safe_html %>
         </div>
       <% end %>
+      <button type="button" hidden data-show-more-target="button" data-action="show-more#toggle" aria-expanded="false"
+              class="mt-2 w-full rounded bg-surface-200 hover:bg-surface-300 py-1.5 text-sm font-medium text-ink-700 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">Show more</button>
     </div>
 
   <% else %>

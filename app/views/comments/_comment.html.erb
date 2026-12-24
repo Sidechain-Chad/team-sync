@@ -20,6 +20,16 @@
       <% if comment.updated_at > comment.created_at %>
         <span class="text-xs text-ink-500">(edited)</span>
       <% end %>
+      <%# Trello: a link straight to this comment. A path, not a URL: this
+          partial is broadcast without a request (clipboard_button_controller
+          adds the host); comment_anchor_controller finds it on arrival. %>
+      <button type="button"
+              data-controller="clipboard-button" data-action="clipboard-button#copy"
+              data-clipboard-button-text-value="<%= card_path(comment.card, anchor: dom_id(comment)) %>"
+              class="inline-flex items-center gap-1 text-xs text-ink-500 hover:text-ink-700 bg-transparent border-0 p-0 cursor-pointer rounded opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
+        <i class="fa-solid fa-link" aria-hidden="true"></i>
+        <span data-clipboard-button-target="label" aria-live="polite">Copy link</span>
+      </button>
     </div>
 
     <%= turbo_frame_tag dom_id(comment, :body), data: { controller: "inline-restore" } do %>

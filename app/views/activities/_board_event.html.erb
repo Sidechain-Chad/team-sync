@@ -1,0 +1,23 @@
+<%#
+  A board-level event in a feed (Trello's "created this board", "added Review
+  to this board", ...; Activity#message has the words). Same row shape as
+  activities/_board_activity, without a card to link: the board is the
+  subject, so the message itself says "this board".
+
+  locals: activity (Activity with no card, :user preloaded)
+          place    - optional context before the time; the account Activity
+                     page passes the board's name, since it spans boards.
+%>
+<% place = local_assigns[:place] %>
+<div class="flex items-start gap-3 p-4" data-feed-row="<%= dom_id(activity) %>" data-activity-row>
+  <%= render "shared/avatar", user: activity.user, size: "h-8 w-8", text_size: "text-[11px]", css_class: "flex-shrink-0" %>
+  <div class="min-w-0 flex-1">
+    <p class="text-sm text-ink-700">
+      <span class="font-semibold"><%= activity.user&.display_name || "Deleted User" %></span>
+      <%= activity.message %>
+    </p>
+    <p class="text-xs text-ink-500 mt-0.5">
+      <% if place %><%= place %> · <% end %><%= time_ago_in_words(activity.created_at) %> ago
+    </p>
+  </div>
+</div>

@@ -734,6 +734,12 @@ class CardsController < ApplicationController
             "watched_cards",
             partial: "boards/watched_cards",
             locals: { board: @card.list.board }
+          ),
+          # The card ⋯ menu's Watch item (Trello has it there too).
+          turbo_stream.replace(
+            helpers.dom_id(@card, :menu_toggles),
+            partial: "cards/menu_toggles",
+            locals: { card: @card }
           )
         ]
       end
@@ -887,7 +893,7 @@ class CardsController < ApplicationController
   # become an open redirect no matter what a client sends.
   def resolve_return_to!
     @return_to_account = params[:return_to] == "account"
-    @return_to_sort = %w[due updated].include?(params[:sort]) ? params[:sort] : "due"
+    @return_to_sort = %w[due board].include?(params[:sort]) ? params[:sort] : "due"
   end
 
   def card_params

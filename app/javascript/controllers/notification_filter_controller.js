@@ -19,6 +19,12 @@ export default class extends Controller {
     const items = [...this.element.querySelectorAll("[data-notification-read]")]
     items.forEach((item) => item.classList.toggle("hidden", unreadOnly && item.dataset.notificationRead === "true"))
 
+    // A card heading goes with its notifications: hidden when they all are.
+    this.element.querySelectorAll("[data-notification-group]").forEach((group) => {
+      const rows = [...group.querySelectorAll("[data-notification-read]")]
+      group.classList.toggle("hidden", rows.every((row) => row.classList.contains("hidden")))
+    })
+
     if (this.hasEmptyTarget) {
       const allHidden = items.length > 0 && items.every((item) => item.classList.contains("hidden"))
       this.emptyTarget.classList.toggle("hidden", !allHidden)

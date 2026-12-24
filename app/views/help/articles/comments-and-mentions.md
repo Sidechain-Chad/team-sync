@@ -22,6 +22,10 @@ Hover a comment and click the smiley to add a reaction: 👍 ❤️ 😂 🎉 �
 
 Under someone else's comment, click **Reply**. The comment box starts with an @mention of them, so they're notified when you send it.
 
+## Link to a comment
+
+Hover a comment and click **Copy link** beside its time. Opening that link opens the card with the comment scrolled into view and highlighted for a moment.
+
 ## Edit or delete a comment
 
 Your own comments show **Edit** and **Delete** underneath; other people's don't.

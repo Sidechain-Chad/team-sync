@@ -1,0 +1,24 @@
+<%# The card ⋯ menu's per-user items, as in Trello's card menu: Join / Leave
+    (add or take yourself off the card) and Watch. Replaced by its id from
+    card_members/create|destroy and cards#toggle_watch, so it always shows the
+    signed-in user's own state; it renders in the actor's modal only, never in
+    a broadcast. %>
+<% item = "w-full text-left bg-surface-0 hover:bg-surface-200 text-ink-700 px-4 py-2.5 text-sm font-medium transition flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-inset" %>
+<div id="<%= dom_id(card, :menu_toggles) %>">
+  <% if card.members.include?(current_user) %>
+    <%= button_to card_member_path(card, current_user), method: :delete, class: item do %>
+      <i class="fa-solid fa-user-minus w-4 text-center" aria-hidden="true"></i> Leave
+    <% end %>
+  <% else %>
+    <%= button_to card_members_path(card, user_id: current_user.id), method: :post, class: item do %>
+      <i class="fa-solid fa-user-plus w-4 text-center" aria-hidden="true"></i> Join
+    <% end %>
+  <% end %>
+
+  <% watching = card.watched_by?(current_user) %>
+  <%= button_to toggle_watch_card_path(card), method: :patch, class: item, aria: { pressed: watching.to_s } do %>
+    <i class="<%= watching ? "fa-solid" : "fa-regular" %> fa-eye w-4 text-center" aria-hidden="true"></i>
+    <span class="flex-1"><%= watching ? "Watching" : "Watch" %></span>
+    <% if watching %><i class="fa-solid fa-check text-xs text-brand-fg" aria-hidden="true"></i><% end %>
+  <% end %>
+</div>

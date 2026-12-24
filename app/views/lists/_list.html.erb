@@ -27,11 +27,14 @@
        data-gap-insert-list-id-value="<%= list.id %>"
        data-gap-insert-create-url-value="<%= list_cards_path(list) %>">
 
+    <%# board: for the board's display settings each tile reads (board menu >
+        Settings), handed down so no tile has to load its own board. %>
+    <% tile_board = local_assigns[:board] || @board || list.board %>
     <% list.active_cards.each do |card| %>
-      <%= render card %>
+      <%= render card, board: tile_board %>
     <% end %>
 
-    <%= turbo_frame_tag "list_#{list.id}_new_card" do %>
+    <%= turbo_frame_tag "list_#{list.id}_new_card", data: { print_hide: true } do %>
       <%= render "cards/add_card_trigger", list: list %>
     <% end %>
 

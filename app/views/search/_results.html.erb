@@ -1,56 +1,56 @@
-<%# Search results — Boards section first, then Cards. Each section
-    only renders if it has hits, and a global empty state shows when
-    neither has anything. Substring matches highlighted with <mark>
-    (note: highlight is literal substring, so fuzzy/typo matches won't
-    visibly highlight — that's cosmetic, the match itself still works). %>
+<%# Quick search results — Boards (only while no operators are in play), then
+    Cards, each "Board: List" underneath as in Trello, then Advanced search.
+    Matched words are highlighted with <mark> (literal substring, so a
+    partial word match highlights only the part typed). %>
 
 <% highlighter = '<mark class="bg-warn-100 text-ink-900 rounded px-0.5">\1</mark>' %>
+<% words = CardSearch.new(current_user, query).text.split %>
 
 <% if boards.empty? && cards.empty? %>
 
-  <div class="px-4 py-10 text-center">
-    <i class="fa-regular fa-face-frown text-3xl text-ink-300 mb-3"></i>
+  <div class="px-4 py-8 text-center">
+    <i class="fa-regular fa-face-frown text-3xl text-ink-300 mb-3" aria-hidden="true"></i>
     <p class="text-sm text-ink-500">No matches for "<%= query %>"</p>
   </div>
 
 <% else %>
 
-  <div class="max-h-96 overflow-y-auto">
+  <div class="max-h-[70vh] overflow-y-auto">
 
     <% if boards.any? %>
-      <div class="px-4 py-2 border-b border-line bg-surface-50">
+      <div class="px-4 pt-3 pb-1">
         <p class="text-[10px] font-bold text-ink-500 uppercase tracking-wider">Boards</p>
       </div>
-      <div class="py-1">
+      <div class="pb-1">
         <% boards.each do |board| %>
           <%= link_to board_path(board),
               data: { turbo: false },
-              class: "flex items-center gap-3 px-4 py-2 text-sm hover:bg-surface-200 transition-colors" do %>
-            <div class="h-7 w-10 rounded bg-gradient-to-br from-brand-500 to-brand-400 flex-shrink-0"></div>
-            <span class="truncate text-ink-700"><%= highlight(board.name, query, highlighter: highlighter) %></span>
+              class: "flex items-center gap-3 px-4 py-1.5 text-sm hover:bg-surface-200 transition-colors" do %>
+            <div class="w-8 h-6 rounded overflow-hidden flex-shrink-0" aria-hidden="true">
+              <%= render "boards/cover", board: board, height_class: "h-full" %>
+            </div>
+            <span class="truncate text-ink-700"><%= highlight(board.name, words, highlighter: highlighter) %></span>
           <% end %>
         <% end %>
       </div>
     <% end %>
 
     <% if cards.any? %>
-      <div class="px-4 py-2 border-y border-line bg-surface-50">
+      <div class="px-4 pt-3 pb-1">
         <p class="text-[10px] font-bold text-ink-500 uppercase tracking-wider">Cards</p>
       </div>
-      <div class="py-1">
+      <div class="pb-1">
         <% cards.each do |card| %>
           <%# Cards open into the existing modal turbo-frame.
               dropdown#close fires alongside the navigation so the
               search panel collapses. %>
           <%= link_to card_path(card),
               data: { turbo_frame: "modal", turbo_action: "advance", action: "click->dropdown#close" },
-              class: "flex items-start gap-3 px-4 py-2 text-sm hover:bg-surface-200 transition-colors" do %>
-            <i class="fa-regular fa-credit-card text-ink-300 mt-1 text-xs flex-shrink-0"></i>
+              class: "flex items-start gap-3 px-4 py-1.5 text-sm hover:bg-surface-200 transition-colors" do %>
+            <i class="fa-regular fa-credit-card text-ink-300 mt-1 text-xs w-8 text-center flex-shrink-0" aria-hidden="true"></i>
             <div class="min-w-0 flex-1">
-              <div class="text-ink-700 truncate"><%= highlight(card.title, query, highlighter: highlighter) %></div>
-              <div class="text-xs text-ink-500 truncate">
-                in <%= card.list.name %> on <%= card.list.board.name %>
-              </div>
+              <div class="text-ink-700 truncate"><%= highlight(card.title, words, highlighter: highlighter) %></div>
+              <div class="text-xs text-ink-500 truncate"><%= card.list.board.name %>: <%= card.list.name %></div>
             </div>
           <% end %>
         <% end %>
@@ -60,3 +60,5 @@
   </div>
 
 <% end %>
+
+<%= render "search/advanced_row", query: query %>

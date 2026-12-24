@@ -1,7 +1,172 @@
-<%= turbo_frame_tag "search_results" do %>
-  <% if @query.blank? %>
-    <%= render "recent", recent_boards: @recent_boards %>
-  <% else %>
-    <%= render "results", query: @query, boards: @boards, cards: @cards %>
-  <% end %>
-<% end %>
+<%# Trello's Advanced search page (trello.com/search, read 2026-12-21): filter
+    chips down the left that add and remove Trello's search operators in the
+    query (SearchHelper#search_chip), the search box with an operators help
+    popover, then Boards (until an operator is in play) and Cards.
+    Closed boards and archived cards stay out unless is:archived is used;
+    TeamSync never searches closed boards (see SearchController). %>
+<% q = @query %>
+<% chip_heading = "flex items-center gap-2 text-[11px] font-bold text-ink-500 uppercase tracking-wider mb-2" %>
+<div class="canvas-golden min-h-[calc(100vh-3.5rem)]">
+  <div class="flex flex-col md:flex-row gap-8 px-4 py-8 max-w-6xl mx-auto">
+
+    <%# ===== Filters ===== %>
+    <aside class="md:w-72 shrink-0 space-y-5 text-ink-700" aria-label="Search filters">
+      <section>
+        <h2 class="<%= chip_heading %>"><i class="fa-solid fa-arrow-up-wide-short" aria-hidden="true"></i> Sort card results</h2>
+        <%= search_chip q, "By last updated", "sort:edited", exclusive: /\Asort:/i %>
+      </section>
+
+      <section>
+        <h2 class="<%= chip_heading %>"><i class="fa-regular fa-clock" aria-hidden="true"></i> Filter cards by last updated</h2>
+        <div class="flex flex-wrap gap-2">
+          <% [["Last 24 hours", "day"], ["Last week", "week"], ["Last month", "month"], ["Last year", "year"]].each do |label, period| %>
+            <%= search_chip q, label, "edited:#{period}", exclusive: /\Aedited:/i %>
+          <% end %>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="<%= chip_heading %>"><i class="fa-solid fa-table-columns" aria-hidden="true"></i> Filter cards by board</h2>
+        <div class="flex flex-wrap gap-2 mb-2">
+          <% recently_viewed_boards.first(3).each do |board| %>
+            <%= search_chip q, board.name, %(board:"#{board.name}") do %>
+              <span class="w-4 h-3 rounded-sm overflow-hidden shrink-0" aria-hidden="true"><%= render "boards/cover", board: board, height_class: "h-full" %></span>
+            <% end %>
+          <% end %>
+        </div>
+        <%# Trello's "Find a board": picks a board to add as a board: operator. %>
+        <%= form_with url: search_path, method: :get, data: { controller: "auto-submit", turbo_frame: "_top" } do %>
+          <%= hidden_field_tag :q, q %>
+          <label for="search_find_board" class="sr-only">Find a board</label>
+          <select id="search_find_board" name="add" data-action="change->auto-submit#submit"
+                  class="w-full text-sm border border-line rounded px-2 py-1.5 bg-surface-0 text-ink-700 focus:outline-none focus:ring-2 focus:ring-brand-700">
+            <option value="">Find a board</option>
+            <% current_user.open_boards.order(:name).each do |board| %>
+              <option value="<%= %(board:"#{board.name}") %>"><%= board.name %></option>
+            <% end %>
+          </select>
+        <% end %>
+      </section>
+
+      <section>
+        <h2 class="<%= chip_heading %>"><i class="fa-regular fa-star" aria-hidden="true"></i> Starred boards</h2>
+        <%= search_chip q, "Only include results from Starred Boards", "is:starred" %>
+      </section>
+
+      <div class="pt-2 border-t border-line text-center">
+        <%= link_to "Clear all filters", search_path(q: search_query_without_operators(q).presence),
+            class: "text-sm text-ink-700 underline hover:text-brand-fg" %>
+      </div>
+    </aside>
+
+    <%# ===== Search box and results ===== %>
+    <main class="flex-1 min-w-0 max-w-2xl">
+      <h1 class="font-display text-2xl font-bold text-ink-700 mb-4">Search</h1>
+
+      <div class="flex items-center gap-2 mb-4">
+        <%= form_with url: search_path, method: :get, class: "flex-1", data: { turbo_frame: "_top" } do %>
+          <label for="search_page_q" class="sr-only">Search</label>
+          <input type="search" id="search_page_q" name="q" value="<%= q %>" autocomplete="off" autofocus
+                 placeholder="Search cards and boards"
+                 class="w-full text-sm border border-line rounded px-3 py-2 bg-surface-0 text-ink-700 focus:outline-none focus:ring-2 focus:ring-brand-700">
+        <% end %>
+
+        <%# Trello's ⓘ: the operators you can type. %>
+        <div class="relative" data-controller="dropdown" data-dropdown-float-value="true" data-dropdown-align-value="end"
+             data-action="click@document->dropdown#hide">
+          <button type="button" data-dropdown-target="trigger" data-action="click->dropdown#toggle"
+                  aria-haspopup="true" aria-expanded="false" aria-label="Search operators"
+                  class="h-9 w-9 flex items-center justify-center rounded-full text-ink-500 hover:bg-surface-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
+            <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+          </button>
+          <div data-dropdown-target="menu" class="hidden absolute right-0 top-full mt-2 w-80 bg-surface-0 rounded-lg shadow-2xl ring-1 ring-hairline z-menu text-ink-700 text-left">
+            <%= render "shared/popover_header", title: "Search operators", flush: true %>
+            <dl class="p-4 text-sm space-y-1.5 max-h-96 overflow-y-auto">
+              <% [["@me, @name", "cards with that member"],
+                  ["#label", "label name or colour"],
+                  ["board:name", "cards on that board"],
+                  ["list:name", "cards in that list"],
+                  ["name: description: comment:", "search that part of the card"],
+                  ["is:complete, is:incomplete", "by completion"],
+                  ["is:starred", "only starred boards"],
+                  ["is:archived", "only archived cards"],
+                  ["has:attachments, has:description, has:cover, has:members", "cards that have one"],
+                  ["due:day, due:week, due:month, due:overdue", "due in that time, or overdue"],
+                  ["due:complete, due:incomplete", "dated cards, done or not"],
+                  ["edited:day, created:week", "changed or made in that time (or a number of days)"],
+                  ["sort:edited, sort:created, sort:due", "order the results"]].each do |op, meaning| %>
+                <div>
+                  <dt class="font-mono text-xs text-ink-700"><%= op %></dt>
+                  <dd class="text-xs text-ink-500"><%= meaning %></dd>
+                </div>
+              <% end %>
+              <p class="text-xs text-ink-500 pt-2">Put quotes around names with spaces: <span class="font-mono">list:"to do"</span>.</p>
+            </dl>
+          </div>
+        </div>
+      </div>
+
+      <% if @search.operators? %>
+        <div class="flex items-center gap-2 mb-4 px-3 py-2 rounded-md bg-surface-200 text-sm text-ink-700" role="status">
+          <i class="fa-solid fa-circle-info text-ink-500" aria-hidden="true"></i>
+          Adding sorting and filtering will only show card results.
+        </div>
+      <% end %>
+
+      <% unless @search.blank? %>
+        <% if @boards.empty? && @cards.empty? %>
+          <div class="text-center py-12">
+            <i class="fa-solid fa-magnifying-glass text-4xl text-ink-300 mb-3" aria-hidden="true"></i>
+            <p class="text-sm text-ink-500">We couldn't find anything matching that search. Try again with a different term.</p>
+          </div>
+        <% end %>
+
+        <% if @boards.any? %>
+          <h2 class="text-sm font-semibold text-ink-700 mb-2">Boards</h2>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
+            <% @boards.each do |board| %>
+              <%= link_to board_path(board), data: { search_board: true },
+                  class: "block rounded-lg overflow-hidden border border-line bg-surface-0 hover:shadow-md transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" do %>
+                <%= render "boards/cover", board: board, height_class: "h-12" %>
+                <p class="px-2.5 py-1.5 text-sm font-medium text-ink-700 truncate"><%= board.name %></p>
+              <% end %>
+            <% end %>
+          </div>
+        <% end %>
+
+        <% if @cards.any? %>
+          <h2 class="text-sm font-semibold text-ink-700 mb-2">Cards</h2>
+          <ul class="space-y-3">
+            <% @cards.each do |card| %>
+              <li class="flex items-start gap-3" data-search-card>
+                <i class="fa-regular fa-credit-card text-ink-300 mt-1 text-sm" aria-hidden="true"></i>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-start gap-3">
+                    <p class="flex-1 min-w-0 flex items-center gap-1.5 text-sm font-semibold text-ink-700">
+                      <% if card.completed? %>
+                        <span class="h-3.5 w-3.5 rounded-full bg-success-600 inline-flex items-center justify-center shrink-0" role="img" aria-label="Complete">
+                          <i class="fa-solid fa-check text-white text-[8px]" aria-hidden="true"></i>
+                        </span>
+                      <% end %>
+                      <%= link_to card.title, card_path(card),
+                          data: { turbo_frame: "modal", turbo_action: "advance" },
+                          class: "truncate hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 rounded" %>
+                      <% if card.archived_at %>
+                        <span class="text-[10px] font-semibold uppercase text-ink-500 bg-surface-200 rounded px-1.5 py-0.5">Archived</span>
+                      <% end %>
+                    </p>
+                    <span class="text-xs text-ink-500 shrink-0">Updated <%= time_ago_in_words(card.updated_at) %> ago</span>
+                  </div>
+                  <p class="text-xs text-ink-500"><%= card.list.board.name %>: <%= card.list.name %></p>
+                  <% if (snippet = search_description_snippet(card)) %>
+                    <p class="text-xs text-ink-500 mt-1"><%= snippet %></p>
+                  <% end %>
+                </div>
+              </li>
+            <% end %>
+          </ul>
+        <% end %>
+      <% end %>
+    </main>
+  </div>
+</div>

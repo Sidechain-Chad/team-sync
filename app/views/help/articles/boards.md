@@ -20,11 +20,23 @@ Click the board's name in its header. It turns into a text field in place: press
 
 ## Star a board
 
-Click the star icon on a board tile, or on the board itself, to add it to your **Starred** section on the workspace page. Click it again to remove it. Starring is personal: it doesn't change what anyone else sees.
+Click the star icon on a board tile, or on the board itself, to add it to **Starred boards** at the top of your boards page. Click it again to remove it. Starring is personal: it doesn't change what anyone else sees.
+
+## Describe a board
+
+Open the board menu and choose **About this board**. It shows who administers the board (its creator) and the board's description: click the description, or **Edit**, to write one, then **Save**. Any member can edit it.
+
+## Share, print or export a board
+
+Open the board menu and choose **Print, export, and share**. **Link to this board** has a **Copy** button (only the board's members can open the link). **Print** opens your browser's print dialog with the board laid out for paper: every list at full length, without the app's menus. **Export as JSON** downloads everything on the board in one file: lists, cards (archived ones too, marked as archived), labels, checklists, comments, and members' names. Attachments are listed by name only.
+
+## Board settings
+
+Open the board menu and choose **Settings** for two switches that change what every card on the board shows on its front, for everyone: **Show complete status on card front** (the circle that marks a card complete) and **Card covers enabled** (image and colour covers). Each saves as soon as you click it. The cards themselves don't change: completion and covers still show when a card is open.
 
 ## See a board's activity
 
-Open the board's `⋯` menu and choose **Activity** for everything that has happened on its cards, newest first, with **Load more** at the bottom. Switch between **All** and **Comments** at the top to see only the discussion.
+Open the board's `⋯` menu and choose **Activity** for everything that has happened on the board, newest first, with **Load more** at the bottom. That covers its cards and the board itself: who created, renamed, closed or reopened it, changed its description, added, archived or restored a list, or added a member. Renaming or moving a list isn't listed. Switch between **All** and **Comments** at the top to see only the discussion. Your own board changes also show on your account's **Activity** page.
 
 ## Close and reopen a board
 
@@ -34,4 +46,4 @@ Closing a board hides it. It does not lock it. Anyone who still has the URL to a
 
 ## Delete a board
 
-Open the board menu and choose **Delete board**, or use the **Delete board** link on the Edit page. This is permanent and only available to the board's owner.
+As in Trello, a board is closed before it can be deleted. Close it first, then either open the closed board's menu and choose **Delete board**, or click **Delete** next to it on the **Closed boards** page. This is permanent and only available to the board's owner.

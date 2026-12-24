@@ -20,6 +20,14 @@ In the same label picker, click the pencil next to a label to edit its name and 
 
 At the bottom of the label picker, click **Create a new label**. Give it a name and pick a color from the fixed palette.
 
+## Manage a board's labels
+
+Open the board menu (`⋯`) and choose **Labels** to see every label on the board without opening a card. Search them, click a label's pencil to rename it, change its colour or delete it, or click **Create a new label**. Changes show on every card straight away.
+
+## Tell labels apart without colour
+
+Open **Account, Settings** and turn on **Enable colorblind friendly mode** under **Accessibility**, or click the same button at the bottom of the board menu's **Labels** panel. Every label colour then gets its own pattern (stripes, dots, a checkerboard and so on) on every board, so labels can be told apart without relying on colour. It's a personal setting: other people see their own choice.
+
 ## Delete a label
 
 Open the label's edit form from the picker and use **Delete** there. This removes it from every card that had it, not just the one you were looking at.

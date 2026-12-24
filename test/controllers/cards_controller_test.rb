@@ -551,9 +551,9 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "a card URL opened directly carries return_to and sort into the modal frame, nothing else" do
-    get card_url(@card, return_to: "account", sort: "updated", junk: "x")
+    get card_url(@card, return_to: "account", sort: "board", junk: "x")
 
-    assert_select "turbo-frame#modal[src=?]", card_path(@card, return_to: "account", sort: "updated")
+    assert_select "turbo-frame#modal[src=?]", card_path(@card, return_to: "account", sort: "board")
   end
 
   test "a card URL on a board you can't see is a 404 when opened directly, too" do
@@ -600,9 +600,9 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "modal close button returns to account cards, sort preserved, when opened with return_to=account" do
-    get card_url(@card, return_to: "account", sort: "updated"), headers: MODAL_FRAME
+    get card_url(@card, return_to: "account", sort: "board"), headers: MODAL_FRAME
     assert_response :success
-    assert_select "a[aria-label=?][href=?]", "Close card", account_cards_path(sort: "updated")
+    assert_select "a[aria-label=?][href=?]", "Close card", account_cards_path(sort: "board")
   end
 
   test "modal close button defaults sort to due for an unrecognized sort value" do
@@ -618,15 +618,15 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "toggling complete from the modal opened over account cards preserves return_to across the re-render" do
-    get card_url(@card, return_to: "account", sort: "updated"), headers: MODAL_FRAME
+    get card_url(@card, return_to: "account", sort: "board"), headers: MODAL_FRAME
     assert_response :success
 
     patch toggle_complete_card_url(@card),
-      params: { from_modal: true, return_to: "account", sort: "updated" },
+      params: { from_modal: true, return_to: "account", sort: "board" },
       as: :turbo_stream
 
     assert_response :success
-    assert_select "a[aria-label=?][href=?]", "Close card", account_cards_path(sort: "updated")
+    assert_select "a[aria-label=?][href=?]", "Close card", account_cards_path(sort: "board")
   end
 
   test "a plain GET of a completed card's modal never carries the one-shot completion pop" do
@@ -741,9 +741,9 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   test "account page toggle HTML fallback redirects back to account cards, preserving sort" do
     assert_not @card.completed?
 
-    patch toggle_complete_card_url(@card), params: { from_account: true, sort: "updated" }
+    patch toggle_complete_card_url(@card), params: { from_account: true, sort: "board" }
 
-    assert_redirected_to account_cards_url(sort: "updated")
+    assert_redirected_to account_cards_url(sort: "board")
     assert @card.reload.completed?
   end
 
@@ -2206,6 +2206,33 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     sign_out user
     result
+  end
+
+  # --- Trello's card ⋯ menu: Join / Leave, Move, Watch (2026-12-21) ---
+
+  test "the card menu offers Join when you're not on the card, Leave when you are" do
+    @card.members.delete(@user)
+    get card_url(@card), headers: MODAL_FRAME
+    assert_select "#card_actions_menu form[action=?][method=post]", card_members_path(@card, user_id: @user.id), text: /Join/
+
+    @card.members << @user
+    get card_url(@card), headers: MODAL_FRAME
+    assert_select "#card_actions_menu form[action=?]", card_member_path(@card, @user), text: /Leave/
+  end
+
+  test "the card menu has Move and a Watch item that shows your watch state" do
+    get card_url(@card), headers: MODAL_FRAME
+    assert_select "#card_actions_menu button[data-action~='click->card-actions-menu#openMove']", text: /Move/
+    assert_select "#card_actions_menu form[action=?]", toggle_watch_card_path(@card), text: /Watch/
+
+    @user.card_watchers.create!(card: @card)
+    get card_url(@card), headers: MODAL_FRAME
+    assert_select "#card_actions_menu form[action=?]", toggle_watch_card_path(@card), text: /Watching/
+  end
+
+  test "watching from anywhere refreshes the menu's Join and Watch items too" do
+    patch toggle_watch_card_url(@card), as: :turbo_stream
+    assert_match %(target="#{ActionView::RecordIdentifier.dom_id(@card, :menu_toggles)}"), response.body
   end
 
   private

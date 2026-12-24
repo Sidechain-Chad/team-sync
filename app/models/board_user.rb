@@ -7,13 +7,22 @@ class BoardUser < ApplicationRecord
   # watches, and their card memberships, keep sending them notifications, card
   # titles included. Like Trello, they come off the board's cards. Only this
   # board; archived lists and cards count. Runs inside the destroy's
-  # transaction. BoardUsersController re-broadcasts the affected tiles.
+  # transaction. BoardUsersController#destroy and BoardsController#leave
+  # re-broadcast the affected tiles (.broadcast_card_tiles).
   after_destroy :drop_ties_to_board
 
   # Cards on this board the user is a member of (what removal changes on
   # screen). Read before the destroy.
   def member_card_ids
     CardMember.where(user_id: user_id, card_id: board_card_ids).pluck(:card_id)
+  end
+
+  # Leaving or being removed changes the avatars on those cards' tiles: send
+  # every viewer of the board the fresh tiles. card_ids from #member_card_ids.
+  def self.broadcast_card_tiles(board, card_ids)
+    Card.with_board_page_includes.where(id: card_ids).find_each do |card|
+      Turbo::StreamsChannel.broadcast_replace_to(board, target: card, partial: "cards/card", locals: { card: card, board: board })
+    end
   end
 
   private

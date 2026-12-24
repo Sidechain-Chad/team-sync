@@ -9,7 +9,8 @@ class BoardUsersController < ApplicationController
     # 2. Check if user exists
     if user
       # 3. Create the connection (unless they are already connected)
-      @board.board_users.find_or_create_by(user: user)
+      membership = @board.board_users.find_or_create_by(user: user)
+      @board.log_activity(current_user, "added_member", user.display_name) if membership.previously_new_record?
       redirect_to return_path, notice: "#{user.display_name} added to the board."
     else
       redirect_to return_path, alert: "User not found. Check the email."
@@ -24,9 +25,7 @@ class BoardUsersController < ApplicationController
 
     # They came off these cards (BoardUser#drop_ties_to_board): update the
     # tiles for everyone viewing the board.
-    Card.with_board_page_includes.where(id: card_ids).find_each do |card|
-      Turbo::StreamsChannel.broadcast_replace_to(@board, target: card, partial: "cards/card", locals: { card: card })
-    end
+    BoardUser.broadcast_card_tiles(@board, card_ids)
 
     redirect_to return_path, notice: "Member removed."
   end

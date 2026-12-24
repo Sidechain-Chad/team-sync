@@ -14,6 +14,8 @@ This only works if that email already belongs to a TeamSync account. There's no 
 
 In the **Share** dialog (or the **Team Members** list on the Edit page), click **Remove** next to their name. Removing someone from a board also removes them from every card on it, and stops anything they were watching on it (the board, its lists and its cards), so they get no more notifications about it.
 
+To take yourself off a board someone else created, open its board menu (`⋯`) and choose **Leave board**. The same happens as when you're removed: you come off its cards, and you'll need to be added again to get back in. The board's creator can't leave it.
+
 ## Add a member to a card
 
 Open the card and, under **Members**, click the **+** button. The picker splits into **Card members** (already on this card) and **Board members** (everyone else on the board who isn't yet). Click a board member to add them.

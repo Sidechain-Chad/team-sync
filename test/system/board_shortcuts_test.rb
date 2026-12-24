@@ -67,6 +67,20 @@ class BoardShortcutsTest < ApplicationSystemTestCase
     assert_eventually(message: "never moved back") { @first.reload.list_id == @list.id }
   end
 
+  # Pin list (pinned_lists_controller.js) shows a pinned list first without
+  # moving it in the DOM, so "the next list" has to follow the screen.
+  test "with a list pinned, comma moves the card to the list beside it on screen" do
+    page.execute_script("localStorage.setItem('teamsync:pinned-lists:#{@board.id}', JSON.stringify(['#{@next_list.id}']))")
+    visit board_path(@board)
+    assert_selector "#list_#{@next_list.id}[data-pinned]"
+
+    hover_card @first
+    press ","
+    assert_eventually(message: "never moved to the pinned list on its left") { @first.reload.list_id == @next_list.id }
+  ensure
+    page.execute_script("localStorage.removeItem('teamsync:pinned-lists:#{@board.id}')")
+  end
+
   test "angle brackets move the hovered card to the TOP of the adjacent list" do
     @next_list.cards.create!(title: "Already there")
     visit board_path(@board)

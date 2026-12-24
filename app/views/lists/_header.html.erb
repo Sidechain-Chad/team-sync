@@ -1,5 +1,5 @@
 <%= turbo_frame_tag dom_id(list, :header) do %>
-  <div class="flex justify-between items-center mb-2 handle cursor-grab hover:bg-surface-200 rounded py-1 px-2 transition group">
+  <div class="flex justify-between items-center mb-2 handle cursor-grab [[data-pinned]_&]:cursor-auto hover:bg-surface-200 rounded py-1 px-2 transition group">
 
     <%# 1. The Title (Clicking it activates Edit Mode) %>
     <div class="flex-1 flex items-center gap-2 min-w-0">
@@ -27,21 +27,29 @@
         <% end %>
       </div>
 
-      <%# 3. The ⋯ actions menu. Always visible (unlike delete) — same
-          discoverability as Trello's, and a hover-revealed trigger would
-          fight the dropdown staying open once the pointer leaves the header.
-          Rename and delete deliberately stay where they are above; this menu
-          only carries the new bulk/ordering actions. %>
+      <%# Trello: a pinned list shows a pin in its header, and clicking it unpins
+          the list. Shown only while the list column has data-pinned. %>
+      <button type="button" data-action="pinned-lists#toggle"
+              data-pinned-lists-id-param="<%= list.id %>"
+              aria-label="Unpin list" title="Unpin list"
+              class="hidden [[data-pinned]_&]:flex text-ink-500 hover:text-ink-700 bg-transparent border-0 cursor-pointer h-11 w-9 items-center justify-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1">
+        <i class="fa-solid fa-thumbtack text-xs" aria-hidden="true"></i>
+      </button>
       <%# Trello: collapse the list to a narrow strip (lists/_list, list_collapse_controller). %>
       <button type="button" data-action="list-collapse#collapse"
               aria-label="Collapse list" title="Collapse list"
               class="text-ink-300 hover:text-ink-700 bg-transparent border-0 cursor-pointer h-11 w-9 flex items-center justify-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1">
         <i class="fa-solid fa-down-left-and-up-right-to-center text-xs" aria-hidden="true"></i>
       </button>
-      <div class="relative" data-controller="dropdown" data-action="click@document->dropdown#hide">
+      <%# 3. The ⋯ actions menu. Always visible (unlike delete) — same
+          discoverability as Trello's, and a hover-revealed trigger would
+          fight the dropdown staying open once the pointer leaves the header.
+          Rename and delete deliberately stay where they are above; this menu
+          only carries the new bulk/ordering actions. %>
+      <div class="relative" data-controller="dropdown menu-screens" data-action="click@document->dropdown#hide">
         <button type="button"
                 data-dropdown-target="trigger"
-                data-action="click->dropdown#toggle"
+                data-action="click->menu-screens#reset click->dropdown#toggle"
                 class="text-ink-300 hover:text-ink-700 bg-transparent border-0 cursor-pointer h-11 w-11 flex items-center justify-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1"
                 title="List actions"
                 aria-label="List actions"
@@ -55,6 +63,10 @@
         <div data-dropdown-target="menu"
              class="hidden absolute right-0 top-full mt-2 w-64 bg-surface-0 rounded-lg shadow-2xl ring-1 ring-hairline z-menu overflow-hidden cursor-auto text-left">
 
+          <%# Two screens (menu_screens_controller): the actions, and Trello's
+              "Are you sure?" before archiving the list. Each open starts on
+              the actions. %>
+          <div data-menu-screens-target="screen" data-name="main">
           <%= render "shared/popover_header", title: "List actions", flush: true %>
 
           <%# Trello's first list action: a composer at the TOP of the list
@@ -144,6 +156,20 @@
             <% end %>
           </div>
 
+          <%# --- Pin list (Trello) --- this browser's own layout, not saved to
+              the board (pinned_lists_controller.js, on #board_lists). The label
+              follows the list's data-pinned, so a re-render can't leave it stale. %>
+          <div class="py-1 border-t border-line">
+            <button type="button"
+                    data-action="click->dropdown#close click->pinned-lists#toggle"
+                    data-pinned-lists-id-param="<%= list.id %>"
+                    class="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-ink-700 hover:bg-surface-200 transition-colors text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-700">
+              <i class="fa-solid fa-thumbtack text-ink-500 w-4 text-center" aria-hidden="true"></i>
+              <span class="[[data-pinned]_&]:hidden">Pin list</span>
+              <span class="hidden [[data-pinned]_&]:inline">Unpin list</span>
+            </button>
+          </div>
+
           <%# --- Watch (Trello) --- per-user, so loaded lazily (lists#watch_status). %>
           <div class="py-1 border-t border-line">
             <%= turbo_frame_tag dom_id(list, :watch), src: watch_status_list_path(list), loading: :lazy do %>
@@ -160,15 +186,18 @@
             <% end %>
           </div>
 
-          <%# --- Archive this list (Trello) --- reversible, so no confirm;
-              restored from Archived items > Lists. --- %>
+          <%# --- Archive this list (Trello) --- asks first, as Trello does
+              (the confirm screen below); restored from Archived items > Lists.
+              Back from the confirm screen returns focus here. --- %>
           <div class="py-1 border-t border-line">
-            <%= button_to archive_list_path(list), method: :patch,
-                form: { class: "m-0 block" },
-                class: "w-full flex items-center gap-3 px-4 py-2.5 text-sm text-ink-700 bg-transparent border-0 cursor-pointer hover:bg-surface-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-700" do %>
+            <button type="button"
+                    data-action="menu-screens#show"
+                    data-menu-screens-screen-param="archive"
+                    data-menu-screens-focus
+                    class="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-ink-700 bg-transparent border-0 cursor-pointer hover:bg-surface-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-700">
               <i class="fa-solid fa-box-archive text-ink-500 w-4 text-center" aria-hidden="true"></i>
               <span>Archive this list</span>
-            <% end %>
+            </button>
           </div>
 
           <%# --- Archive all cards --- one activity per card, and a single
@@ -181,6 +210,30 @@
               <i class="fa-solid fa-box-archive text-ink-500 w-4 text-center" aria-hidden="true"></i>
               <span>Archive all cards</span>
             <% end %>
+          </div>
+          </div>
+
+          <%# Trello's confirm for Archive this list, in the menu rather than a
+              browser dialog. Focus starts on the button. %>
+          <div data-menu-screens-target="screen" data-name="archive" class="hidden">
+            <div class="relative flex items-center justify-center h-10 px-10 border-b border-line">
+              <button type="button" data-action="menu-screens#show" data-menu-screens-screen-param="main" aria-label="Back"
+                      class="absolute left-1 top-1 h-8 w-8 flex items-center justify-center rounded text-ink-500 hover:text-ink-700 hover:bg-surface-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
+                <i class="fa-solid fa-chevron-left text-xs" aria-hidden="true"></i>
+              </button>
+              <h3 class="text-sm font-semibold text-ink-700">Are you sure?</h3>
+              <button type="button" data-action="dropdown#dismiss" aria-label="Close popover"
+                      class="absolute right-1 top-1 h-8 w-8 flex items-center justify-center rounded text-ink-500 hover:text-ink-700 hover:bg-surface-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+              </button>
+            </div>
+            <div class="p-3 space-y-3">
+              <p class="text-sm text-ink-700">This list will be archived.</p>
+              <%= button_to "Archive list", archive_list_path(list), method: :patch,
+                  form: { class: "m-0 block" },
+                  data: { menu_screens_focus: true },
+                  class: "w-full bg-danger-600 hover:opacity-90 text-white px-3 py-1.5 rounded text-sm font-medium border-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1" %>
+            </div>
           </div>
 
         </div>

@@ -17,10 +17,12 @@
 
   locals: board (Board), has_more (Boolean), next_page (Integer),
           comments_only (Boolean, optional: keeps the All / Comments switch)
+          next_url (String, optional: used in place of the board's URL; the
+                    account Activity page passes its own, with board: nil)
 %>
 <div id="activity_load_more_frame" class="mt-4 text-center">
   <% if has_more %>
-    <%= link_to activity_board_path(board, page: next_page, filter: (local_assigns[:comments_only] ? "comments" : nil)),
+    <%= link_to local_assigns[:next_url] || activity_board_path(board, page: next_page, filter: (local_assigns[:comments_only] ? "comments" : nil)),
         id: "activity_load_more",
         data: { turbo_stream: true },
         class: "inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-ink-700 bg-surface-0 border border-line rounded-lg shadow-sm hover:bg-surface-50 hover:border-ink-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1" do %>

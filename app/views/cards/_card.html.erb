@@ -102,15 +102,22 @@
       <% end %>
     </div>
 
+    <%# Trello's board menu > Settings: "Card covers enabled" and "Show
+        complete status on card front". Pass `board:` when rendering many
+        tiles (lists/_list and every broadcast loop do), or each would load
+        its own; a lone broadcast reuses the card's already-loaded board. %>
+    <% tile_board = local_assigns[:board] || @board || card.list.board %>
+    <% covers = tile_board.card_covers? %>
+
     <%# ============ COVER COLOUR (Trello) ============ %>
-    <% if card.cover_color.present? %>
+    <% if covers && card.cover_color.present? %>
       <%= link_to card_path(card), data: { turbo_frame: "modal", turbo_action: "advance" }, class: "block" do %>
         <div class="h-8 <%= label_solid_class(card.cover_color) %>" data-cover-color="<%= card.cover_color %>" aria-hidden="true"></div>
       <% end %>
     <% end %>
 
     <%# ============ COVER IMAGE (separate link) ============ %>
-    <% if (cover_url = card_cover_url(card)) %>
+    <% if covers && (cover_url = card_cover_url(card)) %>
       <%= link_to card_path(card),
           data: { turbo_frame: "modal", turbo_action: "advance" },
           class: "block bg-surface-200" do %>
@@ -146,7 +153,9 @@
           title flow naturally right as the toggle column expands. %>
       <div class="flex items-start gap-0">
 
-        <% if card.completed? %>
+        <% if !tile_board.show_complete_status? %>
+          <%# Complete status hidden on card fronts (board menu > Settings). %>
+        <% elsif card.completed? %>
           <%# Always visible — green filled check, click to un-complete %>
           <%= button_to toggle_complete_card_path(card),
               method: :patch,

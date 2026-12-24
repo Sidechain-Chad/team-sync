@@ -822,13 +822,13 @@ class ListsControllerTest < ActionDispatch::IntegrationTest
   end
 
   # A 20-card list copy writing 20 "copied this card from…" rows would flood the
-  # board feed. Consequence accepted: a bulk copy leaves no activity trail at all,
-  # since Activity is card-scoped — the known board/list-level-events gap.
+  # board feed. The copy leaves one board event instead ("added <copy> to this
+  # board", Board#log_activity), so count card events only.
   test "copy creates NO per-card activities" do
     list, = populated_list
     list.cards.create!(title: "Second card")
 
-    assert_no_difference -> { Activity.count } do
+    assert_no_difference -> { Activity.where.not(card_id: nil).count } do
       post copy_list_url(list), params: { name: "Quiet copy" }, as: :turbo_stream
     end
   end

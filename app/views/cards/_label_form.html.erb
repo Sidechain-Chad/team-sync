@@ -1,10 +1,13 @@
 <%# Inline form for editing or creating a label.
-    Local 'card' is used to render the row back into the picker. %>
+    Local 'card' is used to render the row back into the picker. With no card
+    (from_board? — the board menu's Labels panel), the form lives in the
+    panel's "board_labels" frame and Cancel goes back to the panel. %>
 <%
   is_new = label.new_record?
+  in_panel = card.nil?
   url    = is_new ? board_labels_path(board) : board_label_path(board, label)
   method = is_new ? :post : :patch
-  frame_id = is_new ? "new_label_row" : "label_row_#{label.id}"
+  frame_id = in_panel ? "board_labels" : (is_new ? "new_label_row" : "label_row_#{label.id}")
 %>
 
 <%= turbo_frame_tag frame_id do %>
@@ -14,7 +17,11 @@
 
     <%# Hidden field so the controller knows which card we're editing
         from, in case it needs to render the row back. %>
-    <%= hidden_field_tag :card_id, card.id %>
+    <% if in_panel %>
+      <%= hidden_field_tag :from, "board" %>
+    <% else %>
+      <%= hidden_field_tag :card_id, card.id %>
+    <% end %>
 
     <%# --- COLOR PREVIEW + NAME INPUT --- %>
     <div>
@@ -58,7 +65,11 @@
         <%= f.submit (is_new ? "Create" : "Save"),
             class: "bg-brand-600 hover:bg-brand-700 text-white text-xs px-3 py-1.5 rounded cursor-pointer" %>
         <%# Cancel restores the row to its non-edit state %>
-        <% if is_new %>
+        <% if in_panel %>
+          <%= link_to "Cancel", board_labels_path(board),
+              data: { turbo_frame: frame_id },
+              class: "text-xs text-ink-500 hover:bg-surface-200 px-2 py-1.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1" %>
+        <% elsif is_new %>
           <%= link_to "Cancel", new_label_cancel_path(card),
               data: { turbo_frame: frame_id },
               class: "text-xs text-ink-500 hover:bg-surface-200 px-2 py-1.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1" %>
@@ -70,14 +81,23 @@
         <% end %>
       </div>
 
-      <% unless is_new %>
-        <%= button_to board_label_path(board, label),
-            method: :delete,
-            data: { turbo_confirm: "Delete this label? It will be removed from any cards using it." },
-            class: "text-xs text-danger-fg hover:bg-danger-50 px-2 py-1.5 rounded m-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1",
-            form: { class: "m-0", data: { turbo_frame: frame_id } } do %>
-          <i class="fa-solid fa-trash text-xs" aria-hidden="true"></i> Delete
-        <% end %>
+    </div>
+  <% end %>
+
+  <%# Delete is its OWN form, placed over the actions row, never inside the
+      edit form: a form in a form is dropped by the browser's parser, which
+      made this button submit the edit form (PATCH), so the label was saved
+      instead of deleted. %>
+  <% unless is_new %>
+    <%# pointer-events: the row is full-width over the form's actions, so only
+        the Delete form itself may catch clicks, or it covers Save and Cancel. %>
+    <div class="flex justify-end -mt-9 mr-2 mb-2 relative pointer-events-none">
+      <%= button_to board_label_path(board, label, from: (in_panel ? "board" : nil)),
+          method: :delete,
+          data: { turbo_confirm: "Delete this label? It will be removed from any cards using it." },
+          class: "text-xs text-danger-fg hover:bg-danger-50 px-2 py-1.5 rounded m-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1",
+          form: { class: "m-0 pointer-events-auto", data: { turbo_frame: frame_id } } do %>
+        <i class="fa-solid fa-trash text-xs" aria-hidden="true"></i> Delete
       <% end %>
     </div>
   <% end %>
