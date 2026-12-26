@@ -64,6 +64,24 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   setup    { Warden.test_mode! }
   teardown { Warden.test_reset! }
 
+  # A signed-in session must never carry over into the next test. It did:
+  # SignInTest then opened the sign-in page already signed in ("You are
+  # already signed in.", no Email field). Measured 2026-12-26: 4-8 tests per
+  # full run started with the previous test's session cookie, nearly always
+  # after a test that ended on a background request (a shortcut's PATCH, a
+  # composer POST). Two causes, two fixes:
+  #
+  # Capybara's reset clears cookies FIRST and only then waits for the app
+  # server's in-flight requests (Session#reset!), so a response landing after
+  # the clear put the cookie back. Wait for them here, before the reset.
+  teardown { Capybara.current_session.server&.wait_for_pending_requests }
+
+  # A request the page fires after that (a frame load, a refresh after a
+  # stream) can still answer after the clear. So every test also starts by
+  # clearing cookies, before it touches the app: its session is only ever
+  # one it signs in itself.
+  setup { page.driver.browser.execute_cdp("Network.clearBrowserCookies") }
+
   # flake-root-cause investigation only — see test/support/click_diagnostics.rb.
   # No-op unless CLICK_DIAGNOSTICS=1.
   setup { ClickDiagnostics.clear! if ENV["CLICK_DIAGNOSTICS"] }

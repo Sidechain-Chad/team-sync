@@ -29,6 +29,9 @@ class SignInTest < ApplicationSystemTestCase
 
   test "bad credentials do not sign you in" do
     visit new_user_session_path
+    # A session left over from an earlier test lands here on the boards page
+    # instead (see the cookie clearing in ApplicationSystemTestCase).
+    assert_selector "h2", text: "Welcome back"
     fill_in "Email", with: users(:one).email
     fill_in "Password", with: "wrong-password"
 
