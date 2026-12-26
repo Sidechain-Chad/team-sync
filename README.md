@@ -21,9 +21,14 @@ Stimulus), Tailwind CSS v4, and PostgreSQL.
 - Board-wide activity feed, a map of every located card, and Trello-style
   search: a quick dropdown, plus an Advanced search page with filter chips and
   Trello's search operators (`@me`, `#label`, `board:`, `due:`, `is:`, `has:`, `sort:`…).
-- Adding a member looks up an **existing** user by their exact email and
-  attaches them directly. There's no invitation email or signup flow for a
-  non-user, and the added person gets no notification about it.
+- **Sharing, as in Trello.** Share board takes an email address: someone with
+  an account joins straight away and gets an "added you to this board"
+  notification; someone new gets an invite email, shows as **Invited** until
+  they sign up (or sign in) from its link, and the owner can cancel it. A
+  board can also have an **invite link** that anyone signed in can use to
+  join, which the owner can copy, replace or delete. Joining always goes
+  through a secret token, never an email match, because email addresses
+  aren't verified.
 - Owner vs. member: only the board's creator can close, reopen, or delete it, or
   manage its member list. Any member can otherwise use the board fully; cards,
   lists, labels, and comments have no further role distinction.
@@ -53,9 +58,9 @@ Stimulus), Tailwind CSS v4, and PostgreSQL.
 
 ### Notifications
 
-Nine notification types (comments, @mentions, added/removed as a card member,
-due-soon, moves/archives/attachments on watched cards, new cards on watched
-boards), each independently toggleable in account settings. Unread count shows
+Ten notification types (comments, @mentions, added/removed as a card member,
+added to a board, due-soon, moves/archives/attachments on watched cards, new
+cards on watched boards), each independently toggleable in account settings. Unread count shows
 as a live badge in the top nav, kept in sync over Action Cable without a
 page reload. The bell's list groups notifications under their card (with its
 board and list), and each one can be marked read or unread on its own.
@@ -133,6 +138,19 @@ and an archived card. A fresh install has real data to click through.
 **Sign in as `demo@example.com` / `password`** once seeded. Every seeded user
 shares that password; `db/seeds.rb` has the full list.
 
+### Email in development
+
+Nothing is sent from development. [letter_opener](https://github.com/ryanb/letter_opener)
+renders each email (board invites, password resets) to `tmp/letter_opener/`
+and tries to open it in your browser. If no browser opens (on WSL, for
+instance), open the newest `rich.html` under `tmp/letter_opener/` yourself.
+Links in it point at `localhost:3000`.
+
+To try a board invite: open a board, click **Share**, and enter an address
+that has no account. Open the email from `tmp/letter_opener/`, follow its
+link in a private window, and sign up with that address; you land on the
+board as a member.
+
 ## Testing
 
 The unit/integration suite (models, controllers, helpers) runs under minitest:
@@ -147,6 +165,12 @@ runs separately:
 ```bash
 bin/rails test:system
 ```
+
+Run the two suites one after the other, never at the same time: they share
+the test database. Tests never send email. Messages are captured in
+`ActionMailer::Base.deliveries` (`assert_emails` in a test), and
+`test/mailers/` renders every email the app sends, which is what catches a
+missing mail host before production does.
 
 **Known issue:** the system suite has an intermittent flake where a driven
 interaction, such as a click or a form submit, produces no effect. There's no
@@ -165,6 +189,31 @@ happened, re-run it before assuming you broke something.
 See **[`docs/deploy.md`](docs/deploy.md)** for the full checklist: environment
 variables and where each value comes from, an external Postgres setup, and a
 post-deploy verification list.
+
+### Email in production
+
+Production sends mail over SMTP with any provider you choose. Set these in
+the Render dashboard (they're declared in `render.yaml`):
+
+| Variable | What it's for |
+|---|---|
+| `APP_HOST` | The app's public host, e.g. `team-sync.onrender.com`. Every link in an email (invites, password resets) is built from it |
+| `MAILER_FROM` | The From: address, e.g. `no-reply@yourdomain`. Your provider must allow sending from it |
+| `SMTP_ADDRESS`, `SMTP_USERNAME`, `SMTP_PASSWORD` | Your provider's SMTP server and credentials |
+| `SMTP_PORT` | Optional, defaults to `587` (STARTTLS) |
+| `SMTP_DOMAIN` | Optional, defaults to `APP_HOST` |
+
+Until SMTP is set up:
+
+- **Password resets fail with an error** on purpose, rather than claiming an
+  email was sent.
+- **Board invites are still saved.** The invited person shows as Invited in
+  Share, and the owner is told the email couldn't be sent and to send the
+  board's invite link instead. The invite link needs no email at all.
+
+After setting the variables, check it from the deployed app: share a board
+with an address you can read and confirm the invite arrives, and that its
+link opens the sign-up page on your real domain.
 
 The Solid Queue **worker service is commented out** in `render.yaml` because it
 runs on a paid Render instance. Production queues jobs through Solid Queue, so
@@ -230,24 +279,29 @@ Active Storage variants, so the app behaves the same either way.
 
 ## Known limitations
 
-- **No invitation flow.** Adding a board member requires them to already have an
-  account under that exact email, and nothing tells them they were added.
-- **No outgoing email in production until SMTP is configured.** Password reset
-  and other Devise mail will raise an error rather than pretend to send.
+- **No outgoing email in production until SMTP is configured.** Password
+  reset raises an error rather than pretend to send, and board invites are
+  saved but not emailed (see Email in production above).
+- **Invites aren't tied to the invited address.** Whoever opens an invite's
+  link joins the board, whatever address they sign up with, as with Trello's
+  invite links. Emails aren't verified, so matching on the address would
+  prove nothing.
 - **Background jobs don't run in production until the paid worker is enabled.**
   Due-date reminders don't fire, and removed files stay in Cloudinary. See
   Deployment above.
 - **No per-board roles.** Every member has the same permissions on a board they
   belong to. Only the owner is distinguished, and only for closing, reopening,
-  and deleting the board and managing its members.
+  and deleting the board and managing its members and invites. Trello's
+  Admin/Member choice when sharing, and its Join requests, aren't built.
 - **Closed boards stay editable.** Closing a board removes it from the default
   views, but a member with the URL can still edit its cards and lists.
 - **The planner's calendar grid has no minimum column width.** On a narrow phone
   screen its seven day-columns keep shrinking with the viewport, so due chips
   get cramped and truncate well before the layout breaks.
-- **Board- and list-level changes don't appear in the activity feed.** `Activity`
-  records belong to a card, not a board or list, so renaming a list or closing a
-  board leaves no trace there. Only things that happen *to a card* are logged.
+- **List renames, moves and colours don't appear in the activity feed.** As in
+  Trello, which records them without showing them. Board events (created,
+  renamed, closed and reopened, lists added, archived and restored, members
+  added, invited and joined) do.
 
 ## Linting
 

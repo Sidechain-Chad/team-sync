@@ -37,6 +37,24 @@ class ListsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  # A double-click on Watch sends two toggles at once: both find no watch and
+  # both create one. The other click's row lands after this request looked
+  # (race_insert). Lookup 2 is find_or_create_by!'s own find, so the
+  # uniqueness validation catches it: that raised RecordInvalid (the bug).
+  # Lookup 3 is that validation, so the unique index catches the INSERT, which
+  # find_or_create_by! already recovers from; kept so it stays that way.
+  # Either way it's watched, once, and the menu item re-renders.
+  [2, 3].each do |lookup|
+    test "a double-click on list Watch keeps one watch (race at lookup #{lookup})" do
+      race_insert("list_watchers", { list_id: @list.id, user_id: @user.id }, after_lookup: lookup) do
+        patch toggle_watch_list_url(@list), as: :turbo_stream
+      end
+
+      assert_response :success
+      assert_equal 1, ListWatcher.where(list: @list, user: @user).count
+    end
+  end
+
   test "should move list within its board" do
     list_two = @board.lists.create!(name: "List Two")
 

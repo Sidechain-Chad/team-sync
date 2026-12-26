@@ -17,8 +17,9 @@
 <% comment = notification.notifiable if notification.notifiable.is_a?(Comment) %>
 <div id="<%= dom_id(notification) %>" data-notification-read="<%= notification.read? %>"
      class="group/notification flex items-start gap-1 pr-2 <%= 'bg-surface-50' unless notification.read? %>">
+  <%# A board notification opens the whole board, so it leaves the frame. %>
   <%= link_to read_notification_path(notification),
-      data: { turbo_frame: "modal", turbo_action: "advance", turbo_prefetch: false },
+      data: notification.board_notification? ? { turbo_frame: "_top", turbo_prefetch: false } : { turbo_frame: "modal", turbo_action: "advance", turbo_prefetch: false },
       class: "flex-1 min-w-0 flex items-start gap-2.5 pl-4 py-2.5 hover:bg-surface-200 transition-colors rounded-r focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-700" do %>
     <% if notification.actor %>
       <%= render "shared/avatar", user: notification.actor, size: "h-7 w-7", text_size: "text-[10px]", css_class: "flex-shrink-0" %>

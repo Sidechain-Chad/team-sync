@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_23_092838) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_26_110924) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -69,6 +69,19 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_23_092838) do
     t.index ["user_id"], name: "index_board_favorites_on_user_id"
   end
 
+  create_table "board_invitations", force: :cascade do |t|
+    t.bigint "board_id", null: false
+    t.bigint "inviter_id", null: false
+    t.string "email", null: false
+    t.string "token", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["board_id", "email"], name: "index_board_invitations_on_board_id_and_email", unique: true
+    t.index ["board_id"], name: "index_board_invitations_on_board_id"
+    t.index ["inviter_id"], name: "index_board_invitations_on_inviter_id"
+    t.index ["token"], name: "index_board_invitations_on_token", unique: true
+  end
+
   create_table "board_users", force: :cascade do |t|
     t.bigint "board_id", null: false
     t.bigint "user_id", null: false
@@ -98,7 +111,9 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_23_092838) do
     t.boolean "show_complete_status", default: true, null: false
     t.boolean "card_covers", default: true, null: false
     t.text "description"
+    t.string "invite_token"
     t.index ["closed_at"], name: "index_boards_on_closed_at"
+    t.index ["invite_token"], name: "index_boards_on_invite_token", unique: true
     t.index ["name"], name: "index_boards_on_name_trgm", opclass: :gin_trgm_ops, using: :gin
     t.index ["user_id"], name: "index_boards_on_user_id"
   end
@@ -406,6 +421,8 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_23_092838) do
   add_foreign_key "activities", "users"
   add_foreign_key "board_favorites", "boards"
   add_foreign_key "board_favorites", "users"
+  add_foreign_key "board_invitations", "boards"
+  add_foreign_key "board_invitations", "users", column: "inviter_id"
   add_foreign_key "board_users", "boards"
   add_foreign_key "board_users", "users"
   add_foreign_key "board_watchers", "boards"

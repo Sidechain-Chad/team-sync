@@ -417,13 +417,25 @@ export default class extends Controller {
   }
 
   // , and . move to the BOTTOM of the adjacent list; < and > to the TOP.
+  // Counted from the card's own list even when that list is collapsed (a
+  // card open from its link or a notification), skipping collapsed lists.
   moveToAdjacentList(cardId, delta, toTop) {
     const tile = this.tileFor(cardId)
-    const lists = this.allLists()
-    const from = tile?.closest("[data-list-id]")
-    const target = lists[lists.indexOf(from) + delta]
+    const target = this.nextShownList(tile?.closest("[data-list-id]"), delta)
     if (!tile || !target) return
     this.moveToList(cardId, target, toTop)
+  }
+
+  // The first shown (not collapsed) list after `from` on screen, in the
+  // direction of delta. `from` itself may be collapsed.
+  nextShownList(from, delta) {
+    const lists = this.orderedLists()
+    const start = lists.indexOf(from)
+    if (start === -1) return null
+    for (let i = start + delta; i >= 0 && i < lists.length; i += delta) {
+      if (this.isShown(lists[i])) return lists[i]
+    }
+    return null
   }
 
   // Moves a tile into a list's card container, top or bottom, the way a drag
@@ -671,14 +683,22 @@ export default class extends Controller {
   // column's `order`. The sort is stable, so ties keep DOM order.
   //
   // A collapsed list (list_collapse_controller.js) hides its cards with
-  // display:none, so they can't take focus or receive a card: it's skipped,
-  // as having no layout box.
+  // display:none, so they can't take focus or receive a card: allLists skips
+  // it (isShown). orderedLists keeps it, for counting from a card whose own
+  // list is collapsed (see nextShownList).
   allLists() {
+    return this.orderedLists().filter(list => this.isShown(list))
+  }
+
+  orderedLists() {
     return Array.from(this.element.querySelectorAll('[id^="list_"][id$="_cards"][data-list-id]'))
-      .filter(list => list.getClientRects().length > 0)
       .map(list => [list, Number(getComputedStyle(list.closest("#board_lists > *") || list).order) || 0])
       .sort((a, b) => a[1] - b[1])
       .map(([list]) => list)
+  }
+
+  isShown(list) {
+    return list.getClientRects().length > 0
   }
 
   // Cards currently visible in a list container, in DOM (visual) order —
@@ -728,12 +748,14 @@ export default class extends Controller {
     }
 
     // horizontal — move to the same row-index card in an adjacent list,
-    // skipping any empty lists in that direction; stop at the boundary.
-    const lists = this.allLists()
+    // skipping empty and collapsed lists in that direction; stop at the
+    // boundary. Counted from the current list even when it's collapsed.
+    const lists = this.orderedLists()
     const currentIndex = lists.indexOf(currentList)
-    const rowIndex = this.visibleCardsIn(currentList).indexOf(current)
+    const rowIndex = Math.max(0, this.visibleCardsIn(currentList).indexOf(current))
 
     for (let i = currentIndex + delta; i >= 0 && i < lists.length; i += delta) {
+      if (!this.isShown(lists[i])) continue
       const cards = this.visibleCardsIn(lists[i])
       if (cards.length > 0) {
         this.focusCard(cards[Math.min(rowIndex, cards.length - 1)])

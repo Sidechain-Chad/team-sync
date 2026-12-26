@@ -69,18 +69,23 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   # already signed in.", no Email field). Measured 2026-12-26: 4-8 tests per
   # full run started with the previous test's session cookie, nearly always
   # after a test that ended on a background request (a shortcut's PATCH, a
-  # composer POST). Two causes, two fixes:
+  # composer POST), whose response put the cookie back after Capybara's reset
+  # had cleared it.
   #
-  # Capybara's reset clears cookies FIRST and only then waits for the app
-  # server's in-flight requests (Session#reset!), so a response landing after
-  # the clear put the cookie back. Wait for them here, before the reset.
-  teardown { Capybara.current_session.server&.wait_for_pending_requests }
-
-  # A request the page fires after that (a frame load, a refresh after a
-  # stream) can still answer after the clear. So every test also starts by
-  # clearing cookies, before it touches the app: its session is only ever
-  # one it signs in itself.
+  # So every test starts by clearing cookies, before it touches the app: its
+  # session is only ever one it signs in itself.
   setup { page.driver.browser.execute_cdp("Network.clearBrowserCookies") }
+
+  # Capybara's reset (Session#reset!) clears cookies FIRST and only then
+  # waits for the app server's in-flight requests. Waiting before it lets
+  # those responses land first, so the clear wipes them. This has to be
+  # before_teardown: Rails runs `teardown` blocks AFTER the reset
+  # (SystemTesting's after_teardown resets, then calls super).
+  def before_teardown
+    super
+  ensure
+    Capybara.current_session.server&.wait_for_pending_requests
+  end
 
   # flake-root-cause investigation only — see test/support/click_diagnostics.rb.
   # No-op unless CLICK_DIAGNOSTICS=1.

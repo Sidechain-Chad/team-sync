@@ -171,7 +171,18 @@ class ListsController < ApplicationController
   def toggle_watch
     @list = current_user.all_lists.find(params[:id])
     watch = @list.list_watchers.find_by(user: current_user)
-    watch ? watch.destroy : @list.list_watchers.find_or_create_by!(user: current_user)
+    if watch
+      watch.destroy
+    else
+      begin
+        @list.list_watchers.find_or_create_by!(user: current_user)
+      rescue ActiveRecord::RecordInvalid
+        # A double-click's other request created it after this one looked
+        # (find_or_create_by! recovers when the unique index catches that,
+        # not when the uniqueness validation does). It's watched either way.
+        raise unless @list.list_watchers.exists?(user: current_user)
+      end
+    end
 
     render turbo_stream: turbo_stream.replace(helpers.dom_id(@list, :watch), template: "lists/watch_status")
   end

@@ -35,6 +35,35 @@
                 class: "flex-1 border border-line rounded-md px-3 py-2 text-sm bg-surface-0 focus:outline-none focus:ring-2 focus:ring-brand-700" %>
             <%= f.submit "Share", class: "bg-brand-600 hover:bg-brand-700 text-white font-medium px-4 py-2 rounded-md text-sm cursor-pointer" %>
           <% end %>
+
+          <%# Trello's invite link: anyone signed in who has it joins as a
+              member (InvitationsController#join). Replacing or deleting it
+              retires the old link. %>
+          <div class="flex items-center gap-3">
+            <span class="h-8 w-8 shrink-0 rounded-full bg-surface-200 flex items-center justify-center" aria-hidden="true">
+              <i class="fa-solid fa-link text-xs text-ink-500"></i>
+            </span>
+            <div class="flex-1 min-w-0">
+              <p class="text-sm text-ink-700">Anyone with the link can join as a member</p>
+              <div class="flex items-center gap-1.5 text-xs">
+                <% if @board.invite_token %>
+                  <button type="button"
+                          data-controller="clipboard-button"
+                          data-clipboard-button-text-value="<%= join_board_url(@board.invite_token) %>"
+                          data-action="clipboard-button#copy"
+                          class="text-brand-fg hover:text-brand-fg-hover underline underline-offset-2 bg-transparent border-0 p-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 rounded-sm">Copy link</button>
+                  <span class="text-ink-300" aria-hidden="true">·</span>
+                  <%= button_to "Delete link", board_invite_link_path(@board, from_share: true), method: :delete,
+                      form: { class: "inline", data: { turbo_frame: "modal" } },
+                      class: "text-brand-fg hover:text-brand-fg-hover underline underline-offset-2 bg-transparent border-0 p-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 rounded-sm" %>
+                <% else %>
+                  <%= button_to "Create link", board_invite_link_path(@board, from_share: true), method: :post,
+                      form: { class: "inline", data: { turbo_frame: "modal" } },
+                      class: "text-brand-fg hover:text-brand-fg-hover underline underline-offset-2 bg-transparent border-0 p-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 rounded-sm" %>
+                <% end %>
+              </div>
+            </div>
+          </div>
         <% else %>
           <p class="text-sm text-ink-500">Only the board's owner can invite or remove members.</p>
         <% end %>
@@ -55,6 +84,22 @@
                 <% if @board.owner?(current_user) %>
                   <%= button_to "Remove", board_board_user_path(@board, membership, from_share: true),
                       method: :delete, form: { data: { turbo_frame: "modal" } },
+                      class: "text-xs text-danger-fg-muted hover:text-danger-fg border border-danger-line hover:bg-danger-50 px-2.5 py-1 rounded cursor-pointer" %>
+                <% end %>
+              </li>
+            <% end %>
+            <%# Invited by email, no account yet (Trello lists them as pending). %>
+            <% @invitations.each do |invitation| %>
+              <li class="flex items-center gap-3">
+                <span class="h-8 w-8 shrink-0 rounded-full bg-surface-200 flex items-center justify-center" aria-hidden="true">
+                  <i class="fa-regular fa-envelope text-xs text-ink-500"></i>
+                </span>
+                <span class="flex-1 min-w-0 text-sm text-ink-700 truncate"><%= invitation.email %></span>
+                <span class="text-xs text-ink-500">Invited</span>
+                <% if @board.owner?(current_user) %>
+                  <%= button_to "Cancel", board_board_invitation_path(@board, invitation, from_share: true),
+                      method: :delete, form: { data: { turbo_frame: "modal" } },
+                      "aria-label": "Cancel the invite to #{invitation.email}",
                       class: "text-xs text-danger-fg-muted hover:text-danger-fg border border-danger-line hover:bg-danger-50 px-2.5 py-1 rounded cursor-pointer" %>
                 <% end %>
               </li>

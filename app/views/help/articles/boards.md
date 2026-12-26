@@ -8,7 +8,17 @@ position: 1
 
 Click **Create** in the top bar and choose **Create board**, or use **New Board** or the **Create new board** tile on the workspace page. A small form opens in place: pick one of the backgrounds, type a title (Create stays greyed out until you do), and click **Create**. The board opens empty, ready for its first list.
 
-To add a logo or invite people, open the board's menu (`⋯`) and choose **Edit board details**, or click **Share**. Inviting only works for people who already have a TeamSync account under that exact email address.
+To add a logo or invite people, open the board's menu (`⋯`) and choose **Edit board details**, or click **Share**.
+
+## Invite people to a board
+
+Click **Share** in the board's header. Only the board's owner can invite people or remove them.
+
+- **Someone with a TeamSync account:** type their email address and click **Share**. They're added straight away and get a notification.
+- **Someone new:** type their email address the same way. TeamSync emails them an invite, and they show under **Board members** as **Invited** until they join. The link in the email takes them to sign up (or sign in) and onto the board. To withdraw an invite, click **Cancel** beside it. Sharing to the same address again sends the email again.
+- **An invite link:** under **Anyone with the link can join as a member**, click **Create link**, then **Copy link** and send it however you like. Anyone signed in who opens it joins the board. **Delete link** turns it off, and creating a new link retires the old one.
+
+The board's **Activity** shows "invited an unconfirmed member to this board" for an email invite, and "joined this board" when someone joins.
 
 ## Set a background
 

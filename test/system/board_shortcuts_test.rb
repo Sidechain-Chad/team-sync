@@ -105,6 +105,24 @@ class BoardShortcutsTest < ApplicationSystemTestCase
     page.execute_script("localStorage.removeItem('teamsync:list-collapsed:#{@next_list.id}')")
   end
 
+  # A card can still be open while its own list is collapsed (from its link,
+  # a notification or search). `.` then means the list after that one on
+  # screen, skipping collapsed lists, not the first list on the board.
+  test "period on an open card in a collapsed list moves it to the next list" do
+    hidden = @next_list.cards.create!(title: "In a collapsed list")
+    beyond = @board.lists.create!(name: "Beyond")
+    page.execute_script("localStorage.setItem('teamsync:list-collapsed:#{@next_list.id}', '1')")
+    visit card_path(hidden)
+    assert_selector "[data-modal-target='dialog']"
+
+    press "."
+
+    assert_eventually(message: "card never moved") { hidden.reload.list_id != @next_list.id }
+    assert_equal beyond.id, hidden.list_id, "moved to the wrong list"
+  ensure
+    page.execute_script("localStorage.removeItem('teamsync:list-collapsed:#{@next_list.id}')")
+  end
+
   test "angle brackets move the hovered card to the TOP of the adjacent list" do
     @next_list.cards.create!(title: "Already there")
     visit board_path(@board)

@@ -14,7 +14,10 @@
 
     <div>
       <%= f.label :email, class: "block text-xs font-bold text-ink-700 uppercase tracking-wide mb-1.5" %>
+      <%# Arriving from a board invite (InvitationsController#accept), the
+          invited address is filled in. %>
       <%= f.email_field :email,
+            value: resource.email.presence || params[:email],
             autofocus: true,
             autocomplete: "email",
             placeholder: "you@example.com",

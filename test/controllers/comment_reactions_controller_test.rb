@@ -69,50 +69,19 @@ class CommentReactionsControllerTest < ActionDispatch::IntegrationTest
 
   private
 
-  # POSTs a 👍 toggle, and slips in the other click's insert right after
-  # this request's nth lookup of comment_reactions. The insert goes through
-  # a second connection and is committed, as the other request's would be
-  # (inside this request's transaction it would roll back with the failed
-  # insert). So it outlives the test transaction: deleted again at the end.
+  # POSTs a 👍 toggle while the other click's 👍 lands right after this
+  # request's nth lookup of comment_reactions (race_insert, test_helper).
   def react_during_race(after_lookup:)
-    lookups = 0
-    inserted = false
-    other_click = lambda do |*, payload|
-      next if inserted || payload[:name] == "SCHEMA" || payload[:sql] !~ /\ASELECT .*FROM "comment_reactions"/m
-      lookups += 1
-      next unless lookups == after_lookup
-      inserted = true
-      on_other_connection do |conn|
-        conn.exec_insert(
-          "INSERT INTO comment_reactions (comment_id, user_id, emoji, created_at, updated_at) VALUES ($1, $2, $3, now(), now())",
-          "other click", [@comment.id, @user.id, "👍"]
-        )
-      end
-    end
-
-    ActiveSupport::Notifications.subscribed(other_click, "sql.active_record") do
+    race_insert("comment_reactions", { comment_id: @comment.id, user_id: @user.id, emoji: "👍" }, after_lookup: after_lookup) do
       post comment_reactions_url(@comment, emoji: "👍"), as: :turbo_stream
     end
-    assert inserted, "the race was never simulated"
     yield
-  ensure
-    on_other_connection do |conn|
-      conn.exec_delete("DELETE FROM comment_reactions WHERE comment_id = $1 AND user_id = $2", "cleanup", [@comment.id, @user.id])
-    end
   end
 
   def assert_reacted_once
     assert_response :success
     assert_equal ["👍"], @comment.reactions.where(user: @user).pluck(:emoji)
     assert_match "👍", response.body
-  end
-
-  def on_other_connection
-    pool = CommentReaction.connection_pool
-    conn = pool.checkout
-    yield conn
-  ensure
-    pool.checkin(conn) if conn
   end
 
   def modal_queries(card, comment_count)

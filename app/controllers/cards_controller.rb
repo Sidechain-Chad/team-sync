@@ -65,13 +65,16 @@ class CardsController < ApplicationController
   def quick_edit
   end
 
+  # Active lists only, here and in #create: a tab that missed the archive
+  # broadcast can still show an archived list, and a card saved there would
+  # vanish from the board for everyone (see board_scoped_list).
   def new
-    @list = current_user.all_lists.find(params[:list_id])
+    @list = current_user.all_lists.active.find(params[:list_id])
     @card = @list.cards.build
   end
 
   def create
-    @list = current_user.all_lists.find(params[:list_id])
+    @list = current_user.all_lists.active.find(params[:list_id])
     # The gap inserter (gap_insert_controller.js) submits an explicit
     # position — the position of the card that ends up BELOW the new one.
     # Pulled out before building so acts_as_list's normal "add to bottom"
@@ -708,8 +711,14 @@ class CardsController < ApplicationController
       watch.destroy
     else
       # find_or_create_by, not create!, so a double-submit is a no-op rather than
-      # a RecordNotUnique from the unique index.
-      current_user.card_watchers.find_or_create_by!(card: @card)
+      # a RecordNotUnique from the unique index. When the other request's row
+      # is caught by the uniqueness validation instead, that raises
+      # RecordInvalid: it's watched either way.
+      begin
+        current_user.card_watchers.find_or_create_by!(card: @card)
+      rescue ActiveRecord::RecordInvalid
+        raise unless current_user.card_watchers.exists?(card: @card)
+      end
     end
 
     respond_to do |format|
@@ -789,8 +798,11 @@ class CardsController < ApplicationController
   # to the card's current board. The UI never offers cross-board moves; if
   # that's ever wanted, this is where you'd strip the card's board-scoped
   # label/member associations before allowing it.
+  # Active lists only: an archived list takes no cards (a 404, like a list
+  # you can't see). Saved into one, a card disappears from the board without
+  # being archived itself, so it isn't in Archived cards either.
   def board_scoped_list(list_id)
-    target_list = current_user.all_lists.find(list_id)
+    target_list = current_user.all_lists.active.find(list_id)
     target_list.board_id == @card.list.board_id ? target_list : nil
   end
 

@@ -33,6 +33,8 @@ class NotificationsController < ApplicationController
     # badge) and fall back to the boards index.
     if notification.orphaned?
       redirect_to boards_path, alert: "That notification's card is no longer available."
+    elsif notification.board_notification?
+      redirect_to board_path(notification.notifiable)
     else
       redirect_to card_path(notification.card)
     end

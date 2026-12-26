@@ -153,8 +153,8 @@ class BoardsController < ApplicationController
 
     if @board.save
       @board.log_activity(current_user, "created_board")
-      unmatched = @board.invite_users(params[:emails], current_user)
-      redirect_to @board, notice: creation_notice(unmatched)
+      shared = @board.invite_users(params[:emails], current_user)
+      redirect_to @board, notice: creation_notice(shared)
     else
       # formats: [:html] — boards/new exists only as HTML, and a bare `render
       # :new` resolves the template against the REQUEST's formats, so a
@@ -180,6 +180,8 @@ class BoardsController < ApplicationController
     # The owner is listed once, as Admin, even if a stray member row exists.
     @memberships = @board.board_users.includes(user: { avatar_attachment: :blob })
                          .where.not(user_id: @board.user_id)
+    # Invites to emails with no account yet, listed as Invited (Trello).
+    @invitations = @board.invitations.order(:created_at)
   end
 
   def update
@@ -376,8 +378,14 @@ class BoardsController < ApplicationController
       watch.destroy
     else
       # find_or_create_by!, not create!, so a double-submit is a no-op rather
-      # than a RecordNotUnique from the unique index.
-      current_user.board_watchers.find_or_create_by!(board: @board)
+      # than a RecordNotUnique from the unique index. When the other request's
+      # row is caught by the uniqueness validation instead, that raises
+      # RecordInvalid: it's watched either way.
+      begin
+        current_user.board_watchers.find_or_create_by!(board: @board)
+      rescue ActiveRecord::RecordInvalid
+        raise unless current_user.board_watchers.exists?(board: @board)
+      end
     end
 
     respond_to do |format|
@@ -452,11 +460,19 @@ class BoardsController < ApplicationController
   # Wording matches BoardUsersController#create's single-add flash
   # ("User not found. Check the email.") rather than inventing a second
   # phrasing for the same failure.
-  def creation_notice(unmatched_emails)
-    return "Board created successfully!" if unmatched_emails.empty?
+  # Board#invite_users' results: addresses with no account were invited by
+  # email (Trello's Share), so name who was invited, whose invite couldn't be
+  # emailed, and anything that wasn't an address at all.
+  def creation_notice(shared)
+    invited = shared.select { |result| result.status.in?(%i[invited reinvited]) }
+    sent    = invited.select(&:emailed).map(&:email)
+    unsent  = invited.reject(&:emailed).map(&:email)
+    invalid = shared.select { |result| result.status == :invalid }.map(&:email)
 
-    plural = unmatched_emails.size > 1
-    "Board created successfully! User#{"s" if plural} not found for " \
-      "#{unmatched_emails.join(", ")}. Check the email#{"s" if plural}."
+    notice = ["Board created successfully!"]
+    notice << "Invite#{"s" if sent.size > 1} sent to #{sent.join(", ")}." if sent.any?
+    notice << "Couldn't email the invite#{"s" if unsent.size > 1} to #{unsent.join(", ")}; send the board's invite link instead." if unsent.any?
+    notice << "Not an email address: #{invalid.join(", ")}." if invalid.any?
+    notice.join(" ")
   end
 end

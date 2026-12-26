@@ -1,0 +1,293 @@
+require "test_helper"
+require "minitest/mock"
+
+# Trello's Share board: an email with an account is added at once (and told,
+# with a notification); an email with no account gets an invite email, shows
+# in Share as invited, and joins the board once they sign up or sign in from
+# the invite's link. A board can also have an invite link that anyone signed
+# in can use to join. Joining always goes through a secret token: emails
+# aren't verified here, so an address alone proves nothing.
+class BoardInvitationsTest < ActionDispatch::IntegrationTest
+  include Devise::Test::IntegrationHelpers
+  include ActionMailer::TestHelper
+
+  setup do
+    @owner = users(:one)
+    @board = boards(:one)
+    sign_in @owner
+  end
+
+  def invite(email)
+    post board_board_users_url(@board, from_share: true), params: { email: email }
+  end
+
+  # --- sharing ---
+
+  test "sharing to an email with no account saves an invite, emails it and logs it" do
+    assert_emails 1 do
+      invite "newperson@example.com"
+    end
+
+    invitation = @board.invitations.sole
+    assert_equal "newperson@example.com", invitation.email
+    assert_equal @owner, invitation.inviter
+    mail = ActionMailer::Base.deliveries.last
+    assert_equal ["newperson@example.com"], mail.to
+    assert_includes mail.body.encoded, "/invitations/#{invitation.token}"
+    assert_equal [["invited_member", @owner.id]],
+                 @board.board_activities.pluck(:action, :user_id)
+    assert_redirected_to share_board_url(@board)
+    assert_equal "Invite sent to newperson@example.com.", flash[:notice]
+  end
+
+  test "an email is invited once, whatever its case, and sharing again resends it" do
+    invite "  NewPerson@Example.com "
+    assert_emails 1 do
+      invite "newperson@example.com"
+    end
+
+    assert_equal ["newperson@example.com"], @board.invitations.pluck(:email)
+    assert_equal 1, @board.board_activities.where(action: "invited_member").count
+    assert_equal "Invite sent again to newperson@example.com.", flash[:notice]
+  end
+
+  test "something that isn't an email address invites no one" do
+    assert_no_emails { invite "not an email" }
+
+    assert_empty @board.invitations
+    assert_equal "That doesn't look like an email address.", flash[:alert]
+  end
+
+  test "sharing to an existing account adds them, tells them, and sends no invite" do
+    friend = User.create!(email: "friend@example.com", password: "password", name: "Friend")
+
+    assert_no_emails { invite "Friend@example.com" }
+
+    assert @board.members.include?(friend)
+    assert_empty @board.invitations
+    note = friend.notifications.sole
+    assert_equal ["added_to_board", @board, @owner], [note.action, note.notifiable, note.actor]
+  end
+
+  test "a member who switched off Added to a board isn't notified" do
+    friend = User.create!(email: "quiet@example.com", password: "password",
+                          notification_preferences: { "added_to_board" => false })
+
+    invite friend.email
+
+    assert @board.members.include?(friend)
+    assert_empty friend.notifications
+  end
+
+  test "if the invite email can't be sent, the invite is kept and the owner is told" do
+    failing = ->(*) { raise Net::SMTPAuthenticationError.new("no SMTP") }
+
+    BoardInvitationMailer.stub(:invite, failing) { invite "newperson@example.com" }
+
+    assert_equal 1, @board.invitations.count
+    assert_match "couldn't be sent", flash[:alert]
+  end
+
+  test "only the owner can invite, and not to someone else's board" do
+    member = users(:two)
+    @board.board_users.find_or_create_by!(user: member)
+    sign_in member
+
+    invite "newperson@example.com"
+    assert_response :not_found
+
+    sign_in @owner
+    post board_board_users_url(boards(:two)), params: { email: "x@example.com" }
+    assert_response :not_found
+    assert_equal 0, BoardInvitation.count
+  end
+
+  # --- cancelling an invite ---
+
+  test "the owner can cancel an invite, and its link stops working" do
+    invite "newperson@example.com"
+    invitation = @board.invitations.sole
+
+    delete board_board_invitation_url(@board, invitation, from_share: true)
+    assert_redirected_to share_board_url(@board)
+    assert_empty @board.invitations
+
+    sign_in User.create!(email: "newperson@example.com", password: "password")
+    get accept_invitation_url(invitation.token)
+    assert_not @board.members.exists?(email: "newperson@example.com")
+  end
+
+  test "an invite on someone else's board can't be cancelled" do
+    other = boards(:two).invitations.create!(email: "theirs@example.com", inviter: users(:two))
+
+    delete board_board_invitation_url(boards(:two), other)
+    assert_response :not_found
+    sign_in @owner # a 404 doesn't keep the session
+    delete board_board_invitation_url(@board, other)
+    assert_response :not_found
+    assert BoardInvitation.exists?(other.id)
+  end
+
+  # --- accepting an emailed invite ---
+
+  test "opening the invite signed in joins the board and uses up the invite" do
+    invitation = @board.invitations.create!(email: "newperson@example.com", inviter: @owner)
+    newcomer = User.create!(email: "newperson@example.com", password: "password", name: "New Person")
+    sign_in newcomer
+
+    get accept_invitation_url(invitation.token)
+
+    assert_redirected_to board_url(@board)
+    assert @board.members.include?(newcomer)
+    assert_not BoardInvitation.exists?(invitation.id)
+    assert_equal ["joined_board", newcomer.id], @board.board_activities.order(:id).last.then { |a| [a.action, a.user_id] }
+  end
+
+  test "opening the invite signed out leads to sign-up with the email filled in, then onto the board" do
+    invitation = @board.invitations.create!(email: "newperson@example.com", inviter: @owner)
+    sign_out @owner
+
+    get accept_invitation_url(invitation.token)
+    assert_redirected_to new_user_registration_url(email: "newperson@example.com")
+    follow_redirect!
+    assert_select "input[name='user[email]'][value='newperson@example.com']"
+
+    post user_registration_url, params: { user: { email: "newperson@example.com", password: "password", password_confirmation: "password" } }
+    assert_redirected_to accept_invitation_url(invitation.token)
+    follow_redirect!
+    assert_redirected_to board_url(@board)
+    assert @board.members.exists?(email: "newperson@example.com")
+  end
+
+  test "someone with an account can sign in from the invite instead" do
+    invitation = @board.invitations.create!(email: "friend@example.com", inviter: @owner)
+    friend = User.create!(email: "friend@example.com", password: "password")
+    sign_out @owner
+
+    get accept_invitation_url(invitation.token)
+    post user_session_url, params: { user: { email: friend.email, password: "password" } }
+    assert_redirected_to accept_invitation_url(invitation.token)
+    follow_redirect!
+
+    assert @board.members.include?(friend)
+  end
+
+  test "an unknown or cancelled invite joins nothing" do
+    get accept_invitation_url("not-a-real-token")
+
+    assert_redirected_to root_url
+    assert_equal "That invite is no longer valid.", flash[:alert]
+  end
+
+  # --- the invite link ---
+
+  test "the owner can create an invite link and delete it again" do
+    post board_invite_link_url(@board, from_share: true)
+    token = @board.reload.invite_token
+    assert token.present?
+    assert_redirected_to share_board_url(@board)
+
+    delete board_invite_link_url(@board, from_share: true)
+    assert_nil @board.reload.invite_token
+
+    sign_in User.create!(email: "late@example.com", password: "password")
+    get join_board_url(token)
+    assert_equal "That invite is no longer valid.", flash[:alert]
+    assert_not @board.members.exists?(email: "late@example.com")
+  end
+
+  test "creating the link again replaces the old one" do
+    post board_invite_link_url(@board)
+    old = @board.reload.invite_token
+    post board_invite_link_url(@board)
+
+    assert_not_equal old, @board.reload.invite_token
+  end
+
+  test "only the owner manages the invite link, and only on their own board" do
+    member = users(:two)
+    @board.board_users.find_or_create_by!(user: member)
+    sign_in member
+
+    post board_invite_link_url(@board)
+    assert_response :not_found
+    assert_nil @board.reload.invite_token
+
+    sign_in @owner
+    post board_invite_link_url(boards(:two))
+    assert_response :not_found
+  end
+
+  test "anyone signed in can join with the link, once" do
+    @board.regenerate_invite_link!
+    joiner = User.create!(email: "joiner@example.com", password: "password")
+    sign_in joiner
+
+    get join_board_url(@board.invite_token)
+    get join_board_url(@board.invite_token)
+
+    assert_redirected_to board_url(@board)
+    assert_equal 1, @board.board_users.where(user: joiner).count
+    assert_equal 1, @board.board_activities.where(action: "joined_board", user: joiner).count
+  end
+
+  test "the link signed out leads to sign-in, then onto the board" do
+    @board.regenerate_invite_link!
+    joiner = User.create!(email: "joiner@example.com", password: "password")
+    sign_out @owner
+
+    get join_board_url(@board.invite_token)
+    assert_redirected_to new_user_session_url
+    post user_session_url, params: { user: { email: joiner.email, password: "password" } }
+    assert_redirected_to join_board_url(@board.invite_token)
+    follow_redirect!
+
+    assert @board.members.include?(joiner)
+  end
+
+  test "the owner opening their own link stays the owner, with no member row" do
+    @board.board_users.where(user: @owner).delete_all # the fixtures give the owner a row
+    @board.regenerate_invite_link!
+
+    get join_board_url(@board.invite_token)
+
+    assert_redirected_to board_url(@board)
+    assert_not @board.board_users.exists?(user: @owner)
+  end
+
+  # --- the Share dialog ---
+
+  test "Share lists pending invites and the invite link for the owner" do
+    @board.invitations.create!(email: "pending@example.com", inviter: @owner)
+    @board.regenerate_invite_link!
+
+    get share_board_url(@board)
+
+    assert_select "li", text: /pending@example\.com.*Invited/m
+    assert_match "Anyone with the link can join as a member", response.body
+    assert_match join_board_url(@board.invite_token), response.body
+  end
+
+  test "a member sees who's invited but can't manage invites or the link" do
+    @board.invitations.create!(email: "pending@example.com", inviter: @owner)
+    @board.regenerate_invite_link!
+    member = users(:two)
+    @board.board_users.find_or_create_by!(user: member)
+    sign_in member
+
+    get share_board_url(@board)
+
+    assert_match "pending@example.com", response.body
+    assert_no_match join_board_url(@board.invite_token), response.body
+    assert_select "form[action*='board_invitations']", 0
+  end
+
+  test "deleting a board deletes its invites" do
+    @board.invitations.create!(email: "pending@example.com", inviter: @owner)
+    @board.close!
+
+    assert_difference -> { BoardInvitation.count }, -1 do
+      delete board_url(@board)
+    end
+  end
+end
