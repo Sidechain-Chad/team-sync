@@ -10,7 +10,18 @@ class CommentReactionsController < ApplicationController
     return head :unprocessable_entity unless CommentReaction::EMOJI.include?(emoji)
 
     existing = comment.reactions.find_by(user: current_user, emoji: emoji)
-    existing ? existing.destroy! : comment.reactions.create!(user: current_user, emoji: emoji)
+    if existing
+      existing.destroy!
+    else
+      begin
+        comment.reactions.create!(user: current_user, emoji: emoji)
+      rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique
+        # A double-click's other request added it first (it was looked up
+        # before that insert): the reaction is there, which is what this
+        # click asked for, so answer with the comment as it stands.
+        raise unless comment.reactions.exists?(user: current_user, emoji: emoji)
+      end
+    end
 
     comment = Comment.includes(user: { avatar_attachment: :blob }, reactions: :user).find(comment.id)
     comment.broadcast_replace_to comment.card, partial: "comments/comment"

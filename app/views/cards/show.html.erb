@@ -613,7 +613,7 @@
                       <%# Board members (owner + invited) not yet on this card %>
                       <div class="[&:not(:has(#available\_members\_list>*))]:hidden">
                         <div class="text-[10px] font-bold text-ink-500 uppercase mb-2">Board members</div>
-                        <div id="available_members_list" class="space-y-1 max-h-48 overflow-y-auto">
+                        <div id="available_members_list" class="space-y-1 max-h-72 overflow-y-auto">
                           <% board = @card.list.board %>
                           <% (board.active_members - @card.members).each do |user| %>
                             <%= render "cards/member_row", card: @card, user: user, assigned: false %>
