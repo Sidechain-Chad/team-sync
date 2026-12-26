@@ -18,6 +18,15 @@ class BoardUsersControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to edit_board_url(@board)
   end
 
+  test "adding the owner's own email adds no member and logs nothing" do
+    @board.board_users.where(user: @user).delete_all # the fixtures give the owner a row
+
+    assert_no_difference ["BoardUser.count", "Activity.count"] do
+      post board_board_users_url(@board), params: { email: @user.email }
+    end
+    assert_redirected_to edit_board_url(@board)
+  end
+
   test "owner can remove a member" do
     membership = @board.board_users.create!(user: users(:two))
 

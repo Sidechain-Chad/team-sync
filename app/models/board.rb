@@ -44,6 +44,9 @@ class Board < ApplicationRecord
   end
 
   validates :name, presence: true
+  # An empty About form sends "", which would read as a change from no
+  # description (nil) and log "changed description of this board".
+  normalizes :description, with: ->(description) { description.presence }
 
   # Single-field trigram search on board name. against: :name +
   # ranked_by similarity gives us typo-tolerant matching ranked by

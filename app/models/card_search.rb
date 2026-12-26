@@ -21,6 +21,9 @@
 class CardSearch
   TOKEN = /\S+:"[^"]*"|"[^"]*"|\S+/
   PERIODS = { "day" => 1, "week" => 7, "month" => 30, "year" => 365 }.freeze
+  # A day count is capped at 100 years: a huge number would put the timestamp
+  # outside PostgreSQL's range ("timestamp out of range", a 500).
+  MAX_DAYS = 36_500
   KNOWN = %w[name description comment board list is has due edited created sort].freeze
 
   attr_reader :text
@@ -129,15 +132,20 @@ class CardSearch
     when "complete"   then filter { |s| s.where(completed: true).where.not(due_date: nil) }
     when "incomplete" then filter { |s| s.where(completed: false).where.not(due_date: nil) }
     else
-      days = PERIODS[value] || (value.match?(/\A\d+\z/) && value.to_i)
+      days = days_in(value)
       return @words << "due:#{value}" unless days
 
       filter { |s| s.where(due_date: now..(now + days.days)) }
     end
   end
 
+  # day/week/month/year, or a number of days (capped: see MAX_DAYS).
+  def days_in(value)
+    PERIODS[value] || (value.match?(/\A\d+\z/) && [value.to_i, MAX_DAYS].min)
+  end
+
   def since(column, value)
-    days = PERIODS[value] || (value.match?(/\A\d+\z/) && value.to_i)
+    days = days_in(value)
     return @words << "#{column == :updated_at ? "edited" : "created"}:#{value}" unless days
 
     filter { |s| s.where(column => days.days.ago..) }

@@ -99,9 +99,12 @@ class ListsController < ApplicationController
   # cards kept, restorable from Archived items.
   def archive
     @list = current_user.all_lists.find(params[:id])
-    @list.archive!
-    @list.board.log_activity(current_user, "archived_list", @list.name)
-    Turbo::StreamsChannel.broadcast_remove_to(@list.board, target: helpers.dom_id(@list))
+    # Already archived (a stale tab, a replayed submit): nothing to do or log.
+    unless @list.archived?
+      @list.archive!
+      @list.board.log_activity(current_user, "archived_list", @list.name)
+      Turbo::StreamsChannel.broadcast_remove_to(@list.board, target: helpers.dom_id(@list))
+    end
 
     respond_to do |format|
       format.turbo_stream { render turbo_stream: turbo_stream.remove(@list) }
@@ -113,9 +116,13 @@ class ListsController < ApplicationController
   # board, for everyone; the panel (from_archive) re-renders.
   def unarchive
     @list = current_user.all_lists.find(params[:id])
-    @list.unarchive!
-    @list.board.log_activity(current_user, "restored_list", @list.name)
-    broadcast_list_insert(@list.reload)
+    # Already back on the board (someone else's Send to board, from a stale
+    # panel): leave it where it is, and log nothing.
+    if @list.archived?
+      @list.unarchive!
+      @list.board.log_activity(current_user, "restored_list", @list.name)
+      broadcast_list_insert(@list.reload)
+    end
 
     redirect_to (params[:from_archive].present? ? archive_board_path(@list.board, tab: "lists") : board_path(@list.board)),
                 status: :see_other
@@ -135,9 +142,11 @@ class ListsController < ApplicationController
   end
 
   # Drag (list_sort_controller) and Trello's list menu "Move list" (from_menu).
-  # The position is clamped to the board's lists.
+  # The position is clamped to the board's lists. Active lists only: a tab
+  # that missed the archive broadcast may still drag an archived list, which
+  # must stay off the board (404, as for a list you can't see).
   def move
-    @list = current_user.all_lists.find(params[:id])
+    @list = current_user.all_lists.active.find(params[:id])
     board = @list.board
     @list.insert_at(list_params[:position].to_i.clamp(1, board.lists.count))
 

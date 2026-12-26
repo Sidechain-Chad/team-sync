@@ -81,6 +81,30 @@ class BoardShortcutsTest < ApplicationSystemTestCase
     page.execute_script("localStorage.removeItem('teamsync:pinned-lists:#{@board.id}')")
   end
 
+  # A collapsed list (list_collapse_controller.js) shows only a strip, so its
+  # cards can't take focus or receive a card: the arrows and . skip it.
+  test "arrow keys and period skip a collapsed list" do
+    @next_list.cards.create!(title: "Hidden away")
+    beyond = @board.lists.create!(name: "Beyond")
+    far = beyond.cards.create!(title: "Far card")
+    page.execute_script("localStorage.setItem('teamsync:list-collapsed:#{@next_list.id}', '1')")
+    visit board_path(@board)
+    assert_selector "#list_#{@next_list.id} [aria-label='Expand list']"
+
+    page.execute_script("document.querySelector('#card_#{@first.id} [data-filter-due]').focus()")
+    press :right
+    assert_equal "card_#{far.id}", page.evaluate_script("document.activeElement.closest('turbo-frame[id^=\"card_\"]')?.id"),
+      "ArrowRight should skip the collapsed list"
+
+    # The arrow selection wins over hover, so clear it first.
+    page.execute_script("document.activeElement.blur()")
+    hover_card @first
+    press "."
+    assert_eventually(message: "never moved past the collapsed list") { @first.reload.list_id == beyond.id }
+  ensure
+    page.execute_script("localStorage.removeItem('teamsync:list-collapsed:#{@next_list.id}')")
+  end
+
   test "angle brackets move the hovered card to the TOP of the adjacent list" do
     @next_list.cards.create!(title: "Already there")
     visit board_path(@board)

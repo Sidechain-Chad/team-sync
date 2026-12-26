@@ -130,6 +130,16 @@ class CardSearchTest < ActiveSupport::TestCase
     assert_equal ["Fresh"], titles("created:month")
   end
 
+  # A huge day count used to put the timestamp outside PostgreSQL's range
+  # ("timestamp out of range", a 500). It's capped at 100 years instead.
+  test "a huge number of days in created:, edited: or due: still searches" do
+    card("Fresh", due_date: 3.days.from_now)
+
+    assert_equal ["Fresh"], titles("created:999999999")
+    assert_equal ["Fresh"], titles("edited:99999999999999999999")
+    assert_equal ["Fresh"], titles("due:999999999")
+  end
+
   test "sort: edited, created and due order the results" do
     a = card("A", due_date: 3.days.from_now)
     b = card("B", due_date: 1.day.from_now)

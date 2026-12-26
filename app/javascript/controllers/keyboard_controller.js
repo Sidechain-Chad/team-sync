@@ -669,8 +669,13 @@ export default class extends Controller {
   // In on-screen order: a pinned list (pinned_lists_controller.js) is shown
   // first by CSS `order` while keeping its DOM place, so sort by each list
   // column's `order`. The sort is stable, so ties keep DOM order.
+  //
+  // A collapsed list (list_collapse_controller.js) hides its cards with
+  // display:none, so they can't take focus or receive a card: it's skipped,
+  // as having no layout box.
   allLists() {
     return Array.from(this.element.querySelectorAll('[id^="list_"][id$="_cards"][data-list-id]'))
+      .filter(list => list.getClientRects().length > 0)
       .map(list => [list, Number(getComputedStyle(list.closest("#board_lists > *") || list).order) || 0])
       .sort((a, b) => a[1] - b[1])
       .map(([list]) => list)

@@ -254,15 +254,20 @@ class BoardsController < ApplicationController
   end
 
   def close
-    @board.close!
-    @board.log_activity(current_user, "closed_board")
+    # Already closed (a stale tab): nothing to do or log.
+    unless @board.closed?
+      @board.close!
+      @board.log_activity(current_user, "closed_board")
+    end
     redirect_to boards_path,
                 notice: "\"#{@board.name}\" is closed. You can reopen it any time from Closed boards."
   end
 
   def reopen
-    @board.reopen!
-    @board.log_activity(current_user, "reopened_board")
+    if @board.closed?
+      @board.reopen!
+      @board.log_activity(current_user, "reopened_board")
+    end
     redirect_to board_path(@board), notice: "\"#{@board.name}\" is open again."
   end
 

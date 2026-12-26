@@ -58,4 +58,20 @@ class BoardUserTest < ActiveSupport::TestCase
     assert_not_includes archived_card.reload.members, @member
     assert_includes other_card.reload.members, @member
   end
+  # A stray membership row for the board's owner (the owner once added their
+  # own email) can be removed or "left", but the owner keeps the board, so
+  # nothing of theirs on it may go.
+  test "removing the owner's own membership row keeps their cards and watches" do
+    owner = @board.user
+    stray = @board.board_users.find_or_create_by!(user: owner) # the fixtures already have one
+    @card.members << owner
+    CardWatcher.create!(card: @card, user: owner)
+    BoardWatcher.create!(board: @board, user: owner)
+
+    stray.destroy
+
+    assert_includes @card.reload.members, owner
+    assert CardWatcher.exists?(card: @card, user: owner)
+    assert BoardWatcher.exists?(board: @board, user: owner)
+  end
 end

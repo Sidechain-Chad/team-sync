@@ -47,6 +47,31 @@ class ListsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 2, @list.reload.position
   end
 
+  # A tab that missed the archive broadcast can still drag the list: it must
+  # stay archived and off the board, not be slotted back in among the active
+  # lists (or crash when no other list is left).
+  test "moving an archived list is not found and changes nothing" do
+    list_two = @board.lists.create!(name: "List Two")
+    list_two.archive!
+
+    patch move_list_url(list_two), params: { list: { position: 1 } }
+
+    assert_response :not_found
+    assert list_two.reload.archived?
+    assert_nil list_two.position
+    assert_equal 1, @list.reload.position
+  end
+
+  test "moving the board's only list after the rest were archived doesn't crash" do
+    @list.archive!
+    list_two = @board.lists.create!(name: "List Two")
+    list_two.archive!
+
+    patch move_list_url(list_two), params: { list: { position: 1 } }
+
+    assert_response :not_found
+  end
+
   test "should not move a list belonging to another user's board" do
     other_list = lists(:two)
 

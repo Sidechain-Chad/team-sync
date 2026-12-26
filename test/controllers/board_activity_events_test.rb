@@ -64,6 +64,14 @@ class BoardActivityEventsTest < ActionDispatch::IntegrationTest
     assert_equal ["changed_board_description"], board_events.pluck(:action)
   end
 
+  test "saving an empty About form on a board with no description logs nothing" do
+    assert_nil @board.description
+
+    patch board_url(@board), params: { about: "1", board: { description: "" } }
+
+    assert_empty board_events
+  end
+
   test "adding a list logs added <list> to this board" do
     post board_lists_url(@board), params: { list: { name: "Review" } }, as: :turbo_stream
 
@@ -97,6 +105,39 @@ class BoardActivityEventsTest < ActionDispatch::IntegrationTest
 
   test "closing and reopening a board logs both" do
     patch close_board_url(@board)
+    patch reopen_board_url(@board)
+
+    assert_equal %w[closed_board reopened_board], board_events.pluck(:action)
+  end
+
+  # A stale tab (or a replayed submit) can ask again for what already
+  # happened: nothing changes and nothing is logged twice.
+  test "archiving an already archived list logs nothing more" do
+    list = @board.lists.create!(name: "Old stuff", position: 1)
+
+    patch archive_list_url(list), as: :turbo_stream
+    patch archive_list_url(list), as: :turbo_stream
+
+    assert_equal ["archived_list"], board_events.pluck(:action)
+  end
+
+  test "sending back a list that's already on the board logs nothing and leaves it where it is" do
+    first = @board.lists.create!(name: "First", position: 1)
+    list = @board.lists.create!(name: "Old stuff", position: 2)
+    list.archive!
+
+    patch unarchive_list_url(list, from_archive: 1)
+    list.reload.insert_at(1)
+    patch unarchive_list_url(list, from_archive: 1)
+
+    assert_equal ["restored_list"], board_events.pluck(:action)
+    assert_equal [list.id, first.id], @board.lists.reload.map(&:id)
+  end
+
+  test "closing a closed board or reopening an open one logs nothing more" do
+    patch close_board_url(@board)
+    patch close_board_url(@board)
+    patch reopen_board_url(@board)
     patch reopen_board_url(@board)
 
     assert_equal %w[closed_board reopened_board], board_events.pluck(:action)

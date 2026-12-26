@@ -7,7 +7,11 @@ class BoardUsersController < ApplicationController
     user = User.find_by(email: params[:email])
 
     # 2. Check if user exists
-    if user
+    if user == @board.user
+      # The owner already has the board; a membership row would only show up
+      # as a removable "member" (as Board#invite_users skips the inviter).
+      redirect_to return_path, notice: "You already own this board."
+    elsif user
       # 3. Create the connection (unless they are already connected)
       membership = @board.board_users.find_or_create_by(user: user)
       @board.log_activity(current_user, "added_member", user.display_name) if membership.previously_new_record?

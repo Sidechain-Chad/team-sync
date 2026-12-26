@@ -31,6 +31,10 @@ class BoardUser < ApplicationRecord
   def board_card_ids = Card.where(list_id: board_list_ids).select(:id)
 
   def drop_ties_to_board
+    # A stray row for the board's owner (they once added their own email):
+    # the owner keeps the board, so nothing of theirs on it goes.
+    return if user_id == board.user_id
+
     BoardWatcher.where(board_id: board_id, user_id: user_id).delete_all
     ListWatcher.where(user_id: user_id, list_id: board_list_ids).delete_all
     CardWatcher.where(user_id: user_id, card_id: board_card_ids).delete_all
