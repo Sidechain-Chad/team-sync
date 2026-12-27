@@ -18,6 +18,15 @@ class BoardUsersControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to edit_board_url(@board)
   end
 
+  test "adding the owner's own email adds no member and logs nothing" do
+    @board.board_users.where(user: @user).delete_all # the fixtures give the owner a row
+
+    assert_no_difference ["BoardUser.count", "Activity.count"] do
+      post board_board_users_url(@board), params: { email: @user.email }
+    end
+    assert_redirected_to edit_board_url(@board)
+  end
+
   test "owner can remove a member" do
     membership = @board.board_users.create!(user: users(:two))
 
@@ -86,5 +95,17 @@ class BoardUsersControllerTest < ActionDispatch::IntegrationTest
       delete board_board_user_url(@board, foreign_membership)
     end
     assert_response :not_found
+  end
+
+  # They can't sign in, and the board's member list leaves them out, so
+  # "added" would have the owner waiting for someone who can't come.
+  test "sharing with a deactivated account adds nobody and says why" do
+    gone = User.create!(email: "gone@example.com", password: "password", name: "Gone")
+    gone.update!(deactivated_at: 1.day.ago)
+
+    assert_no_difference ["BoardUser.count", "Notification.count", "Activity.count"] do
+      post board_board_users_url(boards(:one)), params: { email: "gone@example.com" }
+    end
+    assert_match "deactivated", flash[:alert]
   end
 end

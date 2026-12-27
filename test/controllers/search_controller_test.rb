@@ -207,4 +207,19 @@ class SearchControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[name=q]"
     assert_select "[data-search-card]", 0
   end
+
+  test "a description preview keeps words in separate blocks apart" do
+    @card.update!(title: "Previewed", description: "<p>Call the venue</p><ul><li>Book the band</li></ul>One<br>two")
+    get search_url(q: "Previewed")
+    assert_match "Call the venue Book the band One two", response.body
+  end
+
+  # Without its quotes a phrase is separate words, which find other cards.
+  test "Clear all filters keeps a quoted phrase quoted" do
+    get search_url(q: '"launch plan" name:"big one" draft is:complete board:"My board"')
+    assert_select "a", text: "Clear all filters" do |links|
+      query = Rack::Utils.parse_query(URI(links.first["href"]).query)["q"]
+      assert_equal '"launch plan" "big one" draft', query
+    end
+  end
 end

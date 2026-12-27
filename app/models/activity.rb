@@ -40,6 +40,11 @@ class Activity < ApplicationRecord
       "re-opened this board"
     when "added_member"
       "added #{description} to this board"
+    # Trello names no one here: the invitee has no account yet.
+    when "invited_member"
+      "invited an unconfirmed member to this board"
+    when "joined_board"
+      "joined this board"
     when "created"
       "created this card"
     when "moved"

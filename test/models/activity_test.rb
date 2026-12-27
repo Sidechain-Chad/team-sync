@@ -27,7 +27,9 @@ class ActivityTest < ActiveSupport::TestCase
       ["changed_board_description", nil] => "changed description of this board",
       ["added_list", "Review"] => "added Review to this board",
       ["archived_list", "Info"] => "archived list Info",
-      ["added_member", "Sam Friend"] => "added Sam Friend to this board"
+      ["added_member", "Sam Friend"] => "added Sam Friend to this board",
+      ["invited_member", nil] => "invited an unconfirmed member to this board",
+      ["joined_board", nil] => "joined this board"
     }.each do |(action, description), message|
       assert_equal message, Activity.new(action: action, description: description).message
     end

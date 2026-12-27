@@ -2,6 +2,7 @@ require "test_helper"
 
 class CommentsControllerTest < ActionDispatch::IntegrationTest
   include Devise::Test::IntegrationHelpers
+  include ActionCable::TestHelper
 
   setup do
     @user = users(:one)
@@ -93,5 +94,24 @@ class CommentsControllerTest < ActionDispatch::IntegrationTest
       delete card_comment_url(cards(:two), other_comment), as: :turbo_stream
     end
     assert_response :not_found
+  end
+
+  # Drafts live in the browser's localStorage. Keyed by card alone, one
+  # person's unsent text opened in the next person's box on a shared browser.
+  test "comment and description drafts are kept per user" do
+    get card_url(@card), headers: MODAL_FRAME
+    assert_select "[data-comment-form-draft-key-value='card-comment-draft:#{@user.id}:#{@card.id}']"
+    assert_select "[data-description-draft-key-value='card-description-draft:#{@user.id}:#{@card.id}']"
+
+    get edit_description_card_url(@card)
+    assert_select "[data-tiptap-draft-key-value='card-description-draft:#{@user.id}:#{@card.id}']"
+  end
+
+  test "deleting a comment removes it for everyone viewing the card" do
+    stream_name = Turbo::StreamsChannel.send(:stream_name_from, @card)
+    broadcasts = capture_broadcasts(stream_name) { delete card_comment_url(@card, @comment), as: :turbo_stream }
+
+    assert_response :success
+    assert_equal [["remove", "comment_#{@comment.id}"]], broadcast_targets(broadcasts)
   end
 end

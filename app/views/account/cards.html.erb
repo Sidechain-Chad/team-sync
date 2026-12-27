@@ -8,8 +8,16 @@
 
 <%= render "account/shell", active: :cards, title: "Cards" do %>
 
-  <% if @cards.any? %>
-    <div class="flex items-center justify-end gap-1 mb-3" data-controller="account-cards-filter">
+  <% if @cards.empty? %>
+    <div class="bg-surface-0 rounded-lg shadow-sm border border-line text-center py-12">
+      <i class="fa-solid fa-address-card text-5xl text-ink-300 mb-4" aria-hidden="true"></i>
+      <p class="text-ink-500">You're not assigned to any cards.</p>
+      <p class="text-sm text-ink-300 mt-1">Cards you're added to as a member will show up here.</p>
+    </div>
+  <% else %>
+    <%# The controller spans the controls and the table, for its empty message. %>
+    <div data-controller="account-cards-filter">
+    <div class="flex items-center justify-end gap-1 mb-3">
     <%# Trello's sort dropdown: "Sort by board" / "Sort by due date". %>
     <% sort_options = [["board", "Sort by board"], ["due", "Sort by due date"]] %>
     <div class="relative" data-controller="dropdown" data-dropdown-float-value="true" data-dropdown-align-value="end"
@@ -93,15 +101,6 @@
       Clear filters
     </button>
     </div>
-  <% end %>
-
-  <% if @cards.empty? %>
-    <div class="bg-surface-0 rounded-lg shadow-sm border border-line text-center py-12">
-      <i class="fa-solid fa-address-card text-5xl text-ink-300 mb-4" aria-hidden="true"></i>
-      <p class="text-ink-500">You're not assigned to any cards.</p>
-      <p class="text-sm text-ink-300 mt-1">Cards you're added to as a member will show up here.</p>
-    </div>
-  <% else %>
 
     <%# Table — md+. Below md this collapses to stacked rows (same markup,
         just laid out as a card list instead of a grid, via responsive
@@ -118,6 +117,9 @@
       <div class="divide-y divide-line">
         <%= render partial: "account/card_row", collection: @cards, as: :card, locals: { sort: @sort } %>
       </div>
+      <p data-account-cards-filter-target="empty" role="status"
+         class="hidden px-4 py-8 text-center text-sm text-ink-500">No cards match these filters.</p>
+    </div>
     </div>
   <% end %>
 <% end %>

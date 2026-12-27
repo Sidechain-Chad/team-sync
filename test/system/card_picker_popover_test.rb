@@ -19,6 +19,32 @@ class CardPickerPopoverTest < ApplicationSystemTestCase
     end
   end
 
+  # The Members picker lists the board's members under "Board members" and
+  # moves one to "Card members" once added. Each section hides only while
+  # its list is empty; the rule that did this matched nothing (Tailwind reads
+  # `_` in a [...] class as a space), so both stayed hidden for good.
+  test "the members picker shows the board's members, then the card's" do
+    ada = User.create!(email: "picker_ada@example.com", password: "password", name: "Ada Picker")
+    @board.board_users.create!(user: ada)
+    visit board_path(@board) # so the picker includes Ada
+    verified_interaction("open the card modal", effect: -> { has_selector?("[data-modal-target='dialog']") }) do
+      find("#card_#{@card.id} a[data-turbo-frame='modal']", match: :first).click
+    end
+
+    find("button[aria-label='Add members']").click
+    menu = find("button[aria-label='Add members']").ancestor("[data-controller~='dropdown']").find("[data-dropdown-target='menu']")
+    within(menu) do
+      assert_text "BOARD MEMBERS"
+      assert_selector "#member_row_#{ada.id}", text: "Ada Picker"
+      assert_no_text "CARD MEMBERS"
+
+      find("#member_row_#{ada.id} button").click
+      assert_text "CARD MEMBERS"
+      assert_selector "#assigned_members_list #member_row_#{ada.id}", text: "Ada Picker"
+    end
+    assert_includes @card.reload.members, ada
+  end
+
   test "the labels picker stays put and open while labels are toggled" do
     find("button[aria-label='Add labels']").click
     menu = find("button[aria-label='Add labels']").ancestor("[data-controller~='dropdown']").find("[data-dropdown-target='menu']")

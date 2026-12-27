@@ -104,11 +104,35 @@ class List < ApplicationRecord
 
       active_cards.each do |card|
         card.copy_to(list: copy, title: card.title, user: user,
-                     log_activity: false, label_map: label_map)
+                     log_activity: false, label_map: label_map, keep_template: true)
       end
     end
 
     copy
+  end
+
+  # Turns a place counted on screen into `card`'s position in this list.
+  #
+  # A drag, a keyboard move and the Move and Copy popovers all count the
+  # cards you can see, 1-based. Archived cards aren't among those, but keep
+  # their places in the acts_as_list sequence, so the two differ as soon as a
+  # list has one. `place` is that number, or "top" / "bottom"; anything out
+  # of range is clamped to the ends. `card` may be in this list already or
+  # come from another.
+  def position_for(card, place)
+    others = active_cards.where.not(id: card.id).pluck(:position)
+    here = card.list_id == id
+    index = case place
+            when "top"    then 0
+            when "bottom" then others.size
+            else place.to_i.clamp(1, others.size + 1) - 1
+            end
+    return cards.count + (here ? 0 : 1) if index == others.size
+
+    # Take the place of the card that ends up below. Moving down within the
+    # list, the cards passed on the way each shift up by one first.
+    below = others[index]
+    here && card.position < below ? below - 1 : below
   end
 
   def card_limit?

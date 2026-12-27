@@ -2,19 +2,12 @@ class BoardUsersController < ApplicationController
   before_action :authenticate_user!
   before_action :set_board
 
+  # Trello's Share board (Board#share_with): an address with an account
+  # joins now and is notified; one with no account is invited by email.
   def create
-    # 1. Find the user by the email address typed in the form
-    user = User.find_by(email: params[:email])
-
-    # 2. Check if user exists
-    if user
-      # 3. Create the connection (unless they are already connected)
-      membership = @board.board_users.find_or_create_by(user: user)
-      @board.log_activity(current_user, "added_member", user.display_name) if membership.previously_new_record?
-      redirect_to return_path, notice: "#{user.display_name} added to the board."
-    else
-      redirect_to return_path, alert: "User not found. Check the email."
-    end
+    result = @board.share_with(params[:email], by: current_user)
+    flash_type, message = share_message(result)
+    redirect_to return_path, flash_type => message
   end
 
   def destroy
@@ -27,10 +20,30 @@ class BoardUsersController < ApplicationController
     # tiles for everyone viewing the board.
     BoardUser.broadcast_card_tiles(@board, card_ids)
 
-    redirect_to return_path, notice: "Member removed."
+    # Like Trello, the invite link still lets them back in: say how to stop it.
+    notice = "Member removed."
+    notice += " They can still join with the board's invite link: delete or replace the link in Share to stop that." if @board.invite_token
+    redirect_to return_path, notice: notice
   end
 
   private
+
+  def share_message(result)
+    email = result.email
+    unsent = "The invite to #{email} couldn't be sent, because email isn't set up yet. " \
+             "Send them the board's invite link instead."
+    case result.status
+    when :owner          then [:notice, "You already own this board."]
+    when :added          then [:notice, "#{result.name} added to the board."]
+    when :already_member then [:notice, "#{email} is already on this board."]
+    when :deactivated    then [:alert, "The account for #{email} is deactivated, so they can't be added to the board."]
+    when :invited        then result.emailed ? [:notice, "Invite sent to #{email}."] : [:alert, unsent]
+    when :reinvited      then result.emailed ? [:notice, "Invite sent again to #{email}."] : [:alert, unsent]
+    when :recently_sent  then [:notice, "An invite was just sent to #{email}. You can send it again in a few minutes."]
+    when :rate_limited   then [:alert, "You've sent too many invites in the last hour. Try again later, or send the board's invite link."]
+    else                      [:alert, "That doesn't look like an email address."]
+    end
+  end
 
   # From the Share dialog (boards/share, inside the modal frame), go back to
   # it; from the settings page, back there.

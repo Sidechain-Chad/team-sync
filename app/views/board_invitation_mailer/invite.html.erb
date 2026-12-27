@@ -1,0 +1,7 @@
+<p><%= @inviter.display_name %> invited you to join the board <strong><%= @board.name %></strong> on TeamSync.</p>
+
+<p><%= link_to "Join #{@board.name}", @link %></p>
+
+<p>Open the link to sign up (or sign in, if you already have an account) and you'll be added to the board.</p>
+
+<p>If the link doesn't open, paste this into your browser:<br><%= @link %></p>

@@ -17,6 +17,7 @@ class Notification < ApplicationRecord
     "mention"           => { title: "Mentions",                   description: "When someone @mentions you in a comment" },
     "added_to_card"     => { title: "Added to a card",            description: "When someone adds you to a card" },
     "removed_from_card" => { title: "You're removed from a card", description: "Someone removes you as a member from a card" },
+    "added_to_board"    => { title: "Added to a board",           description: "When someone adds you to a board" },
     "due_soon"          => { title: "Due dates",                  description: "When a card you're on is coming due" },
     "moved"             => { title: "Cards moved",                description: "Cards you're watching are moved between lists" },
     "archived"          => { title: "Cards archived",             description: "Cards you're watching are archived" },
@@ -28,11 +29,36 @@ class Notification < ApplicationRecord
   scope :recent, -> { order(created_at: :desc) }
 
   # Single delivery seam. Trello never notifies you about your own actions,
-  # so a self-notification (recipient == actor) is a no-op.
+  # so a self-notification (recipient == actor) is a no-op. Nor is anyone
+  # notified about a board they can't open (see .on_board?).
   def self.deliver(recipient:, actor:, notifiable:, action:)
     return if recipient.nil? || recipient == actor
     return unless recipient.notifies?(action)
-    create!(recipient: recipient, actor: actor, notifiable: notifiable, action: action)
+
+    transaction do
+      next unless on_board?(recipient, notifiable)
+
+      create!(recipient: recipient, actor: actor, notifiable: notifiable, action: action)
+    end
+  end
+
+  # True when `user` owns or is a member of the board `notifiable` is on. A
+  # member's row is locked (FOR SHARE) until this delivery commits, so a
+  # removal at the same moment waits for it, and its clear-out
+  # (BoardUser#drop_ties_to_board) then deletes the new notification too. A
+  # removal that got there first leaves no row, and nothing is sent.
+  # The board is read through the notifiable's associations (preloaded by
+  # DueSoonScanJob), so only the membership check is a query per recipient.
+  def self.on_board?(user, notifiable)
+    board =
+      case notifiable
+      when Board   then notifiable
+      when Card    then notifiable.list.board
+      when Comment then notifiable.card.list.board
+      end
+    return true if board.user_id == user.id
+
+    BoardUser.where(board_id: board.id, user_id: user.id).lock("FOR SHARE").exists?
   end
 
   after_create_commit { self.class.broadcast_badge_for(recipient) }
@@ -71,7 +97,21 @@ class Notification < ApplicationRecord
   # backup can all still leave one behind. Callers must handle nil — see
   # #orphaned? and notifications/_notification.
   def card
-    notifiable.is_a?(Comment) ? notifiable.card : notifiable
+    case notifiable
+    when Comment then notifiable.card
+    when Card    then notifiable
+    end
+  end
+
+  # "added you to this board": about the board itself, not a card on it.
+  def board_notification?
+    notifiable.is_a?(Board)
+  end
+
+  # The heading a run of notifications shares in the bell: their card (a
+  # comment's included), or the board for a board notification.
+  def heading_key
+    board_notification? ? [:board, notifiable_id] : [:card, card&.id]
   end
 
   # True when the thing this notification is about no longer exists, so there's
@@ -80,7 +120,7 @@ class Notification < ApplicationRecord
   # single orphaned row — and an actor-less due_soon is the reachable case, since
   # the partial only falls back to the card title when there's no actor).
   def orphaned?
-    card.nil?
+    board_notification? ? false : card.nil?
   end
 
   # DELIBERATELY GENERIC for "moved": "moved this card to X" is not possible here
@@ -94,6 +134,7 @@ class Notification < ApplicationRecord
     case action
     when "added_to_card"     then "added you to this card"
     when "removed_from_card" then "removed you from this card"
+    when "added_to_board"    then "added you to this board"
     when "comment"           then "commented on this card"
     when "mention"           then "mentioned you in a comment"
     when "due_soon"          then "is due soon"

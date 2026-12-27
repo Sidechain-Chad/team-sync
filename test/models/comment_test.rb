@@ -18,6 +18,7 @@ class CommentTest < ActiveSupport::TestCase
     card = cards(:one)
     commenter = users(:one)
     other_member = users(:two)
+    card.list.board.board_users.create!(user: other_member) # only board members are notified
     card.members << commenter unless card.members.include?(commenter)
     card.members << other_member
 
@@ -96,6 +97,7 @@ class CommentTest < ActiveSupport::TestCase
     bob = User.create!(email: "bob@example.com", password: "password", name: "Bob")
     other_member = users(:two)
     card.list.board.board_users.create!(user: bob)
+    card.list.board.board_users.create!(user: other_member)
     card.members << bob
     card.members << other_member
 
@@ -382,5 +384,24 @@ class CommentTest < ActiveSupport::TestCase
     assert_no_difference "Notification.count" do
       card.comments.create!(content: "Muted for this board watcher", user: commenter)
     end
+  end
+
+  # The edit highlighted the name, as if they'd been told.
+  test "editing a mention into a comment notifies the people newly mentioned, once" do
+    card = cards(:one)
+    author = users(:one)
+    ada = User.create!(email: "ada.edit@example.com", password: "password", name: "Ada")
+    bob = User.create!(email: "bob.edit@example.com", password: "password", name: "Bob")
+    [ada, bob].each { |user| card.list.board.board_users.create!(user: user) }
+    comment = card.comments.create!(content: "@Ada can you check this?", user: author)
+
+    assert_difference "Notification.count", 1 do
+      comment.update!(content: "@Ada @Bob can you check this?")
+    end
+    notification = Notification.order(:id).last
+    assert_equal [bob, author, "mention", comment],
+                 [notification.recipient, notification.actor, notification.action, notification.notifiable]
+
+    assert_no_difference("Notification.count") { comment.update!(content: "@Ada @Bob please check this") }
   end
 end

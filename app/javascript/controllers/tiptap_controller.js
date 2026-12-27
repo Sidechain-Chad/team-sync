@@ -31,6 +31,7 @@ export default class extends Controller {
       // this the first keystrokes went to the page (and its shortcuts).
       autofocus: 'end',
       onUpdate: ({ editor }) => {
+        this.draftEnded = false
         this.inputTarget.value = editor.getHTML()
       },
     })
@@ -63,6 +64,12 @@ export default class extends Controller {
   }
 
   disconnect() {
+    // The editor can go away without being left: attaching a file or marking
+    // the card complete re-renders the whole card, and closing the card drops
+    // it. Unsaved text is kept as a draft then too, unless Save or Cancel
+    // just ended it.
+    if (this.editor && !this.draftEnded) this.saveDraft()
+
     if (this.formEl && this.boundFormSubmit) {
       this.formEl.removeEventListener('submit', this.boundFormSubmit)
     }
@@ -139,6 +146,7 @@ export default class extends Controller {
 
   // Save (the form's submit) and Cancel both end the draft.
   clearDraft() {
+    this.draftEnded = true
     if (this.hasDraftKeyValue && this.draftKeyValue) localStorage.removeItem(this.draftKeyValue)
   }
 

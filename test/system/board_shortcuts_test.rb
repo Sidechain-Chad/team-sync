@@ -81,6 +81,48 @@ class BoardShortcutsTest < ApplicationSystemTestCase
     page.execute_script("localStorage.removeItem('teamsync:pinned-lists:#{@board.id}')")
   end
 
+  # A collapsed list (list_collapse_controller.js) shows only a strip, so its
+  # cards can't take focus or receive a card: the arrows and . skip it.
+  test "arrow keys and period skip a collapsed list" do
+    @next_list.cards.create!(title: "Hidden away")
+    beyond = @board.lists.create!(name: "Beyond")
+    far = beyond.cards.create!(title: "Far card")
+    page.execute_script("localStorage.setItem('teamsync:list-collapsed:#{@next_list.id}', '1')")
+    visit board_path(@board)
+    assert_selector "#list_#{@next_list.id} [aria-label='Expand list']"
+
+    page.execute_script("document.querySelector('#card_#{@first.id} [data-filter-due]').focus()")
+    press :right
+    assert_equal "card_#{far.id}", page.evaluate_script("document.activeElement.closest('turbo-frame[id^=\"card_\"]')?.id"),
+      "ArrowRight should skip the collapsed list"
+
+    # The arrow selection wins over hover, so clear it first.
+    page.execute_script("document.activeElement.blur()")
+    hover_card @first
+    press "."
+    assert_eventually(message: "never moved past the collapsed list") { @first.reload.list_id == beyond.id }
+  ensure
+    page.execute_script("localStorage.removeItem('teamsync:list-collapsed:#{@next_list.id}')")
+  end
+
+  # A card can still be open while its own list is collapsed (from its link,
+  # a notification or search). `.` then means the list after that one on
+  # screen, skipping collapsed lists, not the first list on the board.
+  test "period on an open card in a collapsed list moves it to the next list" do
+    hidden = @next_list.cards.create!(title: "In a collapsed list")
+    beyond = @board.lists.create!(name: "Beyond")
+    page.execute_script("localStorage.setItem('teamsync:list-collapsed:#{@next_list.id}', '1')")
+    visit card_path(hidden)
+    assert_selector "[data-modal-target='dialog']"
+
+    press "."
+
+    assert_eventually(message: "card never moved") { hidden.reload.list_id != @next_list.id }
+    assert_equal beyond.id, hidden.list_id, "moved to the wrong list"
+  ensure
+    page.execute_script("localStorage.removeItem('teamsync:list-collapsed:#{@next_list.id}')")
+  end
+
   test "angle brackets move the hovered card to the TOP of the adjacent list" do
     @next_list.cards.create!(title: "Already there")
     visit board_path(@board)
@@ -232,5 +274,19 @@ class BoardShortcutsTest < ApplicationSystemTestCase
 
   def press(key)
     page.driver.browser.action.send_keys(key).perform
+  end
+
+  # Archived cards keep their positions in the list, unseen: a bottom counted
+  # from the tiles on screen fell short of them, above the cards in view.
+  test "period reaches the bottom of a list that has archived cards" do
+    3.times { |n| @next_list.cards.create!(title: "Archived #{n}").archive! }
+    @next_list.cards.create!(title: "A")
+    @next_list.cards.create!(title: "B")
+    visit board_path(@board)
+    hover_card @first
+    press "."
+
+    assert_eventually(message: "never moved") { @first.reload.list_id == @next_list.id }
+    assert_equal ["A", "B", "First card"], @next_list.active_cards.reload.map(&:title)
   end
 end

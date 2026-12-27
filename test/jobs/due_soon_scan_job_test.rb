@@ -91,6 +91,7 @@ class DueSoonScanJobTest < ActiveSupport::TestCase
     card.update!(due_date: 12.hours.from_now)
     card.card_members.destroy_all # drop the fixture member so the watcher is the only recipient
     watcher = User.create!(email: "due-watcher@example.com", password: "password")
+    card.list.board.board_users.create!(user: watcher) # only board members are notified
     CardWatcher.create!(card: card, user: watcher)
 
     assert_difference "Notification.count", 1 do
@@ -109,6 +110,7 @@ class DueSoonScanJobTest < ActiveSupport::TestCase
     card.update!(due_date: 12.hours.from_now)
     member = users(:one) # card member via the fixture
     watcher = User.create!(email: "due-watcher-2@example.com", password: "password")
+    card.list.board.board_users.create!(user: watcher) # only board members are notified
     CardWatcher.create!(card: card, user: watcher)
     # The fixture member also watches — must still be one notification for them.
     CardWatcher.create!(card: card, user: member)
@@ -141,6 +143,7 @@ class DueSoonScanJobTest < ActiveSupport::TestCase
     card.update!(due_date: 12.hours.from_now)
     card.card_members.destroy_all
     board_watcher = User.create!(email: "due-board-watcher@example.com", password: "password")
+    card.list.board.board_users.create!(user: board_watcher) # only board members are notified
     BoardWatcher.create!(board: card.list.board, user: board_watcher)
 
     assert_difference "Notification.count", 1 do
@@ -161,6 +164,7 @@ class DueSoonScanJobTest < ActiveSupport::TestCase
     member = users(:one) # card member via the fixture
     card_watcher = User.create!(email: "due-card-watcher-3@example.com", password: "password")
     board_watcher = User.create!(email: "due-board-watcher-2@example.com", password: "password")
+    [card_watcher, board_watcher].each { |u| card.list.board.board_users.create!(user: u) } # only members are notified
     CardWatcher.create!(card: card, user: card_watcher)
     BoardWatcher.create!(board: card.list.board, user: board_watcher)
     # The fixture member also board-watches — must still be one notification for them.

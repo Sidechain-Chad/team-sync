@@ -1,6 +1,7 @@
 require "test_helper"
 
 class BoardsControllerTest < ActionDispatch::IntegrationTest
+  include ActionMailer::TestHelper
   include Devise::Test::IntegrationHelpers
   include ActionCable::TestHelper
 
@@ -107,6 +108,23 @@ class BoardsControllerTest < ActionDispatch::IntegrationTest
     end
     assert_response :success
     assert_not @board.watched_by?(@user)
+  end
+
+  # Double-click race on Watch board; see the list Watch test in
+  # ListsControllerTest for the two places it can be caught.
+  [2, 3].each do |lookup|
+    test "a double-click on board Watch keeps one watch (race at lookup #{lookup})" do
+      # Fixtures: the racing connection can't see rows this test created.
+      board = boards(:one)
+      owner = users(:one)
+      sign_in owner
+      race_insert("board_watchers", { board_id: board.id, user_id: owner.id }, after_lookup: lookup) do
+        patch toggle_watch_board_url(board), as: :turbo_stream
+      end
+
+      assert_response :success
+      assert_equal 1, BoardWatcher.where(board: board, user: owner).count
+    end
   end
 
   test "toggle_watch response replaces only the watch menu item" do
@@ -800,35 +818,37 @@ class BoardsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to board_url(Board.find_by!(name: "Valid Board Name"))
   end
 
-  # --- unmatched invite addresses on create ---
+  # --- invite addresses on create ---
   #
-  # invite_users silently dropped any email with no matching account, and
-  # #create always flashed "Board created successfully!" regardless — the
-  # first flow a new user hits, with no signal that half their invites did
-  # nothing. These pin that the board still gets created AND the unmatched
-  # addresses are named, matching BoardUsersController#create's "User not
-  # found. Check the email." wording rather than a separate phrasing.
+  # The New board form's invite list goes through the same Share as the
+  # board's Share dialog (Board#share_with): an address with an account is
+  # added, and one with no account is invited by email (as in Trello), not
+  # reported as "not found". The notice names who was invited.
 
-  test "board create with a mix of matched and unmatched emails adds the matched ones and names only the unmatched" do
+  test "board create with a mix of accounts and new addresses adds the accounts and invites the rest" do
     invitee = User.create!(email: "real@example.com", password: "password")
 
-    post boards_url, params: { board: { name: "Mixed Invites" }, emails: "#{invitee.email}, ghost@example.com" }
+    assert_emails 1 do
+      post boards_url, params: { board: { name: "Mixed Invites" }, emails: "#{invitee.email}, ghost@example.com" }
+    end
 
     board = Board.find_by!(name: "Mixed Invites")
     assert_redirected_to board_url(board)
     assert_includes board.board_users.map(&:user), invitee
+    assert_equal ["ghost@example.com"], board.invitations.pluck(:email)
     follow_redirect!
-    assert_match "User not found for ghost@example.com. Check the email.", flash[:notice]
+    assert_match "Invite sent to ghost@example.com.", flash[:notice]
     assert_no_match "real@example.com", flash[:notice]
   end
 
-  test "board create with all unmatched emails names all of them" do
-    post boards_url, params: { board: { name: "All Unmatched" }, emails: "ghost1@example.com, ghost2@example.com" }
+  test "board create with only new addresses invites all of them, and names anything that isn't an address" do
+    post boards_url, params: { board: { name: "All New" }, emails: "ghost1@example.com, ghost2@example.com, nope" }
 
-    board = Board.find_by!(name: "All Unmatched")
-    assert_redirected_to board_url(board)
+    board = Board.find_by!(name: "All New")
+    assert_equal %w[ghost1@example.com ghost2@example.com], board.invitations.order(:email).pluck(:email)
     follow_redirect!
-    assert_match "Users not found for ghost1@example.com, ghost2@example.com. Check the emails.", flash[:notice]
+    assert_match "Invites sent to ghost1@example.com, ghost2@example.com.", flash[:notice]
+    assert_match "Not an email address: nope.", flash[:notice]
   end
 
   test "board create with all matched emails shows no unmatched warning" do
@@ -1994,5 +2014,39 @@ class BoardsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to board_url(copy)
     assert_match(/Flashy Copy/, flash[:notice])
     assert_nil flash[:alert]
+  end
+
+  # Stars left behind by people who left a board before leaving cleared them.
+  test "a starred board you no longer have access to isn't listed" do
+    theirs = users(:two).boards.create!(name: "Not mine any more")
+    BoardFavorite.create!(board: theirs, user: @user)
+
+    get boards_url
+    assert_response :success
+    assert_no_match "Not mine any more", response.body
+  end
+
+  test "creating a board names an invited address whose account is deactivated" do
+    User.create!(email: "gone2@example.com", password: "password").update!(deactivated_at: 1.day.ago)
+
+    post boards_url, params: { board: { name: "With a leaver" }, emails: "gone2@example.com" }
+    assert_match "gone2@example.com", flash[:notice]
+    assert_match "deactivated", flash[:notice]
+  end
+
+  test "the edit page calls only the owner Owner" do
+    member = User.create!(email: "plain_member@example.com", password: "password")
+    @board.board_users.create!(user: member)
+    @board.board_users.create!(user: @user) # a stray row for the owner
+
+    get edit_board_url(@board)
+    assert_select "span", text: "Owner", count: 1
+
+    sign_in member
+    get edit_board_url(@board)
+    assert_response :success
+    owner_row = css_select("span").select { |span| span.text.strip == "Owner" }.map { |span| span.parent.text.squish }
+    assert_equal 1, owner_row.size
+    assert_match @user.email, owner_row.sole
   end
 end

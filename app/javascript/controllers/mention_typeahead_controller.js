@@ -116,11 +116,14 @@ export default class extends Controller {
     this.close()
   }
 
+  // this.identifier, not a fixed name: label_typeahead_controller inherits
+  // this, and both sit on the add-card composer, so a click has to reach the
+  // controller whose list was clicked.
   render() {
     this.open = true
     this.dropdownTarget.innerHTML = this.filtered.map((name, i) => `
       <li class="px-3 py-2 text-sm rounded cursor-pointer ${i === this.activeIndex ? "bg-brand-100 text-brand-700" : "text-ink-700 hover:bg-surface-200"}"
-          data-action="click->mention-typeahead#pick"
+          data-action="click->${this.identifier}#pick"
           data-name="${this.escape(name)}">${this.escape(name)}</li>
     `).join("")
     this.dropdownTarget.classList.remove("hidden")

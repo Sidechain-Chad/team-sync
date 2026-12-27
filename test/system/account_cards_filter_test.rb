@@ -45,4 +45,24 @@ class AccountCardsFilterTest < ApplicationSystemTestCase
     assert_text "Ship the release notes"
     assert_no_text "Draft the roadmap"
   end
+
+  test "Overdue leaves out cards that are done, and an empty result says so" do
+    late = lists(:one).cards.create!(title: "Late and open", due_date: 2.days.ago)
+    done = lists(:one).cards.create!(title: "Late but done", due_date: 2.days.ago, completed: true)
+    [late, done].each { |c| c.members << @user }
+    visit account_cards_path
+    assert_no_text "No cards match these filters"
+
+    click_button "Filter cards"
+    check "Overdue"
+    assert_text "Late and open"
+    assert_no_text "Late but done"
+
+    find("input[placeholder='Enter a keyword…']").send_keys "nothing has this"
+    assert_text "No cards match these filters"
+
+    click_button "Clear filters"
+    assert_text "Late but done"
+    assert_no_text "No cards match these filters"
+  end
 end

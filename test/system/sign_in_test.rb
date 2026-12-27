@@ -29,6 +29,9 @@ class SignInTest < ApplicationSystemTestCase
 
   test "bad credentials do not sign you in" do
     visit new_user_session_path
+    # A session left over from an earlier test lands here on the boards page
+    # instead (see the cookie clearing in ApplicationSystemTestCase).
+    assert_selector "h2", text: "Welcome back"
     fill_in "Email", with: users(:one).email
     fill_in "Password", with: "wrong-password"
 
@@ -44,5 +47,23 @@ class SignInTest < ApplicationSystemTestCase
 
     assert_no_selector "h1", text: "Boards", visible: :all
     assert_selector "h2", text: "Welcome back"
+  end
+
+  # The setting hangs off <html>, which Turbo never updates between pages, so
+  # it stayed off after signing in, and on after signing out, until a reload.
+  test "colorblind friendly mode follows you in and out" do
+    users(:one).update!(colorblind: true)
+    visit new_user_session_path
+    assert_no_selector "html[data-colorblind]"
+    fill_in "Email", with: users(:one).email
+    fill_in "Password", with: "password"
+    verified_interaction("submit the sign-in form", effect: -> { current_path == root_path }) do
+      click_button "Sign in"
+    end
+    assert_selector "html[data-colorblind]"
+
+    page.execute_script("document.querySelector(`form[action='#{destroy_user_session_path}']`).requestSubmit()")
+    assert_selector "h2", text: "Welcome back"
+    assert_no_selector "html[data-colorblind]"
   end
 end

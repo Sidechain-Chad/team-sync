@@ -38,29 +38,64 @@ class BoardTest < ActiveSupport::TestCase
     assert_not board.favorited_by?(user)
   end
 
-  test "invite_users adds matched addresses and returns the unmatched ones" do
+  test "invite_users adds accounts and invites new addresses, one result each" do
     owner = User.create!(email: "owner@example.com", password: "password")
     board = Board.create!(name: "Invite Board", user: owner)
     real = User.create!(email: "real@example.com", password: "password")
 
-    unmatched = board.invite_users("#{real.email}, ghost@example.com", owner)
+    results = board.invite_users("#{real.email}, ghost@example.com", owner)
 
+    assert_equal %i[added invited], results.map(&:status)
     assert_includes board.board_users.map(&:user), real
-    assert_equal ["ghost@example.com"], unmatched
+    assert_equal ["ghost@example.com"], board.invitations.pluck(:email)
   end
 
-  test "invite_users returns an empty array when every address matches" do
-    owner = User.create!(email: "owner2@example.com", password: "password")
-    board = Board.create!(name: "Invite Board 2", user: owner)
-    real = User.create!(email: "real2@example.com", password: "password")
-
-    assert_empty board.invite_users(real.email, owner)
-  end
-
-  test "invite_users does not report the inviter's own email as unmatched" do
+  test "invite_users skips the inviter's own address, as Share skips the owner" do
     owner = User.create!(email: "owner3@example.com", password: "password")
     board = Board.create!(name: "Invite Board 3", user: owner)
 
-    assert_empty board.invite_users(owner.email, owner)
+    assert_equal [:owner], board.invite_users(owner.email, owner).map(&:status)
+    assert_empty board.board_users.where(user: owner)
+    assert_empty board.invitations
+  end
+
+  test "join adds a member once and logs it once; the owner never gets a row" do
+    owner = User.create!(email: "owner4@example.com", password: "password")
+    board = Board.create!(name: "Join Board", user: owner)
+    joiner = User.create!(email: "joiner4@example.com", password: "password")
+
+    assert board.join(joiner)
+    assert_not board.join(joiner)
+    assert_not board.join(owner)
+
+    assert_equal [joiner], board.members.to_a
+    assert_equal ["joined_board"], board.board_activities.pluck(:action)
+  end
+
+  # Trello: a copied board looks and behaves like the original.
+  test "a copy keeps the background colour, description, tile settings and template cards" do
+    user = User.create!(email: "copier@example.com", password: "password")
+    board = user.boards.create!(name: "Source", background_preset: 3, description: "What this is for",
+                                show_complete_status: false, card_covers: false)
+    list = board.lists.create!(name: "To do")
+    list.cards.create!(title: "Bug report", template: true)
+    list.cards.create!(title: "Ordinary")
+
+    copy = board.copy_to(user: user).reload
+
+    assert_equal 3, copy.background_preset
+    assert_equal "What this is for", copy.description
+    assert_not copy.show_complete_status
+    assert_not copy.card_covers
+    assert_equal({ "Bug report" => true, "Ordinary" => false },
+                 copy.lists.sole.cards.to_h { |card| [card.title, card.template?] })
+  end
+
+  test "a copied list keeps its template cards" do
+    list = boards(:one).lists.create!(name: "Templates")
+    list.cards.create!(title: "Bug report", template: true)
+
+    copy = list.copy_to(board: list.board, name: "Copy", user: users(:one))
+    assert copy.cards.sole.template?
   end
 end

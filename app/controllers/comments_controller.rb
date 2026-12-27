@@ -59,7 +59,9 @@ class CommentsController < ApplicationController
     @comment = current_user.comments.find(params[:id])
     @comment.destroy
 
-    # Remove the comment element from the DOM
+    # Gone for everyone viewing the card, as new and edited comments show up
+    # for them; the actor's own copy goes with the response.
+    @comment.broadcast_remove_to @comment.card
     render turbo_stream: turbo_stream.remove(@comment)
   end
 

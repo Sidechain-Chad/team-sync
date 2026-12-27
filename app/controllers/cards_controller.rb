@@ -1,6 +1,7 @@
 class CardsController < ApplicationController
   include BroadcastsCardUpdates
   include BoardPage
+  include NotifiesCardCreated
 
   before_action :authenticate_user!
   before_action :set_card, only: [:show, :edit, :update, :destroy, :move, :copy, :edit_description, :update_description, :edit_title, :update_title, :archive, :unarchive, :toggle_complete, :toggle_watch, :quick_edit, :cover, :toggle_template]
@@ -65,13 +66,16 @@ class CardsController < ApplicationController
   def quick_edit
   end
 
+  # Active lists only, here and in #create: a tab that missed the archive
+  # broadcast can still show an archived list, and a card saved there would
+  # vanish from the board for everyone (see board_scoped_list).
   def new
-    @list = current_user.all_lists.find(params[:list_id])
+    @list = current_user.all_lists.active.find(params[:list_id])
     @card = @list.cards.build
   end
 
   def create
-    @list = current_user.all_lists.find(params[:list_id])
+    @list = current_user.all_lists.active.find(params[:list_id])
     # The gap inserter (gap_insert_controller.js) submits an explicit
     # position — the position of the card that ends up BELOW the new one.
     # Pulled out before building so acts_as_list's normal "add to bottom"
@@ -100,7 +104,7 @@ class CardsController < ApplicationController
       notify_card_created(@card, @list)
 
       if requested_position.present?
-        @card.insert_at(resolved_move_position(requested_position, @list))
+        @card.insert_at(gap_position(requested_position, @list))
 
         # Unlike the bottom "Add a card" flow (which only needs to append
         # for the requester), a mid-list insert shifts every card below it —
@@ -172,10 +176,13 @@ class CardsController < ApplicationController
     # picks a different list than the one the position select was drawn for.
     update_attrs = card_params.except(:attachments)
     if target_list && params.dig(:card, :position).present?
-      update_attrs = update_attrs.merge(position: resolved_move_position(params[:card][:position], target_list))
+      update_attrs = update_attrs.merge(position: target_list.position_for(@card, params[:card][:position]))
     end
 
     if @card.update(update_attrs)
+      # Read now: attaching files below can save the card again.
+      reordered = @card.saved_change_to_position?
+
       if @card.list_id != old_list.id
         @card.log_activity(current_user, "moved", "#{old_list.name} to #{@card.list.name}")
       elsif @card.saved_change_to_due_date?
@@ -199,13 +206,14 @@ class CardsController < ApplicationController
       # and logs one activity entry per file.
       result = CardAttachmentService.new(card: @card, user: current_user, files: new_attachments).call
 
-      if @card.list_id != old_list.id
+      if @card.list_id != old_list.id || reordered
         # The modal's "Move to list" control moves a card through #update, not
         # #move. A bare card replace is actively wrong here, not merely
-        # incomplete: it targets the card's own dom_id, so other viewers
-        # re-render it in place in the OLD list and it never appears to move.
-        # Two full list replaces relocate it properly and refresh both headers
-        # (count pills included), so no separate pill broadcast is needed.
+        # incomplete: it targets the card's own dom_id, so viewers re-render it
+        # in place, in the OLD list or the old spot in the same list, and it
+        # never appears to move. Full list replaces (one, when it stayed in its
+        # list) relocate it properly and refresh the headers (count pills
+        # included), so no separate pill broadcast is needed.
         broadcast_list_replace_for(old_list, @card.list)
       else
         # Broadcast the freshly-rendered card to anyone viewing this board so
@@ -234,10 +242,10 @@ class CardsController < ApplicationController
 
         # Decide what to send back. Modal-wide refresh is needed when
         # something *visible inside the modal body* changed — attachments,
-        # location, or the list (the header's list-name pill and the
-        # activity feed both need to reflect a move). Otherwise the cheap
-        # due-pill stream is enough.
-        modal_refresh_needed = new_attachments.any? ||
+        # location, the list (the header's list-name pill and the activity
+        # feed both need to reflect a move) or the place in it (the Move
+        # popover shows it). Otherwise the cheap due-pill stream is enough.
+        modal_refresh_needed = new_attachments.any? || reordered ||
           @card.saved_change_to_latitude? ||
           @card.saved_change_to_longitude? ||
           @card.saved_change_to_location_name? ||
@@ -311,8 +319,9 @@ class CardsController < ApplicationController
     list = @card.list
     @card.destroy
 
-    # Hard delete drops the list's active-card count too. (The card's own
-    # removal still isn't broadcast from here — a pre-existing gap, unchanged.)
+    # Hard delete takes the tile off every viewer's board, and drops the
+    # list's active-card count too.
+    Turbo::StreamsChannel.broadcast_remove_to(@board, target: @card)
     broadcast_list_card_count(list)
 
     # If the request came from the archive page, return there.
@@ -334,10 +343,10 @@ class CardsController < ApplicationController
 
     old_list = @card.list
 
-    # Positions are 1-based; the JS (newDraggableIndex + 1) already
-    # converts from Sortable's 0-based index, so the server trusts it
-    # verbatim rather than adding another +1.
-    if @card.update(list_id: target_list.id, position: move_params[:position].to_i)
+    # The position is the card's place on screen: 1-based (the JS already
+    # converts from Sortable's 0-based index, so no +1 here), or "top" /
+    # "bottom" from the keyboard. List#position_for allows for archived cards.
+    if @card.update(list_id: target_list.id, position: target_list.position_for(@card, move_params[:position]))
       # Matches #update's activity logging for a list change — without
       # this, a drag-and-drop move was invisible in the activity feed
       # while the same move made via the "Move to list" menu was visible.
@@ -404,7 +413,7 @@ class CardsController < ApplicationController
     # usual append; anywhere else shifts the cards below, so the whole list
     # is re-broadcast (same as the gap inserter's mid-list create).
     if params[:position].present? && params[:position].to_i < target_list.active_cards.count
-      new_card.insert_at(resolved_move_position(params[:position], target_list))
+      new_card.insert_at(target_list.position_for(new_card, params[:position]))
       broadcast_list_replace(target_list)
     else
       broadcast_card_insert(new_card)
@@ -486,12 +495,8 @@ class CardsController < ApplicationController
   # renders on the board TILE, not just inside the modal, so a rename has to
   # reach every viewer of the board. That's the broadcast below.
   #
-  # No Esc-cancel, matching lists#update's inline rename exactly — blur saves,
-  # and there is no cancel there either. Consequence, documented rather than
-  # fixed: pressing Esc in the modal while editing closes the modal, and the
-  # resulting blur saves. Surprising, never destructive. If cancel semantics are
-  # ever added they should land on card AND list rename together so the two
-  # stay consistent, rather than diverging here.
+  # Blur saves; Escape discards without a request (autosubmit#revert), the same
+  # as every other inline rename.
   def update_title
     context = title_context
 
@@ -708,8 +713,14 @@ class CardsController < ApplicationController
       watch.destroy
     else
       # find_or_create_by, not create!, so a double-submit is a no-op rather than
-      # a RecordNotUnique from the unique index.
-      current_user.card_watchers.find_or_create_by!(card: @card)
+      # a RecordNotUnique from the unique index. When the other request's row
+      # is caught by the uniqueness validation instead, that raises
+      # RecordInvalid: it's watched either way.
+      begin
+        current_user.card_watchers.find_or_create_by!(card: @card)
+      rescue ActiveRecord::RecordInvalid
+        raise unless current_user.card_watchers.exists?(card: @card)
+      end
     end
 
     respond_to do |format|
@@ -748,9 +759,10 @@ class CardsController < ApplicationController
   end
 
   def unarchive
+    return refuse_unarchive if @card.list.archived?
+
     @card.unarchive!
-    # Place at the bottom of the (now active) cards in its original list.
-    @card.insert_at(@card.list.active_cards.count)
+    @card.insert_at(@card.list.position_for(@card, "bottom"))
 
     @card.log_activity(current_user, "unarchived")
 
@@ -780,6 +792,21 @@ class CardsController < ApplicationController
 
   private
 
+  # A card whose list is archived too can't go back by itself: active on a
+  # list that isn't on the board, it would be in neither the archive nor the
+  # board. The views don't offer it (nor does Trello); a stale page still can.
+  def refuse_unarchive
+    message = "\"#{@card.list.name}\" is archived too. Send the list back to the board first, then restore this card."
+
+    if params[:from_modal].present? && request.format.turbo_stream?
+      flash.now[:alert] = message
+      reload_card_for_modal!
+      return render turbo_stream: turbo_stream.replace("modal", template: "cards/show")
+    end
+
+    redirect_to archive_board_path(@card.list.board), alert: message, status: :see_other
+  end
+
   def set_card
     @card = current_user.all_cards.find(params[:id])
   end
@@ -789,8 +816,11 @@ class CardsController < ApplicationController
   # to the card's current board. The UI never offers cross-board moves; if
   # that's ever wanted, this is where you'd strip the card's board-scoped
   # label/member associations before allowing it.
+  # Active lists only: an archived list takes no cards (a 404, like a list
+  # you can't see). Saved into one, a card disappears from the board without
+  # being archived itself, so it isn't in Archived cards either.
   def board_scoped_list(list_id)
-    target_list = current_user.all_lists.find(list_id)
+    target_list = current_user.all_lists.active.find(list_id)
     target_list.board_id == @card.list.board_id ? target_list : nil
   end
 
@@ -841,31 +871,12 @@ class CardsController < ApplicationController
     params[:context] == "modal" ? "modal" : "tile"
   end
 
-  # Translates the "Move card" popover's position choice into a real
-  # acts_as_list position, relative to the actual target list rather than
-  # whatever list the position select happened to be rendered against.
-  # Accepts "top"/"bottom" (Actions-menu heritage) as well as a plain
-  # integer (the popover's numeric Position select) — either way the
-  # result is clamped to 1..bottom_position, so a stale or tampered client
-  # count can never push the card out of the list's real bounds.
-  def resolved_move_position(position_param, target_list)
-    return 1 if position_param == "top"
-    return bottom_position(target_list) if position_param == "bottom"
-
-    position_param.to_i.clamp(1, bottom_position(target_list))
-  end
-
-  # Counts every card in the list (not just active_cards) — acts_as_list's
-  # position sequence isn't filtered by archived state, matching how drag
-  # (cards#move) already treats position as a raw column value. If the
-  # card is already in the target list, it's part of this count — the
-  # true bottom is the count itself, not count + 1.
-  def bottom_position(target_list)
-    if @card.list_id == target_list.id
-      target_list.cards.count
-    else
-      target_list.cards.count + 1
-    end
+  # The gap inserter's position for a new card: the raw position of the card
+  # that ends up below it (its tile's data-position), so archived cards are
+  # already counted. Places counted on screen (drags, shortcuts, the Move and
+  # Copy popovers) go through List#position_for instead.
+  def gap_position(position_param, list)
+    position_param.to_i.clamp(1, list.cards.count)
   end
 
   # Re-eager-loads the card and rebuilds @feed so cards/show.html.erb has
@@ -934,20 +945,6 @@ class CardsController < ApplicationController
 
     @card.subscribers.each do |subscriber|
       Notification.deliver(recipient: subscriber, actor: current_user, notifiable: @card, action: "moved")
-    end
-  end
-
-  # "Cards created" notification (cards_created). Audience is the board's
-  # WATCHERS ONLY, not `card.subscribers` (members ∪ card watchers ∪ board
-  # watchers) — a brand-new card has no members or card watchers of its own
-  # yet, and notifying every board MEMBER on every card created would be
-  # exactly the spam Trello avoids by not having this be a thing at all.
-  # Board watching is deliberately the only way in to this audience.
-  # `deliver` already skips the actor.
-  # Watchers of the board or of this list (Trello's list Watch), each once.
-  def notify_card_created(card, list)
-    (list.watchers.to_a | list.board.watchers.to_a).each do |watcher|
-      Notification.deliver(recipient: watcher, actor: current_user, notifiable: card, action: "cards_created")
     end
   end
 

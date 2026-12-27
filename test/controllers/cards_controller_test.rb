@@ -26,6 +26,58 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     ActiveJob::Base.queue_adapter = @old_adapter
   end
 
+  # --- archived lists take no cards ---
+  #
+  # A tab that missed the archive broadcast still shows an archived list and
+  # can drag, type or copy a card into it. Saved there, the card vanished from
+  # the board for everyone without being archived itself (so not in Archived
+  # cards either, and skipped by due reminders). Every way in is a 404, as
+  # for a list you can't see (lists#move does the same).
+
+  def archived_list
+    @list_three.tap(&:archive!)
+  end
+
+  test "a card can't be created in an archived list" do
+    list = archived_list
+
+    assert_no_difference -> { Card.count } do
+      post list_cards_url(list), params: { card: { title: "Lost" } }, as: :turbo_stream
+    end
+    assert_response :not_found
+
+    sign_in @user # a 404 doesn't keep the session
+    get new_list_card_url(list)
+    assert_response :not_found
+  end
+
+  test "a card can't be dragged into an archived list" do
+    list = archived_list
+
+    patch move_card_url(@card), params: { card: { list_id: list.id, position: 1 } }, as: :json
+
+    assert_response :not_found
+    assert_equal @list_one.id, @card.reload.list_id
+  end
+
+  test "a card can't be moved into an archived list from the card" do
+    list = archived_list
+
+    patch card_url(@card), params: { card: { list_id: list.id } }
+
+    assert_response :not_found
+    assert_equal @list_one.id, @card.reload.list_id
+  end
+
+  test "a card can't be copied into an archived list" do
+    list = archived_list
+
+    assert_no_difference -> { Card.count } do
+      post copy_card_url(@card), params: { title: "Copy", list_id: list.id }, as: :turbo_stream
+    end
+    assert_response :not_found
+  end
+
   # --- #create ---
 
   test "create: no position appends to the bottom of the list" do
@@ -1989,6 +2041,19 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
   # viewer receives identical HTML, so per-user state must never be rendered into
   # it. That's asserted below and is also why there's no tile indicator in v1.
 
+  # Double-click race on the card's Watch; see the list Watch test in
+  # ListsControllerTest for the two places it can be caught.
+  [2, 3].each do |lookup|
+    test "a double-click on card Watch keeps one watch (race at lookup #{lookup})" do
+      race_insert("card_watchers", { card_id: @card.id, user_id: @user.id }, after_lookup: lookup) do
+        patch toggle_watch_card_url(@card), as: :turbo_stream
+      end
+
+      assert_response :success
+      assert_equal 1, CardWatcher.where(card: @card, user: @user).count
+    end
+  end
+
   test "toggle_watch starts watching and swaps the control to the watching state" do
     assert_difference -> { CardWatcher.count }, 1 do
       patch toggle_watch_card_url(@card), as: :turbo_stream
@@ -2241,5 +2306,24 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     @card.checklists.create!(title: "Steps").checklist_items.create!(content: "One")
     @card.labels << labels(:one) unless @card.labels.include?(labels(:one))
     @card.members << @user unless @card.members.include?(@user)
+  end
+
+  test "destroying a card removes its tile for everyone viewing the board" do
+    stream_name = Turbo::StreamsChannel.send(:stream_name_from, @board_one)
+    broadcasts = capture_broadcasts(stream_name) { delete card_url(@card) }
+
+    assert_includes broadcast_targets(broadcasts), ["remove", "card_#{@card.id}"]
+  end
+
+  # The Move popover saved the new place, but redrew the tile where it was.
+  test "moving a card within its list from the Move popover redraws the list" do
+    last = @list_one.cards.create!(title: "Last")
+    stream_name = Turbo::StreamsChannel.send(:stream_name_from, @board_one)
+    broadcasts = capture_broadcasts(stream_name) do
+      patch card_url(last), params: { card: { list_id: @list_one.id, position: 1 } }, as: :turbo_stream
+    end
+
+    assert_equal last, @list_one.active_cards.reload.first
+    assert_equal [["replace", "list_#{@list_one.id}"]], broadcast_targets(broadcasts)
   end
 end

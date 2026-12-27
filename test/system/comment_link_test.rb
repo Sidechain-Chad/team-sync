@@ -12,7 +12,12 @@ class CommentLinkTest < ApplicationSystemTestCase
     visit card_path(@card)
     # Hover-revealed, like the reaction button (comment_reactions_test reaches it the same way).
     within("#comment_#{@comment.id}") do
-      find("button", text: "Copy link", visible: :all).click
+      # Caught as a click with no effect (2026-12-26 stress run), so it goes
+      # through verified_interaction, whose report says where a missed click
+      # landed.
+      verified_interaction("copy the comment's link", effect: -> { has_button?("Link copied", wait: 0) }) do
+        find("button", text: "Copy link", visible: :all).click
+      end
       assert_button "Link copied"
       assert_selector "[data-copied$='/cards/#{@card.to_param}#comment_#{@comment.id}']"
     end

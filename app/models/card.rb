@@ -91,10 +91,12 @@ class Card < ApplicationRecord
           )
   }
 
-  # When the due date changes, the card becomes eligible for a fresh reminder.
+  # When the due date or the reminder changes, the card becomes eligible for a
+  # fresh reminder. No reminder stored means the default one, which is what
+  # the Dates form shows and saves for it: that isn't a change.
   # update_column (used by the scan to stamp sent_at) skips callbacks, so this
   # never fights the scan.
-  before_save :clear_due_reminder, if: -> { will_save_change_to_due_date? || will_save_change_to_due_reminder_minutes? }
+  before_save :clear_due_reminder, if: -> { will_save_change_to_due_date? || due_reminder_changing? }
   def clear_due_reminder
     self.due_reminder_sent_at = nil
   end
@@ -162,6 +164,12 @@ class Card < ApplicationRecord
 
   def archived?
     archived_at.present?
+  end
+
+  # The card's place among the cards you can see in its list, 1-based: what
+  # the Move popover starts on. The reverse of List#position_for.
+  def place_in_list
+    list.active_cards.where("cards.position < ?", position).count + 1
   end
 
   def archive!
@@ -232,7 +240,10 @@ class Card < ApplicationRecord
   # copy is same-board only and passes nil.
   # keep: Trello's Copy card "Keep" checkboxes. Everything is kept unless a
   # key is passed as false; List#copy_to and Board#copy_to pass nothing.
-  def copy_to(list:, title:, user:, log_activity: true, label_map: nil, keep: {})
+  # keep_template: a copied list or board keeps its template cards (List#copy_to).
+  # A template copied by itself makes an ordinary card, which is what Create
+  # from template is for.
+  def copy_to(list:, title:, user:, log_activity: true, label_map: nil, keep: {}, keep_template: false)
     keep = { checklists: true, labels: true, members: true }.merge(keep)
     new_title = title.presence || self.title
     copy = nil
@@ -250,6 +261,7 @@ class Card < ApplicationRecord
         location_name: location_name,
         location_address: location_address,
         assignee_id: assignee_id,
+        template: keep_template && template?,
         completed: false,
         archived_at: nil,
         due_reminder_sent_at: nil
@@ -372,6 +384,10 @@ class Card < ApplicationRecord
   end
 
   private
+
+  def due_reminder_changing?
+    (due_reminder_minutes_in_database || DEFAULT_DUE_REMINDER) != (due_reminder_minutes || DEFAULT_DUE_REMINDER)
+  end
 
   def start_date_not_after_due_date
     return if start_date.blank? || due_date.blank?

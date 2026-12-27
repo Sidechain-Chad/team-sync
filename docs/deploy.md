@@ -62,7 +62,7 @@ as something to fill in, but the value itself has to be set by hand.
 | `RAILS_MASTER_KEY` | `config/master.key` in this repo (don't commit it; copy its contents) |
 | `CLOUDINARY_URL` | Your Cloudinary account's dashboard → API keys |
 | `MAPBOX_PUBLIC_TOKEN` | Your Mapbox account → Tokens (the **public** token — this ships to the browser by design) |
-| `APP_HOST` | Your Render URL (`team-sync.onrender.com`) or a custom domain once you have one |
+| `APP_HOST` | Your Render URL (`team-sync.onrender.com`) or a custom domain once you have one. Links in emails (board invites, password resets) are built from it |
 | `MAILER_FROM` | The From: address for outgoing mail, e.g. `no-reply@yourdomain` |
 | `SMTP_ADDRESS`, `SMTP_USERNAME`, `SMTP_PASSWORD` | Your chosen SMTP provider (none is hardcoded — pick one) |
 | `SMTP_PORT` | Optional, defaults to `587` |
@@ -99,6 +99,12 @@ Do these in order, on the real deployed URL, before calling it done:
 5. **Request a password reset and confirm the page renders without a 500.**
    This exercises the mailer config (`APP_HOST`, `MAILER_FROM`, `SMTP_*`)
    even if you don't have inbox access to see the email itself land.
+6. **Share a board with an address you can read that has no account.** The
+   Share dialog should say "Invite sent to …" (not that it couldn't be sent),
+   the email should arrive, and its link should open the sign-up page on
+   your real domain with the address filled in. Signing up there should land
+   you on the board. If Share says the invite couldn't be sent, SMTP isn't
+   set up; the invite is saved, and the board's invite link still works.
 
 ## Known trade-off: due-date reminders are off
 

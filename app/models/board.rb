@@ -11,6 +11,10 @@ class Board < ApplicationRecord
   has_many :every_list, class_name: "List", dependent: :destroy
   has_many :board_users, dependent: :destroy
   has_many :members, through: :board_users, source: :user
+  # Trello's invites to emails with no account yet (Share board), and the
+  # "added you to this board" notifications that point at the board.
+  has_many :invitations, class_name: "BoardInvitation", dependent: :delete_all
+  has_many :notifications, as: :notifiable, dependent: :delete_all
   has_many :labels, dependent: :destroy
   has_many :board_favorites, dependent: :destroy
   has_many :favorited_by_users, through: :board_favorites, source: :user
@@ -44,6 +48,9 @@ class Board < ApplicationRecord
   end
 
   validates :name, presence: true
+  # An empty About form sends "", which would read as a change from no
+  # description (nil) and log "changed description of this board".
+  normalizes :description, with: ->(description) { description.presence }
 
   # Single-field trigram search on board name. against: :name +
   # ranked_by similarity gives us typo-tolerant matching ranked by
@@ -93,7 +100,8 @@ class Board < ApplicationRecord
   # first, a {source_label_id => new_label_id} map is built, and every card copy
   # translates through it.
   #
-  # Copied:  labels (as new rows), lists in position order, each list's ACTIVE
+  # Copied:  description, background colour and tile settings, labels (as new
+  #          rows), lists in position order, each list's ACTIVE
   #          cards with their full association tree, board_users, avatar and
   #          background (the SAME blobs — no re-upload, no Cloudinary round trip;
   #          the active_storage_attachments → blobs FK makes sharing safe, and
@@ -119,7 +127,9 @@ class Board < ApplicationRecord
     copy = nil
 
     transaction do
-      copy = Board.create!(name: name.presence || "Copy of #{self.name}", user: user)
+      copy = Board.create!(name: name.presence || "Copy of #{self.name}", user: user,
+                           description: description, background_preset: background_preset,
+                           show_complete_status: show_complete_status, card_covers: card_covers)
 
       # seed_default_labels fired on create. A copy brings its own, so clear the
       # defaults rather than ending up with both.
@@ -181,32 +191,137 @@ class Board < ApplicationRecord
   # popover. nil (older boards) falls back to an id-derived background.
   validates :background_preset, numericality: { only_integer: true, in: 0..7 }, allow_nil: true
 
-  # Returns the subset of addresses that matched no account, so the caller
-  # can report them — self-invites are matched (and silently skipped) rather
-  # than reported, same as before.
   # Trello's board-level activity: see Activity#message for the actions.
   def log_activity(user, action, description = nil)
     board_activities.create!(user: user, action: action, description: description)
   end
 
-  def invite_users(emails_string, inviter)
-    return [] if emails_string.blank?
+  # What sharing the board with one address did (#share_with). status is one
+  # of :added, :already_member, :owner, :deactivated (their account is, so
+  # they weren't added), :invited, :reinvited, :recently_sent
+  # (a resend inside BoardInvitation::RESEND_AFTER, not emailed),
+  # :rate_limited (over BoardInviteSend::HOURLY_LIMIT, not emailed) or
+  # :invalid;
+  # emailed is false when an invite's email couldn't be sent; name is the
+  # added member's display name.
+  ShareResult = Data.define(:status, :email, :emailed, :name) do
+    def initialize(status:, email:, emailed: true, name: nil) = super
+  end
 
-    emails = emails_string.split(',').map(&:strip).reject(&:blank?)
-    unmatched = []
-    emails.each do |email|
-      user = User.find_by(email: email)
-      if user.nil?
-        unmatched << email
-      elsif user != inviter
-        membership = board_users.find_or_create_by(user: user)
-        log_activity(inviter, "added_member", user.display_name) if membership.previously_new_record?
-      end
+  # Trello's Share board. An address with an account joins the board at once
+  # and is notified ("added you to this board"); one with no account gets an
+  # invite, emailed with the link that joins (BoardInvitation). Sharing again
+  # to a pending invite sends its email again.
+  def share_with(email, by:)
+    email = email.to_s.strip.downcase
+    user = User.find_by(email: email) # Devise stores emails downcased
+
+    if user && user == self.user
+      ShareResult.new(status: :owner, email: email)
+    elsif user&.deactivated?
+      # They can't sign in, and #active_members would leave them out.
+      ShareResult.new(status: :deactivated, email: email)
+    elsif user
+      return ShareResult.new(status: :already_member, email: email) unless add_member(user)
+
+      log_activity(by, "added_member", user.display_name)
+      Notification.deliver(recipient: user, actor: by, notifiable: self, action: "added_to_board")
+      ShareResult.new(status: :added, email: email, name: user.display_name)
+    else
+      invite_by_email(email, by)
     end
-    unmatched
+  end
+
+  # The board creation form's comma-separated invite list: one #share_with
+  # each. The creator's own address is skipped like Share skips the owner.
+  def invite_users(emails_string, inviter)
+    emails_string.to_s.split(",").map(&:strip).reject(&:blank?)
+                 .map { |email| share_with(email, by: inviter) }
+  end
+
+  # Joins `user` to the board as a member, from an invite or the invite link
+  # (Trello's "joined this board"). The owner already has the board, and a
+  # member is already in: neither gets a second row or event.
+  # True when they joined just now.
+  def join(user)
+    return false if user == self.user
+    return false unless add_member(user)
+
+    log_activity(user, "joined_board")
+    true
+  end
+
+  # Makes `user` a member: true when they weren't one already. One row per
+  # person (a unique index): two requests at once (a double-clicked invite
+  # link) can both find none, and the one whose insert loses finds the
+  # winner's row instead. The insert has its own savepoint so that loss
+  # doesn't abort a surrounding transaction (BoardInvitation#accept!).
+  # Either way any invite pending for their address is done with.
+  def add_member(user)
+    added =
+      if board_users.exists?(user: user)
+        false
+      else
+        begin
+          transaction(requires_new: true) { board_users.create!(user: user) }
+          true
+        rescue ActiveRecord::RecordNotUnique
+          false
+        end
+      end
+    invitations.where(email: user.email.downcase).delete_all
+    added
+  end
+
+  # Trello's "Anyone with the link can join as a member". A new token
+  # retires the old link; clearing it turns the link off.
+  def regenerate_invite_link!
+    update!(invite_token: SecureRandom.base58(32))
+  end
+
+  def delete_invite_link!
+    update!(invite_token: nil)
   end
 
   private
+
+  # #share_with to an address with no account: a pending invite, emailed.
+  # Sharing again re-sends it once the resend wait is over. Each email takes
+  # one of the sharer's hourly sends (BoardInviteSend).
+  def invite_by_email(email, by)
+    invitation = invitations.find_or_initialize_by(email: email)
+    return ShareResult.new(status: :recently_sent, email: email) if invitation.recently_sent?
+    if invitation.new_record?
+      invitation.inviter = by
+      return ShareResult.new(status: :invalid, email: email, emailed: false) unless invitation.valid?
+    end
+    slot = BoardInviteSend.reserve(by)
+    return ShareResult.new(status: :rate_limited, email: email, emailed: false) unless slot
+
+    # The reserved send is given back whenever no email goes out.
+    emailed = false
+    begin
+      if invitation.new_record?
+        begin
+          invitation.save!
+        rescue ActiveRecord::RecordNotUnique
+          # A double-submitted Share: the other request saved it and is
+          # sending its email.
+          return ShareResult.new(status: :recently_sent, email: email)
+        end
+      end
+
+      status = invitation.previously_new_record? ? :invited : :reinvited
+      log_activity(by, "invited_member") if status == :invited
+      # Another request (a double-click) is sending it right now.
+      return ShareResult.new(status: :recently_sent, email: email) unless invitation.claim_send
+
+      emailed = invitation.deliver
+    ensure
+      slot.destroy unless emailed
+    end
+    ShareResult.new(status: status, email: email, emailed: emailed)
+  end
 
   def seed_default_labels
     Label::COLORS.each { |color| labels.create!(color: color) }

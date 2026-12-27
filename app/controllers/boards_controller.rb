@@ -51,7 +51,7 @@ class BoardsController < ApplicationController
 
   FEED_LIMIT = 50
 
-  # Board-level feed of everything that happened on this board's cards:
+  # Board-level feed of everything that happened on this board and its cards:
   # Activity rows merged with Comments.
   #
   # Comments are merged at READ time rather than logged as Activity rows on
@@ -60,10 +60,9 @@ class BoardsController < ApplicationController
   # CardsController#show's @feed) — and would duplicate the same content across
   # two tables.
   #
-  # Both sides are card-scoped (neither has a board_id), so both are reached
-  # through cards -> lists -> board. Board/list-level events (board renamed,
-  # list created) aren't recorded at all and so aren't here — adding them would
-  # mean widening the Activity table, which is out of scope.
+  # Comments and card events are reached through cards -> lists -> board. The
+  # board's own events (board renamed, list added: Board#log_activity) carry a
+  # board_id and no card.
   #
   # Each side is fetched `offset + FEED_LIMIT` deep before merging: that's what
   # guarantees the merged page is correct no matter how the two interleave (if
@@ -153,8 +152,8 @@ class BoardsController < ApplicationController
 
     if @board.save
       @board.log_activity(current_user, "created_board")
-      unmatched = @board.invite_users(params[:emails], current_user)
-      redirect_to @board, notice: creation_notice(unmatched)
+      shared = @board.invite_users(params[:emails], current_user)
+      redirect_to @board, notice: creation_notice(shared)
     else
       # formats: [:html] — boards/new exists only as HTML, and a bare `render
       # :new` resolves the template against the REQUEST's formats, so a
@@ -180,6 +179,8 @@ class BoardsController < ApplicationController
     # The owner is listed once, as Admin, even if a stray member row exists.
     @memberships = @board.board_users.includes(user: { avatar_attachment: :blob })
                          .where.not(user_id: @board.user_id)
+    # Invites to emails with no account yet, listed as Invited (Trello).
+    @invitations = @board.invitations.order(:created_at)
   end
 
   def update
@@ -254,15 +255,20 @@ class BoardsController < ApplicationController
   end
 
   def close
-    @board.close!
-    @board.log_activity(current_user, "closed_board")
+    # Already closed (a stale tab): nothing to do or log.
+    unless @board.closed?
+      @board.close!
+      @board.log_activity(current_user, "closed_board")
+    end
     redirect_to boards_path,
                 notice: "\"#{@board.name}\" is closed. You can reopen it any time from Closed boards."
   end
 
   def reopen
-    @board.reopen!
-    @board.log_activity(current_user, "reopened_board")
+    if @board.closed?
+      @board.reopen!
+      @board.log_activity(current_user, "reopened_board")
+    end
     redirect_to board_path(@board), notice: "\"#{@board.name}\" is open again."
   end
 
@@ -294,9 +300,6 @@ class BoardsController < ApplicationController
     redirect_to board_path(new_board), notice: "Copied to \"#{new_board.name}\"."
   end
 
-  # Toggle the board's favorite state. Stores the timestamp when starred
-  # so we can later sort favorites by most-recently-starred. Responds with
-  # turbo_stream so the star icon flips in place without a full reload.
   # Trello's board menu > About this board: the board admin (TeamSync's
   # owner) and the description, edited in place (edit=1). Rendered into the
   # menu's "board_about" frame; saving lands back here (#update, about=1).
@@ -327,6 +330,9 @@ class BoardsController < ApplicationController
     redirect_to boards_path, notice: "You left #{board.name}."
   end
 
+  # Toggle the board's favorite state. Stores the timestamp when starred
+  # so we can later sort favorites by most-recently-starred. Responds with
+  # turbo_stream so the star icon flips in place without a full reload.
   def toggle_favorite
     @board = current_user.all_boards.find(params[:id])
     favorite = current_user.board_favorites.find_by(board: @board)
@@ -371,8 +377,14 @@ class BoardsController < ApplicationController
       watch.destroy
     else
       # find_or_create_by!, not create!, so a double-submit is a no-op rather
-      # than a RecordNotUnique from the unique index.
-      current_user.board_watchers.find_or_create_by!(board: @board)
+      # than a RecordNotUnique from the unique index. When the other request's
+      # row is caught by the uniqueness validation instead, that raises
+      # RecordInvalid: it's watched either way.
+      begin
+        current_user.board_watchers.find_or_create_by!(board: @board)
+      rescue ActiveRecord::RecordInvalid
+        raise unless current_user.board_watchers.exists?(board: @board)
+      end
     end
 
     respond_to do |format|
@@ -414,9 +426,10 @@ class BoardsController < ApplicationController
   end
 
   # Starred section for #index and #toggle_favorite. One definition so the two
-  # can't drift apart on the closed-board filter.
+  # can't drift apart on the closed-board filter. Only boards they can still
+  # open: a star left on a board they're no longer on would be a tile that 404s.
   def starred_boards_scope
-    current_user.favorited_boards.open.order("board_favorites.created_at DESC")
+    current_user.favorited_boards.where(id: current_user.open_boards.select(:id)).order("board_favorites.created_at DESC")
   end
 
   def broadcast_all_lists(board)
@@ -447,11 +460,23 @@ class BoardsController < ApplicationController
   # Wording matches BoardUsersController#create's single-add flash
   # ("User not found. Check the email.") rather than inventing a second
   # phrasing for the same failure.
-  def creation_notice(unmatched_emails)
-    return "Board created successfully!" if unmatched_emails.empty?
+  # Board#invite_users' results: addresses with no account were invited by
+  # email (Trello's Share), so name who was invited, whose invite couldn't be
+  # emailed, and anything that wasn't an address at all.
+  def creation_notice(shared)
+    invited = shared.select { |result| result.status.in?(%i[invited reinvited]) }
+    sent    = invited.select(&:emailed).map(&:email)
+    unsent  = invited.reject(&:emailed).map(&:email)
+    invalid = shared.select { |result| result.status == :invalid }.map(&:email)
+    limited = shared.select { |result| result.status == :rate_limited }.map(&:email)
+    deactivated = shared.select { |result| result.status == :deactivated }.map(&:email)
 
-    plural = unmatched_emails.size > 1
-    "Board created successfully! User#{"s" if plural} not found for " \
-      "#{unmatched_emails.join(", ")}. Check the email#{"s" if plural}."
+    notice = ["Board created successfully!"]
+    notice << "Invite#{"s" if sent.size > 1} sent to #{sent.join(", ")}." if sent.any?
+    notice << "Couldn't email the invite#{"s" if unsent.size > 1} to #{unsent.join(", ")}; send the board's invite link instead." if unsent.any?
+    notice << "Not an email address: #{invalid.join(", ")}." if invalid.any?
+    notice << "Not added, because their account is deactivated: #{deactivated.join(", ")}." if deactivated.any?
+    notice << "Too many invites in the last hour to invite #{limited.join(", ")}; try again later." if limited.any?
+    notice.join(" ")
   end
 end

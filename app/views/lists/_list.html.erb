@@ -11,7 +11,7 @@
           class="hidden flex-col items-center gap-2 py-2 w-full cursor-pointer rounded hover:bg-surface-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
     <i class="fa-solid fa-up-right-and-down-left-from-center text-xs text-ink-500" aria-hidden="true"></i>
     <span class="font-display font-semibold text-ink-700 [writing-mode:vertical-rl] whitespace-nowrap"><%= list.name %></span>
-    <span class="text-xs text-ink-500"><%= list.active_cards.size %></span>
+    <span data-list-collapse-target="stripCount" class="text-xs text-ink-500"><%= list.active_cards.size %></span>
   </button>
 
   <%# --- HEADER --- %>

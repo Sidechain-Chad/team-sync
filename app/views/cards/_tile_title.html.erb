@@ -10,7 +10,7 @@
     explicit `block` is needed here — unlike the tile's outer frame, whose
     vertical margin depends on it. min-w-0 is what keeps a long title (and the
     edit field that replaces it) from pushing the tile wider than its column. %>
-<%= turbo_frame_tag dom_id(card, :tile_title), class: "flex-1 min-w-0" do %>
+<%= turbo_frame_tag dom_id(card, :tile_title), class: "flex-1 min-w-0", data: { controller: "inline-restore" } do %>
   <%# Clicking the title still opens the modal, exactly as before — only the
       pencil enters edit mode. data-turbo-frame="modal" overrides this frame. %>
   <%= link_to card_path(card),

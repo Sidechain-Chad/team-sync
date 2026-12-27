@@ -85,14 +85,17 @@
       <% end %>
     </div>
 
-    <%# Day cells. grid-rows-6 fixes the row count so cells stay equal-height.
+    <%# Day cells. auto-rows-fr makes every week row as tall as the tallest,
+        with only as many rows as the month has weeks (4 to 6): a fixed
+        grid-rows-6 left an empty row, filled with the grid-line colour, under
+        a five-week month. Pinned by PlannerGridRowsTest.
         Grid lines are drawn ONCE, via gap-px + a bg-line fill showing through
         the gaps, rather than per-cell border-r/border-b — the old approach
-        put a border-r on every cell in a flat 42-cell list, and :last-child
-        only matches cell #42 (bottom-right), so every Saturday in the other
-        5 rows doubled up against the container's own right border. A shared
+        put a border-r on every cell in a flat list of days, and :last-child
+        only matches the last cell (bottom-right), so every Saturday in the
+        other rows doubled up against the container's own right border. A shared
         gap has no "last cell" special case to get wrong. %>
-    <div class="grid grid-cols-7 grid-rows-6 gap-px bg-line">
+    <div class="grid grid-cols-7 auto-rows-fr gap-px bg-line">
       <%# Lanes are assigned once per week ROW (not per cell) so a spanning
           card keeps the same vertical slot in every cell it crosses — see
           PlannerHelper#planner_week_lanes. Cells stay flat siblings of the

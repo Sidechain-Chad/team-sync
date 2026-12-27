@@ -581,4 +581,18 @@ class CardTest < ActiveSupport::TestCase
       end
     end
   end
+
+  # The Dates form shows a nil reminder as its default (1 day before), so
+  # saving it turns nil into 1440: the same reminder, not a new one.
+  test "saving the default reminder over none stored doesn't send the reminder again" do
+    card = cards(:one)
+    card.update!(due_date: 10.hours.from_now)
+    card.update_columns(due_reminder_minutes: nil, due_reminder_sent_at: 1.hour.ago)
+
+    card.update!(start_date: 1.day.ago, due_reminder_minutes: Card::DEFAULT_DUE_REMINDER)
+    assert card.reload.due_reminder_sent_at, "an unchanged reminder was cleared to be sent again"
+
+    card.update!(due_reminder_minutes: 60)
+    assert_nil card.reload.due_reminder_sent_at, "a new reminder time still sends"
+  end
 end

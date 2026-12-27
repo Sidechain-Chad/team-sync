@@ -25,8 +25,9 @@ module SearchHelper
   end
 
   # The query with every operator taken out (Trello's "Clear all filters").
+  # A quoted phrase keeps its quotes: without them it's separate words.
   def search_query_without_operators(query)
-    CardSearch.new(current_user, query).text
+    CardSearch.new(current_user, query).plain_query
   end
 
   # A sidebar chip: a link to the query with its operator toggled.
@@ -42,8 +43,11 @@ module SearchHelper
   end
 
   # A card description as one line of plain text (descriptions are rich text).
+  # strip_tags leaves nothing where a tag was, so the end of a block or a line
+  # break gets a space first.
   def search_description_snippet(card, length: 160)
-    text = strip_tags(card.description.to_s).squish
+    spaced = card.description.to_s.gsub(%r{</(?:p|h[1-6]|li|blockquote|pre)>|<[bh]r\s*/?>}i, '\0 ')
+    text = strip_tags(spaced).squish
     text.present? ? truncate(text, length: length) : nil
   end
 end

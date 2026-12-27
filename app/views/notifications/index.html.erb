@@ -32,13 +32,24 @@
     <%# Like Trello, each run of notifications about the same card sits under
         that card, named with its board and list. %>
     <div class="max-h-[28rem] overflow-y-auto divide-y divide-line">
-      <% @notifications.chunk_while { |a, b| a.card.id == b.card.id }.each do |group| %>
-        <% card = group.first.card %>
+      <%# A board notification ("added you to this board") sits under its
+          board instead, and opens the whole board (_top, not the modal). %>
+      <% @notifications.chunk_while { |a, b| a.heading_key == b.heading_key }.each do |group| %>
         <div data-notification-group>
-          <%= link_to card_path(card), data: { turbo_frame: "modal", turbo_action: "advance", notification_card: true },
-              class: "block mx-4 mt-3 mb-1 px-3 py-2 rounded-md bg-surface-100 border border-line hover:bg-surface-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" do %>
-            <p class="text-sm font-medium text-ink-700 truncate"><%= card.title %></p>
-            <p class="text-xs text-ink-500 truncate"><%= card.list.board.name %>: <%= card.list.name %></p>
+          <% if group.first.board_notification? %>
+            <% board = group.first.notifiable %>
+            <%= link_to board_path(board), data: { turbo_frame: "_top", notification_board: true },
+                class: "block mx-4 mt-3 mb-1 px-3 py-2 rounded-md bg-surface-100 border border-line hover:bg-surface-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" do %>
+              <p class="text-sm font-medium text-ink-700 truncate"><%= board.name %></p>
+              <p class="text-xs text-ink-500">Board</p>
+            <% end %>
+          <% else %>
+            <% card = group.first.card %>
+            <%= link_to card_path(card), data: { turbo_frame: "modal", turbo_action: "advance", notification_card: true },
+                class: "block mx-4 mt-3 mb-1 px-3 py-2 rounded-md bg-surface-100 border border-line hover:bg-surface-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" do %>
+              <p class="text-sm font-medium text-ink-700 truncate"><%= card.title %></p>
+              <p class="text-xs text-ink-500 truncate"><%= card.list.board.name %>: <%= card.list.name %></p>
+            <% end %>
           <% end %>
           <% group.each do |notification| %>
             <%= render "notifications/notification", notification: notification %>

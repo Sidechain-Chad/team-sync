@@ -32,7 +32,7 @@
               aria: { label: "Board description" },
               class: "w-full text-sm border border-line rounded px-2 py-1.5 bg-surface-0 focus:outline-none focus:ring-2 focus:ring-brand-700" %>
           <div class="flex items-center gap-2">
-            <%= f.submit "Save", class: "bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-3 py-1.5 rounded cursor-pointer" %>
+            <%= f.submit "Save", class: "bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-3 py-1.5 rounded cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1" %>
             <%= link_to "Cancel", about_board_path(@board),
                 class: "text-sm text-ink-500 hover:bg-surface-200 px-2 py-1.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
           </div>

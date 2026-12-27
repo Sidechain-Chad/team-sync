@@ -210,6 +210,16 @@ class NotificationsControllerTest < ActionDispatch::IntegrationTest
 
   private
 
+  def count_board_notification_queries(count)
+    user = User.create!(email: "board_notes_#{count}@example.com", password: "password")
+    count.times do |i|
+      board = users(:two).boards.create!(name: "Board #{i}")
+      Notification.create!(recipient: user, actor: users(:two), notifiable: board, action: "added_to_board")
+    end
+    sign_in user
+    count_queries { get notifications_url }
+  end
+
   def count_queries_for_index(notification_count:)
     user = User.create!(email: "notif_perf_#{notification_count}@example.com", password: "password")
     sign_in user
@@ -309,5 +319,44 @@ class NotificationsControllerTest < ActionDispatch::IntegrationTest
   test "the popover links to the notification settings" do
     get notifications_url
     assert_select "a[href=?]", account_settings_path
+  end
+  # Trello's "added you to the board": about a board, not a card, so it sits
+  # under the board's name and opens the board itself.
+  test "an added-to-board notification sits under its board and opens it" do
+    board = users(:two).boards.create!(name: "Shared Plans")
+    board.board_users.create!(user: @user)
+    note = Notification.create!(recipient: @user, actor: users(:two), notifiable: board, action: "added_to_board")
+
+    get notifications_url
+
+    assert_response :success
+    assert_select "[data-notification-board]", 1 do
+      assert_select "*", text: "Shared Plans"
+    end
+    assert_match "added you to this board", response.body
+    assert_select "a[href=?][data-turbo-frame='_top']", read_notification_path(note)
+
+    get read_notification_url(note)
+    assert_redirected_to board_url(board)
+    assert note.reload.read?
+  end
+
+  test "board notifications don't add queries as they grow" do
+    small = count_board_notification_queries(2)
+    large = count_board_notification_queries(6)
+
+    assert_equal small, large, "board notifications added a query per row"
+  end
+
+  test "a notification whose board was deleted is skipped" do
+    board = users(:two).boards.create!(name: "Gone soon")
+    Notification.create!(recipient: @user, actor: users(:two), notifiable: board, action: "added_to_board")
+    # Gone without callbacks (the board's labels go first, for their FK).
+    Label.where(board_id: board.id).delete_all
+    Board.where(id: board.id).delete_all
+
+    get notifications_url
+    assert_response :success
+    assert_no_match "added you to this board", response.body
   end
 end

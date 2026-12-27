@@ -99,9 +99,12 @@ class ListsController < ApplicationController
   # cards kept, restorable from Archived items.
   def archive
     @list = current_user.all_lists.find(params[:id])
-    @list.archive!
-    @list.board.log_activity(current_user, "archived_list", @list.name)
-    Turbo::StreamsChannel.broadcast_remove_to(@list.board, target: helpers.dom_id(@list))
+    # Already archived (a stale tab, a replayed submit): nothing to do or log.
+    unless @list.archived?
+      @list.archive!
+      @list.board.log_activity(current_user, "archived_list", @list.name)
+      Turbo::StreamsChannel.broadcast_remove_to(@list.board, target: helpers.dom_id(@list))
+    end
 
     respond_to do |format|
       format.turbo_stream { render turbo_stream: turbo_stream.remove(@list) }
@@ -113,9 +116,13 @@ class ListsController < ApplicationController
   # board, for everyone; the panel (from_archive) re-renders.
   def unarchive
     @list = current_user.all_lists.find(params[:id])
-    @list.unarchive!
-    @list.board.log_activity(current_user, "restored_list", @list.name)
-    broadcast_list_insert(@list.reload)
+    # Already back on the board (someone else's Send to board, from a stale
+    # panel): leave it where it is, and log nothing.
+    if @list.archived?
+      @list.unarchive!
+      @list.board.log_activity(current_user, "restored_list", @list.name)
+      broadcast_list_insert(list_with_cards_preloaded(@list))
+    end
 
     redirect_to (params[:from_archive].present? ? archive_board_path(@list.board, tab: "lists") : board_path(@list.board)),
                 status: :see_other
@@ -124,6 +131,9 @@ class ListsController < ApplicationController
   def destroy
     @list = current_user.all_lists.find(params[:id])
     @list.destroy
+    # Gone for everyone viewing the board, as when it's archived. (Nothing on
+    # their page to remove if it was archived already.)
+    Turbo::StreamsChannel.broadcast_remove_to(@list.board, target: helpers.dom_id(@list))
 
     # From the Archived items panel (an archived list deleted for good).
     return redirect_to archive_board_path(@list.board, tab: "lists"), status: :see_other if params[:from_archive].present?
@@ -135,9 +145,11 @@ class ListsController < ApplicationController
   end
 
   # Drag (list_sort_controller) and Trello's list menu "Move list" (from_menu).
-  # The position is clamped to the board's lists.
+  # The position is clamped to the board's lists. Active lists only: a tab
+  # that missed the archive broadcast may still drag an archived list, which
+  # must stay off the board (404, as for a list you can't see).
   def move
-    @list = current_user.all_lists.find(params[:id])
+    @list = current_user.all_lists.active.find(params[:id])
     board = @list.board
     @list.insert_at(list_params[:position].to_i.clamp(1, board.lists.count))
 
@@ -150,9 +162,6 @@ class ListsController < ApplicationController
     end
   end
 
-  # "Archive all cards" (list ⋯ menu). Archives every ACTIVE card in the list
-  # and logs an archived activity per card — consistent with single-card
-  # archive, and honest history even though it can be many entries at once.
   # Trello's list "Watch". Per-user, so it can't live in the list header
   # (broadcast without a session): the menu loads this lazily instead.
   def watch_status
@@ -162,13 +171,22 @@ class ListsController < ApplicationController
   def toggle_watch
     @list = current_user.all_lists.find(params[:id])
     watch = @list.list_watchers.find_by(user: current_user)
-    watch ? watch.destroy : @list.list_watchers.find_or_create_by!(user: current_user)
+    if watch
+      watch.destroy
+    else
+      begin
+        @list.list_watchers.find_or_create_by!(user: current_user)
+      rescue ActiveRecord::RecordInvalid
+        # A double-click's other request created it after this one looked
+        # (find_or_create_by! recovers when the unique index catches that,
+        # not when the uniqueness validation does). It's watched either way.
+        raise unless @list.list_watchers.exists?(user: current_user)
+      end
+    end
 
     render turbo_stream: turbo_stream.replace(helpers.dom_id(@list, :watch), template: "lists/watch_status")
   end
 
-  # The target picker for move_all_cards, loaded lazily into the list menu
-  # (so the board page doesn't query every list's siblings up front).
   # Trello's Create from template: the board's open template cards, lazily
   # loaded into the list's add-card area.
   def templates
@@ -182,6 +200,8 @@ class ListsController < ApplicationController
     @list_count = @list.board.lists.count
   end
 
+  # The target picker for move_all_cards, loaded lazily into the list menu
+  # (so the board page doesn't query every list's siblings up front).
   def move_cards
     @list = current_user.all_lists.find(params[:id])
     @targets = @list.board.lists.where.not(id: @list.id).order(:position)
@@ -212,6 +232,9 @@ class ListsController < ApplicationController
     end
   end
 
+  # "Archive all cards" (list ⋯ menu). Archives every ACTIVE card in the list
+  # and logs an archived activity per card — consistent with single-card
+  # archive, and honest history even though it can be many entries at once.
   def archive_all_cards
     @list = current_user.all_lists.find(params[:id])
 
@@ -340,14 +363,6 @@ class ListsController < ApplicationController
                 .find(list.id)
   end
 
-  # Mirror of CardsController#broadcast_card_insert, one level up: a list
-  # created by one member should appear live for everyone else on the board.
-  #
-  # Targets "new_list_form" (the "+ Add another list" column), not the
-  # #board_lists container: the add-list column and the "Archived items" link
-  # are both siblings of the list columns INSIDE #board_lists (see
-  # boards/show.html.erb), so appending to the container would land the new
-  # list after those affordances instead of before them.
   # A replace keeps an element where it is, so a reorder has to take the list
   # out and put it back before its new right-hand neighbour (or before the
   # new-list form when it's now last). Only the moved list re-renders. The
@@ -363,6 +378,14 @@ class ListsController < ApplicationController
     )
   end
 
+  # Mirror of CardsController#broadcast_card_insert, one level up: a list
+  # created by one member should appear live for everyone else on the board.
+  #
+  # Targets "new_list_form" (the "+ Add another list" column), not the
+  # #board_lists container: the add-list column and the "Archived items" link
+  # are both siblings of the list columns INSIDE #board_lists (see
+  # boards/show.html.erb), so appending to the container would land the new
+  # list after those affordances instead of before them.
   def broadcast_list_insert(list)
     Turbo::StreamsChannel.broadcast_before_to(
       list.board,

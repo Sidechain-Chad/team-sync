@@ -83,4 +83,43 @@ class InlineEditingTest < ApplicationSystemTestCase
     end
     within("#comment_#{@comment.id}") { assert_link "Edit" }
   end
+
+  # Escape used to save the old text back, over a rename someone else made
+  # while the field was open, and log it as a rename.
+  test "Escape on a rename leaves what someone else saved meanwhile alone" do
+    find("#modal_title_card_#{@card.id} a").click
+    find("#modal_title_card_#{@card.id} input").send_keys "typed"
+    @card.update!(title: "Renamed by a colleague")
+
+    assert_no_difference "Activity.count" do
+      press_escape
+      assert_selector "#modal_title_card_#{@card.id} a", text: "Edit things here"
+      sleep 0.5 # a write would come after the display does
+    end
+    assert_equal "Renamed by a colleague", @card.reload.title
+    assert_selector "[data-modal-target='dialog']"
+
+    # The field opens again, and saves, as usual.
+    find("#modal_title_card_#{@card.id} a").click
+    find("#modal_title_card_#{@card.id} input").send_keys [:control, "a"], "My turn", :enter
+    assert_selector "#modal_title_card_#{@card.id} a", text: "My turn"
+    assert_equal "My turn", @card.reload.title
+  end
+
+  test "Escape puts every inline rename back without a request" do
+    list = @card.list
+    visit board_path(@board)
+    {
+      "#header_list_#{list.id}" => edit_list_path(list),
+      "#title_board_#{@board.id}" => edit_title_board_path(@board)
+    }.each do |frame, path|
+      find("a[href='#{path}']", match: :first, visible: :all).execute_script("this.click()")
+      field = find("#{frame} input[type='text']:focus")
+      field.send_keys "never saved"
+      page.execute_script("window.writes = 0; document.addEventListener('turbo:submit-start', () => window.writes++)")
+      press_escape
+      assert_no_selector "#{frame} input[type='text']:focus"
+      assert_equal 0, page.evaluate_script("window.writes"), "Escape saved #{frame}"
+    end
+  end
 end

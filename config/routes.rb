@@ -61,9 +61,19 @@ Rails.application.routes.draw do
 
   # --- APP RESOURCES ---
 
+  # Joining a board from Trello-style invites: the emailed invite
+  # (BoardInvitation#token) and the board's invite link (Board#invite_token).
+  # Signed out, both send you to sign up or in first, then back here.
+  get "invitations/:token", to: "invitations#accept", as: :accept_invitation
+  get "join/:token", to: "invitations#join", as: :join_board
+
   resources :boards do
     resources :lists, only: [:create, :update, :destroy]
     resources :board_users, only: [:create, :destroy]
+    # Share board (owner only): cancel a pending invite; create, replace or
+    # delete the invite link.
+    resources :board_invitations, only: [:destroy]
+    resource :invite_link, only: [:create, :destroy], controller: "board_invite_links"
     # index: Trello's board menu > Labels panel (lazy frame "board_labels").
     resources :labels, only: [:index, :new, :create, :edit, :update, :destroy]
 

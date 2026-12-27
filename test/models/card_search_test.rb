@@ -130,6 +130,16 @@ class CardSearchTest < ActiveSupport::TestCase
     assert_equal ["Fresh"], titles("created:month")
   end
 
+  # A huge day count used to put the timestamp outside PostgreSQL's range
+  # ("timestamp out of range", a 500). It's capped at 100 years instead.
+  test "a huge number of days in created:, edited: or due: still searches" do
+    card("Fresh", due_date: 3.days.from_now)
+
+    assert_equal ["Fresh"], titles("created:999999999")
+    assert_equal ["Fresh"], titles("edited:99999999999999999999")
+    assert_equal ["Fresh"], titles("due:999999999")
+  end
+
   test "sort: edited, created and due order the results" do
     a = card("A", due_date: 3.days.from_now)
     b = card("B", due_date: 1.day.from_now)
@@ -163,5 +173,40 @@ class CardSearchTest < ActiveSupport::TestCase
     search = CardSearch.new(@me, 'login board:"Road map" is:starred')
     assert search.operators?
     assert_equal "login", search.text
+  end
+
+  test "words that start with punctuation or a symbol are found" do
+    card("R & D budget")
+    card("[WIP] login")
+    card("Plan - phase 2")
+    card("Trip $500")
+    card("Unrelated")
+
+    assert_equal ["R & D budget"], titles("R & D budget")
+    assert_equal ["[WIP] login"], titles("[WIP]")
+    assert_equal ["Plan - phase 2"], titles("Plan - phase 2")
+    assert_equal ["Trip $500"], titles("$500")
+  end
+
+  test "@ and # take a quoted name with a space" do
+    hers = card("Hers")
+    hers.members << @ada
+    label = @roadmap.labels.create!(color: "blue", name: "High Priority")
+    labelled = card("Labelled")
+    labelled.labels << label
+
+    assert_equal ["Hers"], titles('@"Ada Lovelace"')
+    assert_equal ["Labelled"], titles('#"High Priority"')
+  end
+
+  # The search page's board chips each add a board:, to include that board too.
+  test "several board: filters find cards on any of those boards" do
+    card("Roadmap login")
+    card("Ops login", list: @ops_list)
+    other = @me.boards.create!(name: "Elsewhere").lists.create!(name: "L")
+    card("Other login", list: other)
+
+    assert_equal ["Ops login", "Roadmap login"], titles('login board:"Roadmap" board:"Operations"').sort
+    assert_equal ["Roadmap login"], titles('board:"Roadmap" board:"Operations" list:"to do"')
   end
 end

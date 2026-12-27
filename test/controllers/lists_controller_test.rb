@@ -37,6 +37,24 @@ class ListsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  # A double-click on Watch sends two toggles at once: both find no watch and
+  # both create one. The other click's row lands after this request looked
+  # (race_insert). Lookup 2 is find_or_create_by!'s own find, so the
+  # uniqueness validation catches it: that raised RecordInvalid (the bug).
+  # Lookup 3 is that validation, so the unique index catches the INSERT, which
+  # find_or_create_by! already recovers from; kept so it stays that way.
+  # Either way it's watched, once, and the menu item re-renders.
+  [2, 3].each do |lookup|
+    test "a double-click on list Watch keeps one watch (race at lookup #{lookup})" do
+      race_insert("list_watchers", { list_id: @list.id, user_id: @user.id }, after_lookup: lookup) do
+        patch toggle_watch_list_url(@list), as: :turbo_stream
+      end
+
+      assert_response :success
+      assert_equal 1, ListWatcher.where(list: @list, user: @user).count
+    end
+  end
+
   test "should move list within its board" do
     list_two = @board.lists.create!(name: "List Two")
 
@@ -45,6 +63,31 @@ class ListsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_equal 1, list_two.reload.position
     assert_equal 2, @list.reload.position
+  end
+
+  # A tab that missed the archive broadcast can still drag the list: it must
+  # stay archived and off the board, not be slotted back in among the active
+  # lists (or crash when no other list is left).
+  test "moving an archived list is not found and changes nothing" do
+    list_two = @board.lists.create!(name: "List Two")
+    list_two.archive!
+
+    patch move_list_url(list_two), params: { list: { position: 1 } }
+
+    assert_response :not_found
+    assert list_two.reload.archived?
+    assert_nil list_two.position
+    assert_equal 1, @list.reload.position
+  end
+
+  test "moving the board's only list after the rest were archived doesn't crash" do
+    @list.archive!
+    list_two = @board.lists.create!(name: "List Two")
+    list_two.archive!
+
+    patch move_list_url(list_two), params: { list: { position: 1 } }
+
+    assert_response :not_found
   end
 
   test "should not move a list belonging to another user's board" do
@@ -912,5 +955,36 @@ class ListsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 3, list.archived_cards.count
     # The per-card activity trail is unchanged — that IS wanted for bulk archive.
     assert_equal 3, Activity.where(action: "archived").count
+  end
+
+  # Only the person who clicked saw it go: anyone else kept a list whose every
+  # card answered 404.
+  test "destroying a list removes it for everyone viewing the board" do
+    stream_name = Turbo::StreamsChannel.send(:stream_name_from, @board)
+    broadcasts = capture_broadcasts(stream_name) { delete list_url(@list), as: :turbo_stream }
+
+    assert_includes broadcast_targets(broadcasts), ["remove", "list_#{@list.id}"]
+  end
+
+  test "the Copy list form says where the copy really goes" do
+    get board_url(@board)
+    assert_no_match "to the end of the board", response.body
+    assert_match "next to this one", response.body
+  end
+
+  test "sending a list back to the board takes the same queries however many cards it has" do
+    counts = [2, 6].map do |size|
+      list = @board.lists.create!(name: "Shelved #{size}")
+      size.times do |n|
+        card = list.cards.create!(title: "Card #{n}")
+        card.labels << @board.labels.create!(name: "L#{size}-#{n}", color: "red")
+        card.members << @user
+        card.checklists.create!(title: "Steps").checklist_items.create!(content: "One")
+      end
+      list.archive!
+      sign_in @user
+      count_queries { patch unarchive_list_url(list) }
+    end
+    assert_equal counts.first, counts.last
   end
 end
