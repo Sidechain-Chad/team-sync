@@ -119,6 +119,180 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 3, Card.find_by!(title: "Inserted").position
   end
 
+  def targets_of(&block)
+    broadcast_targets(capture_broadcasts(Turbo::StreamsChannel.send(:stream_name_from, @board_one), &block))
+  end
+
+  # --- the same card sent twice (its first answer never arrived) ---
+
+  test "create: sending the same card again doesn't add it twice" do
+    watcher = users(:two)
+    @board_one.members << watcher unless @board_one.members.include?(watcher)
+    @board_one.board_watchers.create!(user: watcher)
+
+    assert_difference -> { Card.count } => 1, -> { Activity.count } => 1 do
+      2.times { post list_cards_url(@list_three), params: { create_key: "abc", card: { title: "Once" } }, as: :turbo_stream }
+    end
+
+    assert_response :success
+    assert_equal 1, Notification.where(notifiable: Card.find_by!(title: "Once"), recipient: watcher).count
+  end
+
+  test "create: sending a card at a position again leaves the order alone" do
+    @list_three.cards.create!(title: "C1")
+    @list_three.cards.create!(title: "C2")
+
+    2.times { post list_cards_url(@list_three), params: { create_key: "abc", card: { title: "Between", position: 2 } }, as: :turbo_stream }
+
+    assert_response :success
+    assert_equal ["C1", "Between", "C2"], @list_three.cards.order(:position).pluck(:title)
+  end
+
+  # The broadcast that would have shown it was lost along with the answer.
+  test "create: sending a card again answers with its list, so it shows" do
+    2.times { post list_cards_url(@list_three), params: { create_key: "abc", card: { title: "Show me" } }, as: :turbo_stream }
+
+    card = Card.find_by!(title: "Show me")
+    assert_match %r{<turbo-stream action="replace" target="list_#{@list_three.id}">}, response.body
+    assert_match %(id="card_#{card.id}"), response.body
+    # After the list, which brings a closed one with it.
+    assert_operator response.body.index(%(action="update" target="list_#{@list_three.id}_new_card")), :>, response.body.index(%(id="card_#{card.id}"))
+  end
+
+  test "create: sending a card again with Shift+Enter still opens it" do
+    2.times { post list_cards_url(@list_three), params: { create_key: "abc", open: "1", card: { title: "Open me" } }, as: :turbo_stream }
+
+    assert_match card_path(Card.find_by!(title: "Open me")), response.body
+    assert_match "open-card", response.body
+  end
+
+  test "create: a card sent again after it was moved or archived isn't added twice" do
+    post list_cards_url(@list_three), params: { create_key: "abc", card: { title: "Gone" } }, as: :turbo_stream
+    Card.find_by!(title: "Gone").update!(list: @card.list, archived_at: Time.current)
+
+    assert_no_difference -> { Card.count } do
+      post list_cards_url(@list_three), params: { create_key: "abc", card: { title: "Gone" } }, as: :turbo_stream
+    end
+    assert_response :success
+  end
+
+  test "create: a card sent again after the first try broke off is complete" do
+    @list_three.cards.create!(title: "Last")
+    label = @board_one.labels.create!(name: "Urgent", color: "red")
+    send_it = -> { post list_cards_url(@list_three), params: { create_key: "abc", card: { title: "Fix login #Urgent", position: 1 } }, as: :turbo_stream }
+
+    insert_at = Card.instance_method(:insert_at)
+    Card.define_method(:insert_at) { |*| raise "broke off" }
+    begin
+      send_it.call
+    rescue RuntimeError => e
+      assert_equal "broke off", e.message
+    ensure
+      Card.define_method(:insert_at, insert_at)
+    end
+    assert_not Card.exists?(create_key: "abc"), "half a card was left behind"
+    sign_in @user # the error took the session with it
+    send_it.call
+
+    assert_response :success
+    card = Card.find_by!(create_key: "abc")
+    assert_equal ["Fix login", "Last"], @list_three.cards.order(:position).pluck(:title)
+    assert_equal [label], card.labels.to_a
+    assert_equal 1, card.activities.count
+  end
+
+  test "create: a card sent again after it was moved shows in the list it's in now" do
+    other = @board_one.lists.create!(name: "Doing")
+    [nil, 1].each do |position|
+      key = "key-#{position}"
+      send_it = -> { post list_cards_url(@list_three), params: { create_key: key, card: { title: "Moved", position: position }.compact }, as: :turbo_stream }
+      send_it.call
+      card = Card.find_by!(create_key: key)
+      card.update!(list: other)
+      send_it.call
+
+      assert_match %r{<turbo-stream action="replace" target="list_#{other.id}">}, response.body
+      assert_match %(id="card_#{card.id}"), response.body
+    end
+  end
+
+  # The first try may have broken off before telling anyone. Told the same way as
+  # the first time: replacing the list for a card at the bottom would close the
+  # "Add a card" box a teammate is typing in.
+  test "create: sending a card again shows it to everyone on the board" do
+    pill = ["replace", "list_#{@list_three.id}_card_count"]
+    { nil => [["before", "list_#{@list_three.id}_new_card"], pill], 1 => [["replace", "list_#{@list_three.id}"]] }.each do |position, expected|
+      params = { create_key: "key-#{position}", card: { title: "Told everyone", position: position }.compact }
+      assert_equal expected, targets_of { post list_cards_url(@list_three), params: params, as: :turbo_stream }
+      assert_equal expected, targets_of { post list_cards_url(@list_three), params: params, as: :turbo_stream }
+    end
+  end
+
+  # Whoever moved it has shown everyone where it is.
+  test "create: sending a card again doesn't move it back for everyone" do
+    other = @board_one.lists.create!(name: "Doing")
+    moves = {
+      "archived" => ->(card) { card.update!(archived_at: Time.current) },
+      "moved"    => ->(card) { card.update!(list: other) },
+      "no longer last" => ->(card) { card.move_to_top }
+    }
+    @list_three.cards.create!(title: "Another")
+    moves.each do |name, move|
+      params = { create_key: name, card: { title: name } }
+      post list_cards_url(@list_three), params: params, as: :turbo_stream
+      move.call(Card.find_by!(create_key: name))
+
+      assert_empty targets_of { post list_cards_url(@list_three), params: params, as: :turbo_stream }, name
+    end
+  end
+
+  # Two at once would both read the same last position.
+  test "create: cards added to one list wait for each other" do
+    sql = []
+    record = ->(*, payload) { sql << payload[:sql] }
+    ActiveSupport::Notifications.subscribed(record, "sql.active_record") do
+      post list_cards_url(@list_three), params: { card: { title: "In turn" } }, as: :turbo_stream
+    end
+
+    lock = sql.index { |query| query.include?('FROM "lists"') && query.include?("FOR NO KEY UPDATE") }
+    last_position = sql.index { |query| query.include?('FROM "cards"') && query.include?("position") }
+    assert lock, "the list was never locked"
+    assert_operator lock, :<, last_position
+  end
+
+  test "create: both sent at once, the second finds the first's card" do
+    @list_three.cards.create!(title: "Raced", create_key: "abc")
+    # The other request saves in between this one's check and its save.
+    lookups = 0
+    find = CardsController.instance_method(:card_already_created)
+    CardsController.define_method(:card_already_created) { (lookups += 1) == 1 ? nil : find.bind_call(self) }
+
+    assert_no_difference -> { Card.count } do
+      post list_cards_url(@list_three), params: { create_key: "abc", card: { title: "Raced" } }, as: :turbo_stream
+    end
+    assert_response :success
+    assert_equal 2, lookups
+  ensure
+    CardsController.define_method(:card_already_created, find)
+    CardsController.send(:private, :card_already_created)
+  end
+
+  test "create: someone else's key never shows their card" do
+    theirs = @list_two.cards.create!(title: "Private", create_key: "abc")
+
+    post list_cards_url(@list_three), params: { create_key: "abc", card: { title: "Mine" } }, as: :turbo_stream
+
+    assert_no_match "Private", response.body
+    assert_no_match "card_#{theirs.id}", response.body
+    assert_response :unprocessable_entity
+  end
+
+  test "create: cards without a key are all added" do
+    assert_difference -> { Card.count }, 2 do
+      2.times { post list_cards_url(@list_three), params: { create_key: "", card: { title: "Same title" } }, as: :turbo_stream }
+    end
+  end
+
   test "create: 404 for a list on a board the user cannot access at all" do
     assert_no_difference -> { Card.count } do
       post list_cards_url(@list_two), params: { card: { title: "Nope" } }

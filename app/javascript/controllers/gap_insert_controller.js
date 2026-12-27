@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 import { post } from "@rails/request.js"
+import { createKeyFor } from "create_key"
 
 // Trello-style "insert a card at this exact gap" affordance. Architecture
 // note (see claude-code-card-inserter-brief.md): the hover bar is ONE
@@ -119,6 +120,7 @@ export default class extends Controller {
 
     this.openComposer({ belowId: below.dataset.id, belowPosition: below.dataset.position, refEl: below })
     this.composer.querySelector("textarea").value = value
+    Object.assign(this.composer.dataset, dead.dataset) // its create key
   }
 
   // Asks the page, because a composer closes itself once its card is saved,
@@ -313,7 +315,7 @@ export default class extends Controller {
     // render from this request directly. The box closes only once the card is
     // saved, so a failure (such as offline) leaves the title there to retry.
     post(this.createUrlValue, {
-      body: JSON.stringify({ card: { title: title, position: gap.belowPosition } }),
+      body: JSON.stringify({ create_key: createKeyFor(composer, title), card: { title: title, position: gap.belowPosition } }),
       responseKind: "turbo-stream"
     }).then((response) => {
       if (!response.ok) throw new Error(`HTTP ${response.statusCode}`)

@@ -76,6 +76,9 @@ class CardsController < ApplicationController
 
   def create
     @list = current_user.all_lists.active.find(params[:list_id])
+    @card = card_already_created
+    return answer_repeated_create if @card
+
     # The gap inserter (gap_insert_controller.js) submits an explicit
     # position — the position of the card that ends up BELOW the new one.
     # Pulled out before building so acts_as_list's normal "add to bottom"
@@ -85,27 +88,40 @@ class CardsController < ApplicationController
     # Trello: "@Member" / "#Label" typed into the composer are applied to the
     # new card and dropped from its title.
     title, token_members, token_labels = extract_title_tokens(card_params[:title], @list.board)
-    @card = @list.cards.build(card_params.except(:position).merge(title: title))
+    @card = @list.cards.build(card_params.except(:position).merge(title: title, create_key: create_key))
 
-    if @card.save
-      # Before any broadcast below, so the new tile shows them.
-      @card.members << token_members if token_members.any?
-      # Same notification as adding them from the Members picker
-      # (CardMembersController#create); deliver skips the actor themselves.
-      token_members.each do |member|
-        Notification.deliver(recipient: member, actor: current_user, notifiable: @card, action: "added_to_card")
+    begin
+      # All or nothing: sent again after breaking off halfway, a card that was
+      # already there would be taken as finished. (requires_new, so that losing
+      # the race below still leaves a transaction to look the card up in.)
+      Card.transaction(requires_new: true) do
+        # One at a time per list, or two would both take the same last position.
+        List.where(id: @list.id).lock("FOR NO KEY UPDATE").pick(:id)
+        next unless @card.save
+
+        @card.members << token_members if token_members.any?
+        # Same notification as adding them from the Members picker
+        # (CardMembersController#create); deliver skips the actor themselves.
+        token_members.each do |member|
+          Notification.deliver(recipient: member, actor: current_user, notifiable: @card, action: "added_to_card")
+        end
+        @card.labels << token_labels if token_labels.any?
+        @card.log_activity(current_user, "created", @list.name)
+        # One call site, whether it goes into a gap or at the bottom: a card is
+        # "created" identically either way.
+        notify_card_created(@card, @list)
+        @card.insert_at(gap_position(requested_position, @list)) if requested_position.present?
       end
-      @card.labels << token_labels if token_labels.any?
-      @card.log_activity(current_user, "created", @list.name)
-      # One call site covers BOTH branches below (gap-insert and bottom-append)
-      # since it runs before they split — a card is "created" identically
-      # either way, so there's no reason for the two paths to notify
-      # separately and risk drifting apart.
-      notify_card_created(@card, @list)
+    rescue ActiveRecord::RecordNotUnique => error
+      raise unless error.message.include?("index_cards_on_create_key")
 
+      # The same card, sent again while the first was still being saved.
+      @card = card_already_created
+      return @card ? answer_repeated_create : head(:unprocessable_entity)
+    end
+
+    if @card.persisted?
       if requested_position.present?
-        @card.insert_at(gap_position(requested_position, @list))
-
         # Unlike the bottom "Add a card" flow (which only needs to append
         # for the requester), a mid-list insert shifts every card below it —
         # their data-position attributes are now stale for anyone else
@@ -907,6 +923,52 @@ class CardsController < ApplicationController
     @return_to_sort = %w[due board].include?(params[:sort]) ? params[:sort] : "due"
   end
 
+  # The add-card boxes send a one-off key with each card (create_key.js). A card
+  # can be saved although its answer never arrives, and the box then sends it
+  # again.
+  def create_key
+    params[:create_key].to_s.first(64).presence
+  end
+
+  # Wherever it is by now: it may have been moved or archived since.
+  def card_already_created
+    current_user.all_cards.find_by(create_key: create_key) if create_key
+  end
+
+  # Broadcast in case the first try broke off before that, and rendered too
+  # because whoever sent it again may not be getting broadcasts yet. Neither can
+  # show the card twice.
+  def answer_repeated_create
+    lists = [@list]
+    lists << @card.list if @card.list != @list && @card.list.board_id == @list.board_id && !@card.list.archived_at?
+    broadcast_repeated_create
+    @lists_to_show = lists.map { |list| list_with_cards_preloaded(list) }
+
+    respond_to do |format|
+      format.turbo_stream do
+        # The box between two cards closes itself (see #create).
+        next render(:create) unless card_params[:position].present?
+
+        render turbo_stream: @lists_to_show.map { |list| turbo_stream.replace(list, partial: "lists/list", locals: { list: list }) }
+      end
+      format.html { redirect_to @list.board }
+    end
+  end
+
+  # As #create does, so a card at the bottom doesn't close the "Add a card" box
+  # someone else is typing in. Not if the card has been moved or archived since:
+  # that has been broadcast, and this would put it back.
+  def broadcast_repeated_create
+    return if @card.list_id != @list.id || @card.archived_at?
+
+    if card_params[:position].present?
+      broadcast_list_replace(@list)
+    elsif @list.cards.active.maximum(:position) == @card.position
+      broadcast_card_insert(@card)
+      broadcast_list_card_count(@list)
+    end
+  end
+
   def card_params
     params.require(:card).permit(
       :title, :description, :due_date, :start_date, :due_reminder_minutes, :completed, :list_id, :position,
@@ -1013,16 +1075,18 @@ class CardsController < ApplicationController
   # cards/_card in it, which without the preload is an N+1 across the list.
   # Same preload ListsController#broadcast_list_replace uses.
   def broadcast_list_replace(list)
-    list_for_broadcast = current_user.all_lists
-                                     .includes(active_cards: Card::BOARD_PAGE_INCLUDES)
-                                     .find(list.id)
-
     Turbo::StreamsChannel.broadcast_replace_to(
       list.board,
       target: helpers.dom_id(list),
       partial: "lists/list",
-      locals: { list: list_for_broadcast }
+      locals: { list: list_with_cards_preloaded(list) }
     )
+  end
+
+  def list_with_cards_preloaded(list)
+    current_user.all_lists
+                .includes(active_cards: Card::BOARD_PAGE_INCLUDES)
+                .find(list.id)
   end
 
   # A move touches two lists — or one, when the card never left its list.
