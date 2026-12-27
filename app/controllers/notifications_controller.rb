@@ -71,8 +71,11 @@ class NotificationsController < ApplicationController
 
   private
 
-  # The popover's feed: the 15 most recent, each with what its row shows
-  # (the actor's avatar, the card with its board and list, a comment's text).
+  # The popover's feed: 15 notifications, newest first, each with what its row
+  # shows (the actor's avatar, the card with its board and list, a comment's
+  # text). Unread ones get the places first: the badge counts them all and the
+  # popover hides read ones by default, so a newer read one mustn't push an
+  # unread one out.
   #
   # reject(&:orphaned?) is applied AFTER the limit, deliberately: filtering in
   # SQL isn't possible across a polymorphic association without a join per
@@ -80,7 +83,8 @@ class NotificationsController < ApplicationController
   # exist. Skipping them here means a feed of 15 can show fewer if some are
   # orphaned — acceptable, and far better than raising for the whole user.
   def feed
-    preload!(current_user.notifications.recent.limit(15).to_a).reject(&:orphaned?)
+    unread_first = current_user.notifications.order(Arel.sql("read_at IS NOT NULL")).recent.limit(15)
+    preload!(unread_first.sort_by(&:created_at).reverse).reject(&:orphaned?)
   end
 
   # notifiable is polymorphic (a Card, or a Comment on one), so the card and
