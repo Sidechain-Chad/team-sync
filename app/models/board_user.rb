@@ -6,8 +6,8 @@ class BoardUser < ApplicationRecord
   # ties them to its cards goes too: otherwise their board, list and card
   # watches, and their card memberships, keep sending them notifications, card
   # titles included. Like Trello, they come off the board's cards. Their
-  # "added you to this board" notification goes as well, as it names a board
-  # they can no longer open. Only this
+  # notifications about the board, its cards and comments go as well, as
+  # they name things they can no longer open. Only this
   # board; archived lists and cards count. Runs inside the destroy's
   # transaction. BoardUsersController#destroy and BoardsController#leave
   # re-broadcast the affected tiles (.broadcast_card_tiles).
@@ -32,6 +32,17 @@ class BoardUser < ApplicationRecord
   def board_list_ids = List.where(board_id: board_id).select(:id)
   def board_card_ids = Card.where(list_id: board_list_ids).select(:id)
 
+  # Their notifications about the board itself and its cards and comments
+  # (archived ones included): each names something they can no longer open.
+  # The number deleted.
+  def drop_notifications
+    mine = Notification.where(recipient_id: user_id)
+    about_board = mine.where(notifiable_type: "Board", notifiable_id: board_id)
+                      .or(mine.where(notifiable_type: "Card", notifiable_id: board_card_ids))
+                      .or(mine.where(notifiable_type: "Comment", notifiable_id: Comment.where(card_id: board_card_ids).select(:id)))
+    about_board.delete_all
+  end
+
   def drop_ties_to_board
     # A stray row for the board's owner (they once added their own email):
     # the owner keeps the board, so nothing of theirs on it goes.
@@ -41,7 +52,8 @@ class BoardUser < ApplicationRecord
     ListWatcher.where(user_id: user_id, list_id: board_list_ids).delete_all
     CardWatcher.where(user_id: user_id, card_id: board_card_ids).delete_all
     CardMember.where(user_id: user_id, card_id: board_card_ids).delete_all
-    deleted = Notification.where(recipient_id: user_id, notifiable_type: "Board", notifiable_id: board_id).delete_all
-    Notification.broadcast_badge_for(user) if deleted.positive?
+    if drop_notifications.positive?
+      Notification.broadcast_badge_for(user)
+    end
   end
 end

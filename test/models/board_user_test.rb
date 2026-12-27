@@ -58,6 +58,29 @@ class BoardUserTest < ActiveSupport::TestCase
     assert_not_includes archived_card.reload.members, @member
     assert_includes other_card.reload.members, @member
   end
+  # Their card notifications stayed in the bell too, naming cards (and
+  # quoting comments) on a board they can no longer open, and each led to a
+  # 404. Removal clears the ones about this board's cards and comments,
+  # archived ones included, and leaves other boards' alone.
+  test "removing a member clears their notifications about this board's cards" do
+    actor = users(:one)
+    archived_card = @archived_list.cards.create!(title: "On an archived list")
+    comment = @card.comments.create!(user: actor, content: "Hi")
+    other_card = @other_board.lists.first.cards.create!(title: "Elsewhere")
+    gone = [
+      Notification.create!(recipient: @member, actor: actor, notifiable: @card, action: "added_to_card"),
+      Notification.create!(recipient: @member, actor: actor, notifiable: archived_card, action: "moved"),
+      Notification.create!(recipient: @member, actor: actor, notifiable: comment, action: "comment")
+    ]
+    kept = Notification.create!(recipient: @member, actor: actor, notifiable: other_card, action: "added_to_card")
+    someone_elses = Notification.create!(recipient: users(:two), actor: actor, notifiable: @card, action: "added_to_card")
+
+    @membership.destroy
+
+    assert_equal [kept, someone_elses].sort_by(&:id),
+                 Notification.where(id: gone.map(&:id) + [kept.id, someone_elses.id]).order(:id).to_a
+  end
+
   # A stray membership row for the board's owner (the owner once added their
   # own email) can be removed or "left", but the owner keeps the board, so
   # nothing of theirs on it may go.
