@@ -10,14 +10,14 @@ class BoardInvitation < ApplicationRecord
   has_secure_token :token, length: 32
 
   # Limits on Share sending mail, as the subject carries a user-chosen board
-  # name: sharing again to a pending address re-sends its email only after
-  # RESEND_AFTER, and one person can invite at most HOURLY_LIMIT new
-  # addresses an hour (Board#share_with).
+  # name: sharing again to a pending address re-sends its email only
+  # RESEND_AFTER its last send (sent_at, cleared if that send failed), and
+  # one person can send at most BoardInviteSend::HOURLY_LIMIT invite emails
+  # an hour, resends included (Board#share_with).
   RESEND_AFTER = 5.minutes
-  HOURLY_LIMIT = 20
 
-  def self.over_hourly_limit?(user)
-    where(inviter: user).where(created_at: 1.hour.ago..).count >= HOURLY_LIMIT
+  def recently_sent?
+    sent_at.present? && sent_at > RESEND_AFTER.ago
   end
 
   normalizes :email, with: ->(email) { email.strip.downcase }
@@ -25,14 +25,30 @@ class BoardInvitation < ApplicationRecord
   # Board#share_with, which looks the invite up first).
   validates :email, presence: true, format: { with: URI::MailTo::EMAIL_REGEXP }
 
-  # Emails the invite. False (and logged) when it couldn't be sent, most
-  # likely because production has no SMTP settings yet: the invite stays,
-  # and the owner is told so they can send the board's invite link instead.
-  def deliver
+  # Claims this send: sets sent_at in one UPDATE that only matches while the
+  # resend wait is over, so of two requests at once (a double-clicked Share)
+  # only one goes on to email. False when another request has it.
+  def claim_send
+    now = Time.current
+    claimed = self.class.where(id: id)
+                        .where("sent_at IS NULL OR sent_at <= ?", now - RESEND_AFTER)
+                        .update_all(sent_at: now)
+    self.sent_at = now if claimed == 1
+    claimed == 1
+  end
+
+  # Emails the invite (after #claim_send), counted against `sender`'s hourly
+  # limit. False (and logged) when it couldn't be sent, most likely because
+  # production has no SMTP settings yet: the claim is released so it can be
+  # sent again at once, the invite stays, and the owner is told so they can
+  # send the board's invite link instead.
+  def deliver(sender)
+    BoardInviteSend.record(sender)
     BoardInvitationMailer.invite(self).deliver_now
     true
   rescue StandardError => e
     Rails.logger.error("Board invite email to #{email} failed: #{e.class}: #{e.message}")
+    update_columns(sent_at: nil)
     false
   end
 

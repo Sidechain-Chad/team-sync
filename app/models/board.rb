@@ -196,7 +196,7 @@ class Board < ApplicationRecord
   # What sharing the board with one address did (#share_with). status is one
   # of :added, :already_member, :owner, :invited, :reinvited, :recently_sent
   # (a resend inside BoardInvitation::RESEND_AFTER, not emailed),
-  # :rate_limited (over BoardInvitation::HOURLY_LIMIT, not invited) or
+  # :rate_limited (over BoardInviteSend::HOURLY_LIMIT, not emailed) or
   # :invalid;
   # emailed is false when an invite's email couldn't be sent; name is the
   # added member's display name.
@@ -222,25 +222,29 @@ class Board < ApplicationRecord
       ShareResult.new(status: :added, email: email, name: user.display_name)
     else
       invitation = invitations.find_or_initialize_by(email: email)
-      if invitation.persisted? && invitation.updated_at > BoardInvitation::RESEND_AFTER.ago
-        return ShareResult.new(status: :recently_sent, email: email)
-      end
+      return ShareResult.new(status: :recently_sent, email: email) if invitation.recently_sent?
       if invitation.new_record?
-        return ShareResult.new(status: :rate_limited, email: email, emailed: false) if BoardInvitation.over_hourly_limit?(by)
-
         invitation.inviter = by
+        return ShareResult.new(status: :invalid, email: email, emailed: false) unless invitation.valid?
+      end
+      return ShareResult.new(status: :rate_limited, email: email, emailed: false) if BoardInviteSend.limit_reached?(by)
+
+      if invitation.new_record?
         begin
-          return ShareResult.new(status: :invalid, email: email, emailed: false) unless invitation.save
+          invitation.save!
         rescue ActiveRecord::RecordNotUnique
-          # A double-submitted Share: the other request saved (and emailed) it.
-          return ShareResult.new(status: :reinvited, email: email)
+          # A double-submitted Share: the other request saved it and is
+          # sending its email.
+          return ShareResult.new(status: :recently_sent, email: email)
         end
       end
 
       status = invitation.previously_new_record? ? :invited : :reinvited
       log_activity(by, "invited_member") if status == :invited
-      emailed = invitation.deliver
-      invitation.touch if emailed && status == :reinvited # restarts the resend wait
+      # Another request (a double-click) is sending it right now.
+      return ShareResult.new(status: :recently_sent, email: email) unless invitation.claim_send
+
+      emailed = invitation.deliver(by)
       ShareResult.new(status: status, email: email, emailed: emailed)
     end
   end

@@ -334,9 +334,7 @@ class BoardInvitationsTest < ActionDispatch::IntegrationTest
   end
 
   test "one person can send only so many new invites an hour" do
-    BoardInvitation::HOURLY_LIMIT.times do |i|
-      @board.invitations.create!(email: "batch#{i}@example.com", inviter: @owner)
-    end
+    BoardInviteSend::HOURLY_LIMIT.times { |i| invite "batch#{i}@example.com" }
 
     assert_no_emails { invite "one-too-many@example.com" }
     assert_not @board.invitations.exists?(email: "one-too-many@example.com")
@@ -345,6 +343,100 @@ class BoardInvitationsTest < ActionDispatch::IntegrationTest
     travel 61.minutes do
       assert_emails(1) { invite "one-too-many@example.com" }
     end
+  end
+
+  # The limit counted the invites that still existed, so cancelling them gave
+  # the allowance back, and resends weren't counted at all: twenty pending
+  # addresses could be re-sent every few minutes, hundreds of emails an hour.
+  # It counts emails sent now, resends included, whatever happens to the
+  # invites afterwards.
+
+  test "cancelling invites doesn't give back the hourly allowance" do
+    BoardInviteSend::HOURLY_LIMIT.times { |i| invite "batch#{i}@example.com" }
+    @board.invitations.each { |invitation| delete board_board_invitation_url(@board, invitation) }
+
+    assert_no_emails { invite "one-too-many@example.com" }
+    assert_match "too many invites", flash[:alert]
+  end
+
+  test "resending an invite counts toward the hourly limit" do
+    half = BoardInviteSend::HOURLY_LIMIT / 2
+    half.times { |i| invite "batch#{i}@example.com" }
+    travel BoardInvitation::RESEND_AFTER + 1.minute
+    half.times { |i| invite "batch#{i}@example.com" }
+    travel BoardInvitation::RESEND_AFTER + 1.minute # still inside the hour
+
+    assert_no_emails { invite "batch0@example.com" }
+    assert_match "too many invites", flash[:alert]
+    assert_no_emails { invite "one-too-many@example.com" }
+    assert_match "too many invites", flash[:alert]
+  end
+
+  # The resend wait started when the invite was saved, so if its email
+  # failed, sharing again said "An invite was just sent" and wouldn't retry.
+
+  test "an invite whose email failed can be sent again straight away" do
+    failing = ->(*) { raise Net::SMTPAuthenticationError.new("no SMTP") }
+    BoardInvitationMailer.stub(:invite, failing) { invite "newperson@example.com" }
+
+    assert_emails(1) { invite "newperson@example.com" }
+    assert_equal "Invite sent again to newperson@example.com.", flash[:notice]
+  end
+
+  # The wait starts once the email is out, so a double-clicked Share used to
+  # find the saved invite still unsent mid-send and email it a second time.
+  # The send is claimed before mailing now.
+  test "a second Share while the invite's email is still sending doesn't email again" do
+    original = BoardInvitationMailer.method(:invite)
+    calls = 0
+    second = nil
+    sending = lambda do |invitation|
+      calls += 1
+      second = @board.share_with("newperson@example.com", by: @owner) if calls == 1
+      original.call(invitation)
+    end
+
+    assert_emails 1 do
+      BoardInvitationMailer.stub(:invite, sending) { invite "newperson@example.com" }
+    end
+    assert_equal :recently_sent, second.status
+    assert_equal "Invite sent to newperson@example.com.", flash[:notice]
+  end
+
+  # --- removing a member ---
+
+  # Their "added you to this board" notification stayed in the bell, naming
+  # the board and leading to a 404.
+  test "removing a member clears their added-to-board notification" do
+    friend = User.create!(email: "friend@example.com", password: "password")
+    invite friend.email
+    other_board_note = Notification.create!(recipient: friend, actor: users(:two), notifiable: boards(:two), action: "added_to_board")
+
+    delete board_board_user_url(@board, @board.board_users.find_by!(user: friend))
+
+    assert_equal [other_board_note], friend.notifications.reload.to_a
+  end
+
+  # Like Trello, the invite link still lets them back in: say so, and how to
+  # stop it, when the board has one.
+  test "removing a member says the invite link still lets them back in" do
+    friend = User.create!(email: "friend@example.com", password: "password")
+    @board.add_member(friend)
+    @board.regenerate_invite_link!
+
+    delete board_board_user_url(@board, @board.board_users.find_by!(user: friend))
+
+    assert_equal "Member removed. They can still join with the board's invite link: " \
+                 "delete or replace the link in Share to stop that.", flash[:notice]
+  end
+
+  test "with no invite link, removing a member just says so" do
+    friend = User.create!(email: "friend@example.com", password: "password")
+    @board.add_member(friend)
+
+    delete board_board_user_url(@board, @board.board_users.find_by!(user: friend))
+
+    assert_equal "Member removed.", flash[:notice]
   end
 
   # --- the Share dialog ---

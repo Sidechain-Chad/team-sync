@@ -20,7 +20,10 @@ class BoardUsersController < ApplicationController
     # tiles for everyone viewing the board.
     BoardUser.broadcast_card_tiles(@board, card_ids)
 
-    redirect_to return_path, notice: "Member removed."
+    # Like Trello, the invite link still lets them back in: say how to stop it.
+    notice = "Member removed."
+    notice += " They can still join with the board's invite link: delete or replace the link in Share to stop that." if @board.invite_token
+    redirect_to return_path, notice: notice
   end
 
   private

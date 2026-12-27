@@ -5,7 +5,9 @@ class BoardUser < ApplicationRecord
   # Someone who leaves a board (or is removed) loses access to it, so what
   # ties them to its cards goes too: otherwise their board, list and card
   # watches, and their card memberships, keep sending them notifications, card
-  # titles included. Like Trello, they come off the board's cards. Only this
+  # titles included. Like Trello, they come off the board's cards. Their
+  # "added you to this board" notification goes as well, as it names a board
+  # they can no longer open. Only this
   # board; archived lists and cards count. Runs inside the destroy's
   # transaction. BoardUsersController#destroy and BoardsController#leave
   # re-broadcast the affected tiles (.broadcast_card_tiles).
@@ -39,5 +41,7 @@ class BoardUser < ApplicationRecord
     ListWatcher.where(user_id: user_id, list_id: board_list_ids).delete_all
     CardWatcher.where(user_id: user_id, card_id: board_card_ids).delete_all
     CardMember.where(user_id: user_id, card_id: board_card_ids).delete_all
+    deleted = Notification.where(recipient_id: user_id, notifiable_type: "Board", notifiable_id: board_id).delete_all
+    Notification.broadcast_badge_for(user) if deleted.positive?
   end
 end

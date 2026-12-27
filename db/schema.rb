@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_27_085905) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_27_110000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -76,10 +76,17 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_27_085905) do
     t.string "token", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "sent_at"
     t.index ["board_id", "email"], name: "index_board_invitations_on_board_id_and_email", unique: true
     t.index ["board_id"], name: "index_board_invitations_on_board_id"
     t.index ["inviter_id"], name: "index_board_invitations_on_inviter_id"
     t.index ["token"], name: "index_board_invitations_on_token", unique: true
+  end
+
+  create_table "board_invite_sends", force: :cascade do |t|
+    t.bigint "sender_id", null: false
+    t.datetime "created_at", null: false
+    t.index ["sender_id", "created_at"], name: "index_board_invite_sends_on_sender_id_and_created_at"
   end
 
   create_table "board_users", force: :cascade do |t|
@@ -424,6 +431,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_27_085905) do
   add_foreign_key "board_favorites", "users"
   add_foreign_key "board_invitations", "boards"
   add_foreign_key "board_invitations", "users", column: "inviter_id"
+  add_foreign_key "board_invite_sends", "users", column: "sender_id"
   add_foreign_key "board_users", "boards"
   add_foreign_key "board_users", "users"
   add_foreign_key "board_watchers", "boards"

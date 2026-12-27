@@ -15,8 +15,8 @@ To add a logo or invite people, open the board's menu (`⋯`) and choose **Edit 
 Click **Share** in the board's header. Only the board's owner can invite people or remove them.
 
 - **Someone with a TeamSync account:** type their email address and click **Share**. They're added straight away and get a notification.
-- **Someone new:** type their email address the same way. TeamSync emails them an invite, and they show under **Board members** as **Invited** until they join. The link in the email takes them to sign up (or sign in) and onto the board. To withdraw an invite, click **Cancel** beside it. Sharing to the same address again sends the email again, once a few minutes have passed since the last one. To limit unwanted mail, one person can invite up to 20 new addresses an hour.
-- **An invite link:** under **Anyone with the link can join as a member**, click **Create link**, then **Copy link** and send it however you like. Anyone signed in who opens it joins the board. **Delete link** turns it off, and creating a new link retires the old one.
+- **Someone new:** type their email address the same way. TeamSync emails them an invite, and they show under **Board members** as **Invited** until they join. The link in the email takes them to sign up (or sign in) and onto the board. To withdraw an invite, click **Cancel** beside it. Sharing to the same address again sends the email again, once a few minutes have passed since the last one. To limit unwanted mail, one person can send up to 20 invite emails an hour, resends included.
+- **An invite link:** under **Anyone with the link can join as a member**, click **Create link**, then **Copy link** and send it however you like. Anyone signed in who opens it joins the board. **Delete link** turns it off, and creating a new link retires the old one. Someone you remove from the board can still rejoin with a link they kept, so delete or replace it if that matters.
 
 The board's **Activity** shows "invited an unconfirmed member to this board" for an email invite, and "joined this board" when someone joins.
 
