@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { createKeyFor } from "create_key"
 
 // Bottom-of-list "Add a card" composer, held to Trello's behaviour:
 //
@@ -20,7 +21,7 @@ import { Controller } from "@hotwired/stimulus"
 // turbo:submit-end, which covers the failure path too (on success this
 // instance is replaced anyway).
 export default class extends Controller {
-  static targets = ["form", "input", "closed", "open"]
+  static targets = ["form", "input", "closed", "open", "createKey"]
 
   connect() {
     this.submitting = false
@@ -55,6 +56,7 @@ export default class extends Controller {
     }
 
     this.submitting = true
+    this.createKeyTarget.value = createKeyFor(this.element, this.inputTarget.value.trim())
   }
 
   submitted() {

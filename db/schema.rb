@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_27_110000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_28_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -190,7 +190,9 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_27_110000) do
     t.integer "due_reminder_minutes"
     t.integer "links_count", default: 0, null: false
     t.boolean "template", default: false, null: false
+    t.string "create_key"
     t.index ["assignee_id"], name: "index_cards_on_assignee_id"
+    t.index ["create_key"], name: "index_cards_on_create_key", unique: true
     t.index ["description"], name: "index_cards_on_description_trgm", opclass: :gin_trgm_ops, using: :gin
     t.index ["due_date"], name: "index_cards_on_due_date_pending_reminder", where: "((due_reminder_sent_at IS NULL) AND (completed = false) AND (archived_at IS NULL))"
     t.index ["latitude", "longitude"], name: "index_cards_on_coordinates", where: "((latitude IS NOT NULL) AND (longitude IS NOT NULL))"

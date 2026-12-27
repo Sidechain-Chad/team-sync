@@ -15,6 +15,8 @@
                         action: "submit->card-composer#guard turbo:submit-end->card-composer#submitted" }) do |f| %>
     <%# Set by Shift+Enter: create the card, then open it (trello.com/shortcuts). %>
     <%= hidden_field_tag :open, "", data: { card_composer_target: "open" } %>
+    <%# So the same card sent twice is added once (create_key.js). %>
+    <%= hidden_field_tag :create_key, "", id: nil, data: { card_composer_target: "createKey" } %>
 
     <%= f.text_area :title,
         rows: 2,

@@ -23,6 +23,12 @@
     Same lesson as cards/show.html.erb re-declaring turbo_frame_tag "modal" — a
     replace whose target is a frame has to put the frame back. Here there is
     nothing to put back, because nothing is removed. %>
+<%# Sent again because the first answer was lost, and perhaps the broadcast too:
+    show the list, and the one the card is in if it was moved since. Replaces, so
+    it can't appear twice. %>
+<% @lists_to_show&.each do |list| %>
+  <%= turbo_stream.replace list, partial: "lists/list", locals: { list: list } %>
+<% end %>
 <% if params[:open].present? %>
   <%# Shift+Enter: close the composer and open the new card (Trello). %>
   <%= turbo_stream.update "list_#{@list.id}_new_card" do %>
