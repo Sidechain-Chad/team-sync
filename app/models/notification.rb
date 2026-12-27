@@ -29,11 +29,36 @@ class Notification < ApplicationRecord
   scope :recent, -> { order(created_at: :desc) }
 
   # Single delivery seam. Trello never notifies you about your own actions,
-  # so a self-notification (recipient == actor) is a no-op.
+  # so a self-notification (recipient == actor) is a no-op. Nor is anyone
+  # notified about a board they can't open (see .on_board?).
   def self.deliver(recipient:, actor:, notifiable:, action:)
     return if recipient.nil? || recipient == actor
     return unless recipient.notifies?(action)
-    create!(recipient: recipient, actor: actor, notifiable: notifiable, action: action)
+
+    transaction do
+      next unless on_board?(recipient, notifiable)
+
+      create!(recipient: recipient, actor: actor, notifiable: notifiable, action: action)
+    end
+  end
+
+  # True when `user` owns or is a member of the board `notifiable` is on. A
+  # member's row is locked (FOR SHARE) until this delivery commits, so a
+  # removal at the same moment waits for it, and its clear-out
+  # (BoardUser#drop_ties_to_board) then deletes the new notification too. A
+  # removal that got there first leaves no row, and nothing is sent.
+  # The board is read through the notifiable's associations (preloaded by
+  # DueSoonScanJob), so only the membership check is a query per recipient.
+  def self.on_board?(user, notifiable)
+    board =
+      case notifiable
+      when Board   then notifiable
+      when Card    then notifiable.list.board
+      when Comment then notifiable.card.list.board
+      end
+    return true if board.user_id == user.id
+
+    BoardUser.where(board_id: board.id, user_id: user.id).lock("FOR SHARE").exists?
   end
 
   after_create_commit { self.class.broadcast_badge_for(recipient) }

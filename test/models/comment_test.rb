@@ -18,6 +18,7 @@ class CommentTest < ActiveSupport::TestCase
     card = cards(:one)
     commenter = users(:one)
     other_member = users(:two)
+    card.list.board.board_users.create!(user: other_member) # only board members are notified
     card.members << commenter unless card.members.include?(commenter)
     card.members << other_member
 
@@ -96,6 +97,7 @@ class CommentTest < ActiveSupport::TestCase
     bob = User.create!(email: "bob@example.com", password: "password", name: "Bob")
     other_member = users(:two)
     card.list.board.board_users.create!(user: bob)
+    card.list.board.board_users.create!(user: other_member)
     card.members << bob
     card.members << other_member
 

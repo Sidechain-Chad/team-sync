@@ -26,8 +26,7 @@ class PlannerController < ApplicationController
     end
 
     # Calendar grid: start on Sunday of the week containing the 1st, end on
-    # Saturday of the week containing the last day. Always renders 6 rows max,
-    # 7 cells each = 42 cells, covering any month layout.
+    # Saturday of the week containing the last day: 4 to 6 weeks of 7 days.
     grid_start = @first_of_month.beginning_of_week(:sunday)
     grid_end   = @first_of_month.end_of_month.end_of_week(:sunday)
     @days      = (grid_start..grid_end).to_a
