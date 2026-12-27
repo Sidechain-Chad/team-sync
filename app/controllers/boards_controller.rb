@@ -468,11 +468,13 @@ class BoardsController < ApplicationController
     sent    = invited.select(&:emailed).map(&:email)
     unsent  = invited.reject(&:emailed).map(&:email)
     invalid = shared.select { |result| result.status == :invalid }.map(&:email)
+    limited = shared.select { |result| result.status == :rate_limited }.map(&:email)
 
     notice = ["Board created successfully!"]
     notice << "Invite#{"s" if sent.size > 1} sent to #{sent.join(", ")}." if sent.any?
     notice << "Couldn't email the invite#{"s" if unsent.size > 1} to #{unsent.join(", ")}; send the board's invite link instead." if unsent.any?
     notice << "Not an email address: #{invalid.join(", ")}." if invalid.any?
+    notice << "Too many invites in the last hour to invite #{limited.join(", ")}; try again later." if limited.any?
     notice.join(" ")
   end
 end

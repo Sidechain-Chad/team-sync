@@ -35,6 +35,8 @@ class BoardUsersController < ApplicationController
     when :already_member then [:notice, "#{email} is already on this board."]
     when :invited        then result.emailed ? [:notice, "Invite sent to #{email}."] : [:alert, unsent]
     when :reinvited      then result.emailed ? [:notice, "Invite sent again to #{email}."] : [:alert, unsent]
+    when :recently_sent  then [:notice, "An invite was just sent to #{email}. You can send it again in a few minutes."]
+    when :rate_limited   then [:alert, "You've sent too many invites in the last hour. Try again later, or send the board's invite link."]
     else                      [:alert, "That doesn't look like an email address."]
     end
   end

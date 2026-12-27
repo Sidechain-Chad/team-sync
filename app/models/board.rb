@@ -194,7 +194,10 @@ class Board < ApplicationRecord
   end
 
   # What sharing the board with one address did (#share_with). status is one
-  # of :added, :already_member, :owner, :invited, :reinvited or :invalid;
+  # of :added, :already_member, :owner, :invited, :reinvited, :recently_sent
+  # (a resend inside BoardInvitation::RESEND_AFTER, not emailed),
+  # :rate_limited (over BoardInvitation::HOURLY_LIMIT, not invited) or
+  # :invalid;
   # emailed is false when an invite's email couldn't be sent; name is the
   # added member's display name.
   ShareResult = Data.define(:status, :email, :emailed, :name) do
@@ -212,15 +215,19 @@ class Board < ApplicationRecord
     if user && user == self.user
       ShareResult.new(status: :owner, email: email)
     elsif user
-      membership = board_users.find_or_create_by(user: user)
-      return ShareResult.new(status: :already_member, email: email) unless membership.previously_new_record?
+      return ShareResult.new(status: :already_member, email: email) unless add_member(user)
 
       log_activity(by, "added_member", user.display_name)
       Notification.deliver(recipient: user, actor: by, notifiable: self, action: "added_to_board")
       ShareResult.new(status: :added, email: email, name: user.display_name)
     else
       invitation = invitations.find_or_initialize_by(email: email)
+      if invitation.persisted? && invitation.updated_at > BoardInvitation::RESEND_AFTER.ago
+        return ShareResult.new(status: :recently_sent, email: email)
+      end
       if invitation.new_record?
+        return ShareResult.new(status: :rate_limited, email: email, emailed: false) if BoardInvitation.over_hourly_limit?(by)
+
         invitation.inviter = by
         begin
           return ShareResult.new(status: :invalid, email: email, emailed: false) unless invitation.save
@@ -232,7 +239,9 @@ class Board < ApplicationRecord
 
       status = invitation.previously_new_record? ? :invited : :reinvited
       log_activity(by, "invited_member") if status == :invited
-      ShareResult.new(status: status, email: email, emailed: invitation.deliver)
+      emailed = invitation.deliver
+      invitation.touch if emailed && status == :reinvited # restarts the resend wait
+      ShareResult.new(status: status, email: email, emailed: emailed)
     end
   end
 
@@ -249,12 +258,32 @@ class Board < ApplicationRecord
   # True when they joined just now.
   def join(user)
     return false if user == self.user
-
-    membership = board_users.find_or_create_by!(user: user)
-    return false unless membership.previously_new_record?
+    return false unless add_member(user)
 
     log_activity(user, "joined_board")
     true
+  end
+
+  # Makes `user` a member: true when they weren't one already. One row per
+  # person (a unique index): two requests at once (a double-clicked invite
+  # link) can both find none, and the one whose insert loses finds the
+  # winner's row instead. The insert has its own savepoint so that loss
+  # doesn't abort a surrounding transaction (BoardInvitation#accept!).
+  # Either way any invite pending for their address is done with.
+  def add_member(user)
+    added =
+      if board_users.exists?(user: user)
+        false
+      else
+        begin
+          transaction(requires_new: true) { board_users.create!(user: user) }
+          true
+        rescue ActiveRecord::RecordNotUnique
+          false
+        end
+      end
+    invitations.where(email: user.email.downcase).delete_all
+    added
   end
 
   # Trello's "Anyone with the link can join as a member". A new token

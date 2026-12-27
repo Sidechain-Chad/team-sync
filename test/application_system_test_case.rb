@@ -2,6 +2,7 @@ require "test_helper"
 require "warden/test/helpers"
 require_relative "support/click_diagnostics"
 require_relative "support/verified_interaction"
+require_relative "support/server_request_log"
 require_relative "support/chrome_storage_reset_shim"
 
 # System tests run a real headless Chrome against a real Puma. Read this before
@@ -213,6 +214,10 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
 
     loop do
       attempt += 1
+      # Where the click goes, for a failed attempt's report: the element the
+      # browser's click event actually reached, and what the server received.
+      watch_clicks
+      started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       yield
 
       if poll_for(poll, &effect)
@@ -232,6 +237,8 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
       end
 
       state = capture_interaction_readiness
+      state["clicks"] = clicks_seen
+      state["requests"] = ServerRequestLog.since(started_at)
       retry_states << state
       puts "  [verified_interaction retry #{attempt}] #{test_name} : #{label} — #{readiness_summary(state)}"
 
@@ -258,6 +265,44 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     end
   end
 
+  # Records the pointer and click events of each attempt, on window in the
+  # capture phase, so before any document-level listener (SortableJS's
+  # "ignore the next click after a drag" one calls stopImmediatePropagation
+  # there) can hide them. Each entry: event type, target, the control around
+  # it, coordinates; for a click also whether it was cancelled and whether it
+  # went on to reach document.
+  def watch_clicks
+    page.execute_script(<<~JS)
+      window.__clicksSeen = [];
+      if (!window.__clickWatcher) {
+        window.__clickWatcher = true;
+        const describe = (el) => el && el.tagName && (el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") +
+          (el.getAttribute("aria-label") ? "[" + el.getAttribute("aria-label") + "]" : "") +
+          (el.getAttribute("href") ? "(" + el.getAttribute("href") + ")" : ""));
+        ["pointerdown", "mousedown", "mouseup", "click"].forEach((type) => {
+          window.addEventListener(type, (event) => {
+            const control = event.target.closest && event.target.closest("a, button, input, select, textarea, [role=button]");
+            const entry = { type, target: describe(event.target), control: describe(control), x: event.clientX, y: event.clientY };
+            (window.__clicksSeen ||= []).push(entry);
+            if (type === "click") {
+              entry.reachedDocument = false;
+              document.addEventListener("click", () => { entry.reachedDocument = true }, { capture: true, once: true });
+              setTimeout(() => { entry.cancelled = event.defaultPrevented }, 0);
+            }
+          }, true);
+        });
+      }
+    JS
+  rescue StandardError
+    nil
+  end
+
+  def clicks_seen
+    page.evaluate_script("window.__clicksSeen || null")
+  rescue StandardError => e
+    "unreadable: #{e.class}"
+  end
+
   def capture_interaction_readiness
     page.evaluate_script(VerifiedInteraction::READINESS_JS)
   rescue StandardError => e
@@ -267,7 +312,9 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   def readiness_summary(state)
     "Turbo started=#{state["turboStarted"].inspect}, " \
     "Stimulus controllers=#{state["stimulusControllerCount"].inspect}/#{VerifiedInteraction::EXPECTED_STIMULUS_CONTROLLERS}, " \
-    "#{state["msSinceLastTurboLoad"]&.round}ms since last turbo:load"
+    "#{state["msSinceLastTurboLoad"]&.round}ms since last turbo:load" \
+    "#{"; clicks seen: #{state["clicks"].inspect}" if state.key?("clicks")}" \
+    "#{"; server requests: #{state["requests"].inspect}" if state.key?("requests")}"
   end
 
   public

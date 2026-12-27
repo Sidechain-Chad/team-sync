@@ -42,6 +42,7 @@ class BoardInvitationsTest < ActionDispatch::IntegrationTest
 
   test "an email is invited once, whatever its case, and sharing again resends it" do
     invite "  NewPerson@Example.com "
+    travel BoardInvitation::RESEND_AFTER + 1.minute # past the resend wait (see below)
     assert_emails 1 do
       invite "newperson@example.com"
     end
@@ -253,6 +254,97 @@ class BoardInvitationsTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to board_url(@board)
     assert_not @board.board_users.exists?(user: @owner)
+  end
+
+  # --- an invite goes once they're in ---
+  #
+  # However someone ends up on the board (the invite link, or an account they
+  # made themselves and were then added with), their pending invite is done:
+  # it mustn't stay in Share as Invited beside them as a member.
+
+  test "joining with the invite link clears that person's pending invite" do
+    @board.invitations.create!(email: "newperson@example.com", inviter: @owner)
+    @board.regenerate_invite_link!
+    sign_in User.create!(email: "NewPerson@example.com", password: "password")
+
+    get join_board_url(@board.invite_token)
+
+    assert_empty BoardInvitation.where(board: @board)
+  end
+
+  test "adding someone who signed up on their own clears their pending invite" do
+    @board.invitations.create!(email: "newperson@example.com", inviter: @owner)
+    User.create!(email: "newperson@example.com", password: "password")
+
+    invite "newperson@example.com"
+
+    assert @board.members.exists?(email: "newperson@example.com")
+    assert_empty BoardInvitation.where(board: @board)
+  end
+
+  # --- one membership per person ---
+  #
+  # A double-clicked invite link sends two joins at once. Both found no
+  # membership and both inserted one, so removing the person in Share deleted
+  # one row and left them on the board through the other. board_users now has
+  # a unique index, and a join that loses the race counts as already joined.
+
+  test "a double-clicked invite link makes one membership and one event" do
+    # A fixture user, so the racing connection can see it. The emailed invite,
+    # not the board's invite link: setting the link updates the board row,
+    # whose lock would block the racing insert's foreign-key check.
+    joiner = users(:two)
+    invitation = @board.invitations.create!(email: joiner.email, inviter: @owner)
+    sign_in joiner
+
+    race_insert("board_users", { board_id: @board.id, user_id: joiner.id }) do
+      get accept_invitation_url(invitation.token)
+    end
+
+    assert_redirected_to board_url(@board)
+    assert_equal 1, BoardUser.where(board: @board, user: joiner).count
+    assert_empty @board.board_activities.where(action: "joined_board", user: joiner)
+  end
+
+  test "the database refuses a second membership for the same person" do
+    friend = User.create!(email: "friend@example.com", password: "password")
+    @board.board_users.create!(user: friend)
+
+    assert_raises(ActiveRecord::RecordNotUnique) do
+      BoardUser.insert_all!([{ board_id: @board.id, user_id: friend.id, created_at: Time.current, updated_at: Time.current }])
+    end
+  end
+
+  # --- invites can't be used to flood an inbox ---
+  #
+  # Each Share to a pending address used to email it again, with no limit,
+  # and the subject carries the board's (user-chosen) name: a ready-made way
+  # to send anyone repeated mail from the app's address. Resends now wait a
+  # few minutes, and one person can send only so many new invites an hour.
+
+  test "sharing again to a pending invite within a few minutes doesn't email again" do
+    invite "newperson@example.com"
+
+    assert_no_emails { invite "newperson@example.com" }
+    assert_equal "An invite was just sent to newperson@example.com. You can send it again in a few minutes.", flash[:notice]
+
+    travel BoardInvitation::RESEND_AFTER + 1.minute do
+      assert_emails(1) { invite "newperson@example.com" }
+    end
+  end
+
+  test "one person can send only so many new invites an hour" do
+    BoardInvitation::HOURLY_LIMIT.times do |i|
+      @board.invitations.create!(email: "batch#{i}@example.com", inviter: @owner)
+    end
+
+    assert_no_emails { invite "one-too-many@example.com" }
+    assert_not @board.invitations.exists?(email: "one-too-many@example.com")
+    assert_match "too many invites", flash[:alert]
+
+    travel 61.minutes do
+      assert_emails(1) { invite "one-too-many@example.com" }
+    end
   end
 
   # --- the Share dialog ---

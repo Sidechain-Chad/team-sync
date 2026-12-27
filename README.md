@@ -172,17 +172,36 @@ the test database. Tests never send email. Messages are captured in
 `test/mailers/` renders every email the app sends, which is what catches a
 missing mail host before production does.
 
-**Known issue:** the system suite has an intermittent flake where a driven
-interaction, such as a click or a form submit, produces no effect. There's no
-error and no request. It isn't tied to one test, and it has historically
-affected roughly 1 in 5 to 1 in 2 full-suite runs.
+**Known issue:** a system test occasionally fails because a click had no
+effect: no error, no request. It used to hit roughly 1 in 5 to 1 in 2 full
+runs. In late December 2026 it hit 2 of 25 full runs, and none of 25 targeted
+runs under heavy CPU load. The cause is still unknown, but the second catch
+narrowed it: no click event reached the page's `document` at all, and the app
+server received nothing. So the app's own handlers never saw the click.
+Either the browser never delivered it, or SortableJS swallowed it. SortableJS
+listens on `document` to drop "the next click" after a drag, using
+`stopImmediatePropagation`.
 
-Three hypotheses have been tested and ruled out. The root cause is still unknown;
-the surviving lead points at Turbo or Stimulus not having finished initialising.
-The investigation and the retry-and-measure primitive built around it are
-documented in `test/support/verified_interaction.rb`, with the diagnostic harness
-in `test/support/click_diagnostics.rb`. If a system test fails as though nothing
-happened, re-run it before assuming you broke something.
+Two other causes are ruled out:
+
+- **A session leaking between tests.** That was a separate failure ("Unable to
+  find field Email"), fixed on 2026-12-26.
+- **Turbo or Stimulus still starting.** Retried clicks also failed with both
+  fully running.
+
+The clicks known to be affected go through `verified_interaction`
+(`test/support/verified_interaction.rb`). It retries the click and, for each
+failed attempt, prints:
+
+- every pointer, mouse and click event the window received, with its target,
+  position, whether it was cancelled, and whether the click reached
+  `document`. A click that reached the window but not the document was
+  swallowed; no events at all means the browser never delivered it;
+- the requests the app server received during that attempt
+  (`test/support/server_request_log.rb`).
+
+If a system test fails as though nothing happened, rerun it, and keep the
+`[verified_interaction retry …]` lines from the output.
 
 ## Deployment
 

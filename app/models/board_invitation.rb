@@ -9,6 +9,17 @@ class BoardInvitation < ApplicationRecord
 
   has_secure_token :token, length: 32
 
+  # Limits on Share sending mail, as the subject carries a user-chosen board
+  # name: sharing again to a pending address re-sends its email only after
+  # RESEND_AFTER, and one person can invite at most HOURLY_LIMIT new
+  # addresses an hour (Board#share_with).
+  RESEND_AFTER = 5.minutes
+  HOURLY_LIMIT = 20
+
+  def self.over_hourly_limit?(user)
+    where(inviter: user).where(created_at: 1.hour.ago..).count >= HOURLY_LIMIT
+  end
+
   normalizes :email, with: ->(email) { email.strip.downcase }
   # One invite per address per board: the unique index enforces it (see
   # Board#share_with, which looks the invite up first).
