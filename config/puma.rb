@@ -42,3 +42,12 @@ pidfile ENV.fetch("PIDFILE") { "tmp/pids/server.pid" }
 
 # Allow puma to be restarted by `bin/rails restart` command.
 plugin :tmp_restart
+
+# Run Solid Queue (background jobs and the recurring schedule) inside this web
+# process instead of a separate worker service, which Render only sells on a
+# paid plan. Set in render.yaml. :async runs it in threads; the default, :fork,
+# starts extra copies of the app that don't fit in the free plan's 512 MB.
+if ENV["SOLID_QUEUE_IN_PUMA"] == "true"
+  plugin :solid_queue
+  solid_queue_mode :async
+end

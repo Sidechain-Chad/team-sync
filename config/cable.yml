@@ -4,9 +4,13 @@ development:
 test:
   adapter: test
 
-# Use the postgresql adapter so Action Cable can broadcast without a separate
-# Redis instance. This uses Postgres LISTEN/NOTIFY and works on a single web
-# dyno — fine for a small team. If you ever need to scale to multiple web
-# instances, swap this back to redis and provision Render Key Value.
+# Live updates are passed around inside the web process, which works because
+# production runs as exactly one (WEB_CONCURRENCY=0 in render.yaml, with the job
+# queue in the same process). With a second process or instance, or a separate
+# worker, people on different ones would silently stop seeing each other's
+# changes: switch to solid_cable or Redis first.
+#
+# Not `postgresql`: it sends each update through NOTIFY, which refuses 8000
+# bytes or more, and one rendered list is several times that.
 production:
-  adapter: postgresql
+  adapter: async

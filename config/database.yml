@@ -2,7 +2,9 @@
 default: &default
   adapter: postgresql
   encoding: unicode
-  pool: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
+  # DB_POOL is set in render.yaml, where the job queue shares the web process
+  # and its threads need connections too.
+  pool: <%= ENV.fetch("DB_POOL") { ENV.fetch("RAILS_MAX_THREADS") { 5 } } %>
 
 development:
   <<: *default
@@ -12,8 +14,8 @@ test:
   <<: *default
   database: team_sync_test
 
-# In production, Render sets DATABASE_URL automatically from the linked
-# Postgres database (see render.yaml). Rails picks it up and merges it on
+# In production, DATABASE_URL is set by hand in the Render dashboard (see
+# docs/deploy.md). Rails picks it up and merges it on
 # top of these defaults — no hardcoded credentials needed.
 production:
   <<: *default

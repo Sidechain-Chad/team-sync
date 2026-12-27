@@ -2,34 +2,10 @@
 # used to be defined here too — see the commented-out `databases:` block below
 # for why that changed and what it means for the Render dashboard.
 #
-# ---- Action Cable / live updates depend on Postgres LISTEN/NOTIFY ---------
-# Production uses `adapter: postgresql` for Action Cable (see config/cable.yml
-# — unchanged, not this file's concern). That adapter is built on Postgres's
-# LISTEN/NOTIFY, which needs a real, non-pooled backend connection to hold
-# open. Some managed/serverless Postgres providers (notably connection
-# poolers like PgBouncer in transaction-pooling mode, which several free
-# tiers default to) do NOT support LISTEN/NOTIFY over the pooled connection
-# string they hand you.
-#
-# If LISTEN/NOTIFY isn't available: EVERYTHING ELSE WORKS. Pages render,
-# forms submit, boards load — but nothing broadcasts. No live badge updates,
-# no card tiles appearing for other viewers, no board sync between two open
-# tabs. There is NO ERROR anywhere — this fails silently, exactly like the
-# health check gap this deploy fixes, so it has to be checked by hand rather
-# than assumed. See docs/deploy.md for the concrete verification step (two
-# browsers, one board, does a change in one appear in the other).
-#
-# If your chosen provider's pooled connection doesn't support it, in order of
-# preference:
-#   1. A SEPARATE, direct (non-pooled) connection string just for cable, if
-#      your provider offers one alongside the pooled one.
-#   2. Solid Cable (solid_cable gem) — swaps the Postgres LISTEN/NOTIFY
-#      adapter for a DB-table-backed one; works over a pooled connection
-#      since it polls rather than holding a session open. Real work: a new
-#      config/cable.yml adapter and a migration, not a config toggle.
-#   3. A free Redis tier (Upstash, Render's own) — the traditional Action
-#      Cable adapter, and the best-supported path if you'd rather not run
-#      Solid Cable.
+# ---- One process only -----------------------------------------------------
+# Live updates (Action Cable) are passed around inside the web process, so
+# everything has to stay in one: don't raise WEB_CONCURRENCY, add an instance
+# or add a worker without changing config/cable.yml first (see the note there).
 
 # ---- Postgres database — COMMENTED OUT, superseded by an external Postgres.
 #
@@ -93,19 +69,32 @@ services:
         value: "true"
       - key: RAILS_LOG_TO_STDOUT
         value: "true"
+
+      # ---- Fitting web, live updates and jobs in one free instance --------
+      # 512 MB holds one copy of the app, so: one Puma process, with the job
+      # queue running in its threads (see config/puma.rb). DB_POOL has to cover
+      # all of them together; FreeHostingTest does the sum.
+      - key: SOLID_QUEUE_IN_PUMA
+        value: "true"
       - key: WEB_CONCURRENCY
-        value: "2"
+        value: "0"         # not "1": Puma reads that as a manager plus one worker
+      - key: RAILS_MAX_THREADS
+        value: "3"
+      - key: DB_POOL
+        value: "15"
 
       # ---- Mail ----------------------------------------------------------
       # Declared here rather than left to be discovered in production. Every
       # one of these is read by config/environments/production.rb.
       #
-      # APP_HOST is the host mail links are built against. If it's unset the
-      # app falls back to Render's own RENDER_EXTERNAL_HOSTNAME, so reset links
-      # resolve even before a custom domain exists — but set it once you have
-      # one, because it also gates the Action Cable origin allowlist above.
+      # APP_HOST is the host mail links are built against. LEAVE IT UNSET until
+      # you have a custom domain: the app then uses the hostname Render gave
+      # this service (RENDER_EXTERNAL_HOSTNAME). Don't guess the hostname:
+      # team-sync.onrender.com is someone else's app, and reset links would go
+      # there. A custom domain must be set here, because it also gates the
+      # Action Cable origin allowlist.
       - key: APP_HOST
-        sync: false        # set manually in the Render dashboard
+        sync: false        # only for a custom domain
       - key: MAILER_FROM
         sync: false        # e.g. no-reply@yourdomain — the From: on every email
       #
@@ -115,60 +104,17 @@ services:
       - key: SMTP_ADDRESS
         sync: false        # provider's SMTP host
       - key: SMTP_PORT
-        sync: false        # optional, defaults to 587
+        value: "2525"      # Render's free plan blocks 25, 465 and 587
       - key: SMTP_USERNAME
         sync: false
       - key: SMTP_PASSWORD
         sync: false
       - key: SMTP_DOMAIN
-        sync: false        # optional, defaults to APP_HOST
+        sync: false        # optional, defaults to the app's hostname
 
-  # ---- Solid Queue worker — COMMENTED OUT, DO NOT UNCOMMENT WITHOUT READING
-  # THIS. `plan: starter` below is a PAID Render instance — syncing this
-  # blueprint with the block active risks provisioning and billing it, and
-  # the user has explicitly declined to pay for it right now.
-  #
-  # What this costs disabled: DueSoonScanJob (config/recurring.yml's hourly
-  # `due_soon_scan`) never runs in production. Due-date reminder
-  # notifications simply don't fire. Nothing else depends on this worker —
-  # every other feature in the app works without it. This is the known,
-  # accepted trade for staying on free-tier-only hosting.
-  #
-  # To re-enable: uncomment this entire block (every line below to the end of
-  # the file), confirm you want to pay for a Starter-plan background worker,
-  # then sync the blueprint.
-  #
-  # - type: worker
-  #   name: team-sync-worker
-  #   runtime: ruby
-  #   plan: starter           # background workers are NOT available on Render's free tier
-  #   region: oregon          # must match the web service and the database
-  #   buildCommand: ./bin/render-build.sh
-  #   startCommand: bundle exec ./bin/jobs
-  #   envVars:
-  #     - key: DATABASE_URL
-  #       sync: false        # set manually — same external Postgres connection string as the web service
-  #     - key: RAILS_MASTER_KEY
-  #       sync: false        # set manually in the Render dashboard
-  #     - key: CLOUDINARY_URL
-  #       sync: false        # set manually in the Render dashboard
-  #     - key: RAILS_ENV
-  #       value: production
-  #     - key: RAILS_LOG_TO_STDOUT
-  #       value: "true"
-  #
-  # `bundle exec ./bin/jobs` is the gem's own documented entry point (README:
-  # "you are ready to start processing jobs by running bin/jobs"). It's a Thor
-  # CLI whose `default_command` is :start, so the bare invocation starts the
-  # supervisor — which in turn reads config/recurring.yml from its default path
-  # and runs the scheduler, so the hourly tick needs no extra flag.
-  #
-  # WEB_CONCURRENCY and RAILS_SERVE_STATIC_FILES are deliberately omitted —
-  # both are web-only. Worker concurrency is configured in config/queue.yml
-  # (threads, plus JOB_CONCURRENCY for processes), not here.
-  #
-  # Reusing ./bin/render-build.sh means both services run db:migrate on deploy.
-  # That's safe: Rails takes an advisory lock for the duration of a migration,
-  # so whichever service arrives second waits rather than racing. Reusing it
-  # also guarantees the worker has a precompiled asset manifest, which matters
-  # because the worker renders partials when broadcasting Turbo streams.
+  # There is no `type: worker` service on purpose: Render has no free plan for
+  # one. Solid Queue runs inside the web service instead (SOLID_QUEUE_IN_PUMA
+  # above). To move it to a paid worker later, add a service that runs
+  # `bundle exec ./bin/jobs` with the same DATABASE_URL, RAILS_MASTER_KEY and
+  # CLOUDINARY_URL, remove SOLID_QUEUE_IN_PUMA from the web service, and change
+  # config/cable.yml, or updates sent from jobs won't reach anyone's screen.

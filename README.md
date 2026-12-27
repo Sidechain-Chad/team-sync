@@ -102,7 +102,7 @@ board and list), and each one can be marked read or unread on its own.
 - **Active Storage** for uploads, backed by **Cloudinary** in development and
   production (disk storage in tests).
 - **Solid Queue** for background jobs, **Devise** for authentication, and
-  **Action Cable** (Postgres adapter) for broadcasts.
+  **Action Cable** for broadcasts (in-process, so no Redis).
 
 ## Getting started
 
@@ -205,22 +205,32 @@ If a system test fails as though nothing happened, rerun it, and keep the
 
 ## Deployment
 
-See **[`docs/deploy.md`](docs/deploy.md)** for the full checklist: environment
-variables and where each value comes from, an external Postgres setup, and a
-post-deploy verification list.
+The app runs for free: a free [Render](https://render.com) web service, a free
+[Neon](https://neon.com) Postgres database, and Cloudinary's free plan for
+uploads. **[`docs/deploy.md`](docs/deploy.md)** has the steps, the environment
+variables, and a list of things to check afterwards.
+
+Render has no free background workers, so the web process also runs the job
+queue. `SOLID_QUEUE_IN_PUMA` (set in `render.yaml`) starts Solid Queue in
+threads inside Puma. That covers due-date reminders and deleting removed files
+from Cloudinary. The whole app is one process, which measured about 170 MB of
+the free plan's 512 MB in a local production-mode run.
+
+What free hosting costs you is listed under [Known limitations](#known-limitations).
 
 ### Email in production
 
-Production sends mail over SMTP with any provider you choose. Set these in
-the Render dashboard (they're declared in `render.yaml`):
+Email is optional. Production sends it over SMTP with any provider that accepts
+**port 2525**, because Render's free plan blocks the usual ports (25, 465 and
+587). Brevo is one that does. Set these in the Render dashboard:
 
 | Variable | What it's for |
 |---|---|
-| `APP_HOST` | The app's public host, e.g. `team-sync.onrender.com`. Every link in an email (invites, password resets) is built from it |
-| `MAILER_FROM` | The From: address, e.g. `no-reply@yourdomain`. Your provider must allow sending from it |
+| `MAILER_FROM` | The From: address. Your provider must allow sending from it |
 | `SMTP_ADDRESS`, `SMTP_USERNAME`, `SMTP_PASSWORD` | Your provider's SMTP server and credentials |
-| `SMTP_PORT` | Optional, defaults to `587` (STARTTLS) |
-| `SMTP_DOMAIN` | Optional, defaults to `APP_HOST` |
+| `SMTP_PORT` | Already `2525` in `render.yaml` |
+| `SMTP_DOMAIN` | Optional, defaults to the app's hostname |
+| `APP_HOST` | Only for a custom domain. Links in emails use it; when it's unset they use the hostname Render gave the service |
 
 Until SMTP is set up:
 
@@ -229,22 +239,6 @@ Until SMTP is set up:
 - **Board invites are still saved.** The invited person shows as Invited in
   Share, and the owner is told the email couldn't be sent and to send the
   board's invite link instead. The invite link needs no email at all.
-
-After setting the variables, check it from the deployed app: share a board
-with an address you can read and confirm the invite arrives, and that its
-link opens the sign-up page on your real domain.
-
-The Solid Queue **worker service is commented out** in `render.yaml` because it
-runs on a paid Render instance. Production queues jobs through Solid Queue, so
-without the worker none of them run. Two things depend on it:
-
-- **Due-date reminders** don't fire.
-- **Removed or replaced files** (attachments, board backgrounds, avatars) leave
-  the app straight away but stay in Cloudinary, because the cleanup runs as a
-  `purge_later` job.
-
-Live updates and email don't use the queue, so they work without it. To enable
-the worker, uncomment that block.
 
 ## Notable engineering decisions
 
@@ -298,6 +292,23 @@ Active Storage variants, so the app behaves the same either way.
 
 ## Known limitations
 
+From free hosting:
+
+- **The first visit after a quiet spell is slow.** Render puts a free service to
+  sleep after 15 minutes without traffic, and waking it takes about a minute.
+- **Due-date reminders can be late or missed.** They're checked every 5 minutes,
+  but only while the app is awake. A waiting reminder goes out after the next
+  visit; if nobody visits before the card is due, it isn't sent.
+- **Monthly limits.** Render gives 750 free hours a month, and Neon's free plan
+  gives a database about 400 hours at its smallest size. Past either one, the
+  app is down until the next month. Normal use with sleep stays well under
+  both; keeping the app awake around the clock with an uptime pinger doesn't.
+- **One instance, one process.** Live updates are passed around in memory, so
+  running more than one would need Solid Cable or Redis first. Render may also
+  restart a free service at any time.
+
+From the app itself:
+
 - **No outgoing email in production until SMTP is configured.** Password
   reset raises an error rather than pretend to send, and board invites are
   saved but not emailed (see Email in production above).
@@ -305,9 +316,6 @@ Active Storage variants, so the app behaves the same either way.
   link joins the board, whatever address they sign up with, as with Trello's
   invite links. Emails aren't verified, so matching on the address would
   prove nothing.
-- **Background jobs don't run in production until the paid worker is enabled.**
-  Due-date reminders don't fire, and removed files stay in Cloudinary. See
-  Deployment above.
 - **No per-board roles.** Every member has the same permissions on a board they
   belong to. Only the owner is distinguished, and only for closing, reopening,
   and deleting the board and managing its members and invites. Trello's
@@ -321,6 +329,37 @@ Active Storage variants, so the app behaves the same either way.
   Trello, which records them without showing them. Board events (created,
   renamed, closed and reopened, lists added, archived and restored, members
   added, invited and joined) do.
+
+## To do
+
+To get the live app fully working:
+
+- [ ] Deploy it, following [`docs/deploy.md`](docs/deploy.md), and add the link
+      to the top of this README.
+- [ ] Set up an SMTP provider, so password resets and board invites are emailed.
+- [ ] Move to a paid instance if reminders must always be on time, or the
+      first-visit wait matters. No code changes are needed.
+- [ ] Verify email addresses at sign-up.
+- [ ] Make closed boards read-only.
+- [ ] Give the planner's calendar a layout that suits narrow phones.
+- [ ] Find the cause of the occasional system-test click that does nothing (see
+      [Testing](#testing)).
+
+Features not built yet. Both have a "coming soon" button in the board header:
+
+- [ ] **Automation**
+  - [ ] Rules: when something happens to a card (it's moved to a list, completed,
+        labelled), do something else (move it, add a label or member, set a date).
+  - [ ] Card and board buttons that run a set of actions on a click.
+  - [ ] Scheduled and due-date commands, such as "every Monday, archive the
+        cards in Done". On free hosting these would only run while the app is
+        awake, like reminders.
+  - [ ] A log of each run, and a guard against rules that trigger each other.
+- [ ] **Power-Ups**
+  - [ ] A per-board page to turn each one on or off.
+  - [ ] A first integration or two, such as posting board activity to Slack, or
+        attaching Google Drive files and GitHub pull requests to cards.
+  - [ ] Encrypted storage for each integration's credentials.
 
 ## Linting
 
