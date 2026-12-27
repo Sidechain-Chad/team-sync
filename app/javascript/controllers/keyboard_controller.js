@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 import { post, patch, destroy } from "@rails/request.js"
+import { beforeMove, afterMove } from "unsaved_moves"
 
 // Board-level keyboard shortcuts (Trello-style): a focus ring you move with
 // the arrows, single-key actions on the focused card, plus global keys for
@@ -451,6 +452,7 @@ export default class extends Controller {
     // answers head :ok and the board broadcast re-renders both lists to its
     // canonical order. Moving it here also means a second `.` continues from
     // the new list instead of the old one.
+    beforeMove(tile)
     const before = toTop ? cards[0] : target.querySelector('turbo-frame[id$="_new_card"]')
     target.insertBefore(tile, before || null)
     // The card has left the mouse, so hover no longer points at it: select it
@@ -459,10 +461,10 @@ export default class extends Controller {
     this.stickyCardId = tile.id
     tile.scrollIntoView({ block: "nearest", inline: "nearest" })
 
-    patch(`/cards/${cardId}/move`, {
+    afterMove(patch(`/cards/${cardId}/move`, {
       body: JSON.stringify({ card: { list_id: target.dataset.listId, position } }),
       contentType: "application/json"
-    })
+    }))
   }
 
   openNeighbour(cardId, delta) {

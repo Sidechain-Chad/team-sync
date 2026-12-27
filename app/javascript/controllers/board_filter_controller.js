@@ -22,10 +22,16 @@ export default class extends Controller {
 
   connect() {
     // Turbo streams (drag persistence, label edits from the card modal,
-    // broadcasts) patch the DOM synchronously inside their own render call.
-    // Queuing the re-apply on the next frame guarantees the changed/new
-    // card nodes exist before we re-evaluate the active filters.
-    this.boundReapply = () => requestAnimationFrame(() => this.apply())
+    // broadcasts) bring in new card nodes, so re-evaluate the active filters
+    // once each has rendered. Not on the next frame: Turbo renders in that same
+    // frame, after us, which left the new cards unfiltered.
+    this.boundReapply = (event) => {
+      const render = event.detail.render
+      event.detail.render = async (stream) => {
+        await render(stream)
+        this.apply()
+      }
+    }
     document.addEventListener("turbo:before-stream-render", this.boundReapply)
 
     // Belt-and-braces for any plain turbo-frame navigation (not a stream).

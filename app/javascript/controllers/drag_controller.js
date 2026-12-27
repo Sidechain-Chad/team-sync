@@ -1,6 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 import Sortable from "sortablejs"
 import { patch } from "@rails/request.js"
+import { beforeMove, afterMove } from "unsaved_moves"
 
 export default class extends Controller {
   connect() {
@@ -26,7 +27,10 @@ export default class extends Controller {
       // element) since a card can be dragged from one list's container into
       // another's — every list's inserter needs to suppress itself for the
       // whole lifetime of the drag, not just the one it started in.
-      onStart: () => document.dispatchEvent(new CustomEvent("cards:drag-start")),
+      onStart: (event) => {
+        beforeMove(event.item)
+        document.dispatchEvent(new CustomEvent("cards:drag-start"))
+      },
       onEnd: this.end.bind(this)
     })
   }
@@ -34,8 +38,13 @@ export default class extends Controller {
   end(event) {
     document.dispatchEvent(new CustomEvent("cards:drag-end"))
 
+    // A broadcast re-rendered or removed the card itself mid-drag, so there's no
+    // telling where it was dropped. (If its whole list was re-rendered, the card
+    // is still in the old copy, at the right place.)
+    if (event.item.parentElement !== event.to) return afterMove(Promise.reject(new Error("re-rendered while being dragged")))
+
     // Dropped back where it started — nothing changed, skip the PATCH.
-    if (event.from === event.to && event.oldIndex === event.newIndex) return
+    if (event.from === event.to && event.oldIndex === event.newIndex) return afterMove()
 
     const id = event.item.dataset.id
     // newDraggableIndex counts only elements matching the `draggable` selector
@@ -46,38 +55,13 @@ export default class extends Controller {
     // This gets the URL from the HTML data attribute
     const url = this.element.dataset.dragUrlValue.replace(":id", id)
 
-    patch(url, {
+    afterMove(patch(url, {
       body: JSON.stringify({
         card: {
           position: newPosition,
           list_id: newListId
         }
       })
-    }).then((response) => {
-      if (!response.ok) {
-        console.error(`Failed to move card ${id}: ${response.statusCode}`)
-        this.revert(event)
-      }
-    }).catch((error) => {
-      // No response at all, such as when offline.
-      console.error(`Failed to move card ${id}:`, error)
-      this.revert(event)
-    })
-  }
-
-  // Moves the dragged card back to its pre-drag slot in its original list.
-  // Sortable has already mutated the DOM optimistically, so on a failed
-  // PATCH we undo that move by hand rather than reloading the whole list.
-  revert(event) {
-    const container = event.from
-    const siblings = Array.from(container.querySelectorAll(':scope > [data-id]'))
-      .filter((el) => el !== event.item)
-    const reference = siblings[event.oldDraggableIndex]
-
-    if (reference) {
-      container.insertBefore(event.item, reference)
-    } else {
-      container.appendChild(event.item)
-    }
+    }))
   }
 }

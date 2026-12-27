@@ -395,9 +395,11 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   # on the DOM for the optimistic move, and on the record (or a reload) for
   # persistence.
   def drag_card_to(card, target_list)
-    source = find("##{ActionView::RecordIdentifier.dom_id(card)}")
-    target = find("#list_#{target_list.id}_cards")
+    drag find("##{ActionView::RecordIdentifier.dom_id(card)}"), find("#list_#{target_list.id}_cards")
+  end
 
+  # The same recipe for anything SortableJS moves.
+  def drag(source, target)
     # Viewport-relative centres: pointer moves are in viewport coordinates, and
     # elementFromPoint hit-tests in the same space.
     dx, dy = page.evaluate_script(<<~JS, source, target)

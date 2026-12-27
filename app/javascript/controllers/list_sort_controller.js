@@ -1,6 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 import Sortable from "sortablejs"
 import { patch } from "@rails/request.js"
+import { beforeMove, afterMove } from "unsaved_moves"
 
 export default class extends Controller {
   connect() {
@@ -22,18 +23,23 @@ export default class extends Controller {
       ghostClass: "list-ghost",
       chosenClass: "list-chosen",
       dragClass: "list-dragging",
+      onStart: (event) => beforeMove(event.item),
       onEnd: this.end.bind(this)
     })
   }
 
   end(event) {
+    // A broadcast re-rendered or removed it mid-drag, so what was dropped is no
+    // longer on the board, and its replacement is wherever it was dragged past.
+    if (!event.item.isConnected) return afterMove(Promise.reject(new Error("re-rendered while being dragged")))
+
     const id = event.item.dataset.id
     const newPosition = event.newIndex + 1
 
-    patch(`/lists/${id}/move`, {
+    afterMove(patch(`/lists/${id}/move`, {
       body: JSON.stringify({
         list: { position: newPosition }
       })
-    })
+    }))
   }
 }
