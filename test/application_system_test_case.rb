@@ -77,6 +77,22 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   # session is only ever one it signs in itself.
   setup { page.driver.browser.execute_cdp("Network.clearBrowserCookies") }
 
+  # No service worker in these tests. Capybara's reset wipes the browser's
+  # storage, worker included, so every test reinstalled it: one run saw 20
+  # requests for its script during a single failed click. Measured 2026-12-27,
+  # full runs with a stray failure: 4 of 8 with the worker, 1 of 6 without, so
+  # it probably adds to the no-op click flake but isn't its only cause.
+  # Visitors aren't affected (one fetch in 15 page loads). PwaTest covers its
+  # contents; check the offline page itself by hand, by stopping the server.
+  setup do
+    driver = page.driver.browser
+    next if driver.instance_variable_get(:@service_worker_off)
+
+    driver.execute_cdp("Page.addScriptToEvaluateOnNewDocument",
+      source: "if (navigator.serviceWorker) navigator.serviceWorker.register = () => new Promise(() => {})")
+    driver.instance_variable_set(:@service_worker_off, true)
+  end
+
   # Capybara's reset (Session#reset!) clears cookies FIRST and only then
   # waits for the app server's in-flight requests. Waiting before it lets
   # those responses land first, so the clear wipes them. This has to be
@@ -147,6 +163,17 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   # request and navigates nowhere by itself.
   def sign_in_as(user)
     login_as(user, scope: :user)
+  end
+
+  # Chrome's own offline switch, so the page gets the real browser events. The
+  # browser is shared by every test: call go_online in teardown.
+  def go_offline = set_offline(true)
+  def go_online = set_offline(false)
+
+  def set_offline(offline)
+    page.driver.browser.execute_cdp("Network.enable")
+    page.driver.browser.execute_cdp("Network.emulateNetworkConditions",
+      offline: offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1)
   end
 
   # Press Escape without moving focus.

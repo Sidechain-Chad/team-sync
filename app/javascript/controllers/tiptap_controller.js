@@ -150,6 +150,14 @@ export default class extends Controller {
     if (this.hasDraftKeyValue && this.draftKeyValue) localStorage.removeItem(this.draftKeyValue)
   }
 
+  // A save that failed (such as offline) leaves the text unsaved again.
+  submitted(event) {
+    if (event.detail.success) return
+
+    this.draftEnded = false
+    this.saveDraft()
+  }
+
   syncOnSubmit() {
     if (this.editor) {
       this.inputTarget.value = this.editor.getHTML()

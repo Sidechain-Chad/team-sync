@@ -6,7 +6,8 @@ import { Controller } from "@hotwired/stimulus"
 //   * A blank comment is never sent (the server would only answer with a
 //     "Content can't be blank" flash).
 //   * Unfinished text is kept as a draft in localStorage under draftKey, so it
-//     survives closing the card or reloading. Posting clears it. After a post
+//     survives closing the card or reloading. Posting clears it, and a post
+//     that fails (such as offline) puts it back. After a post
 //     CommentsController#create re-renders this form, and connect() runs again
 //     on the fresh, empty markup.
 export default class extends Controller {
@@ -59,6 +60,10 @@ export default class extends Controller {
     }
 
     this.clearDraft()
+  }
+
+  submitted(event) {
+    if (!event.detail.success) this.saveDraft()
   }
 
   saveDraft() {

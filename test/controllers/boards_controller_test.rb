@@ -1628,7 +1628,7 @@ class BoardsControllerTest < ActionDispatch::IntegrationTest
     get board_url(@board)
 
     assert_response :success
-    assert_select "[role=status]", count: 0
+    assert_select "#main-content [role=status]", count: 0
     assert_select "a[href=?]", close_board_path(@board), count: 1
   end
 

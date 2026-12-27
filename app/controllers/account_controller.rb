@@ -1,5 +1,6 @@
 class AccountController < ApplicationController
   before_action :authenticate_user!
+  before_action :protect_demo_account, only: [:deactivate]
   before_action :stash_return_to, only: [:profile, :activity, :cards, :settings]
 
   def profile

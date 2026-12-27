@@ -8,8 +8,9 @@ import { Controller } from "@hotwired/stimulus"
 //   * Enter on a blank title closes the composer (Trello does the same), and
 //     the Add card button ignores a blank title. Neither reaches the server,
 //     whose blank branch is a full-page redirect with a flash.
-//   * Escape, the X and a click anywhere outside close it, by swapping the
-//     closed-state <template> back into the turbo-frame. No request.
+//   * Escape, the X and a click outside (bar the connection notice) close it,
+//     by swapping the closed-state <template> back into the turbo-frame. No
+//     request.
 //   * After a successful add, cards/create.turbo_stream.erb renders a fresh
 //     composer into the same frame; connect() focuses it and keeps it in view,
 //     so cards can be typed one after another.
@@ -71,6 +72,8 @@ export default class extends Controller {
 
   onOutsideClick(event) {
     if (this.element.contains(event.target)) return
+    // The connection notice turns up uninvited, so answering it isn't leaving.
+    if (event.target.closest("[data-controller~='connection-status']")) return
 
     this.close()
   }

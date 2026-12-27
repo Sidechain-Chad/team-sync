@@ -32,3 +32,14 @@ document.addEventListener("turbo:before-render", (event) => {
   document.documentElement.dataset.theme = incoming.dataset.theme
   document.documentElement.toggleAttribute("data-colorblind", incoming.hasAttribute("data-colorblind"))
 })
+
+// Shows an offline page when there's no connection (see public/service-worker.js).
+// Registered after load so it never competes with the page itself. Failing to
+// register costs only that page, so it isn't worth reporting to the user.
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/service-worker.js").catch((error) => {
+      console.warn("Offline page unavailable:", error)
+    })
+  })
+}

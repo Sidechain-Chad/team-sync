@@ -5,6 +5,15 @@ class ApplicationController < ActionController::Base
 
   private
 
+  # The demo logins are published in the README, so one visitor must not be able
+  # to lock out everyone after them.
+  def protect_demo_account
+    return unless current_user.demo?
+
+    redirect_to account_settings_path, status: :see_other,
+      alert: "This is a shared demo account, so its email and password can't be changed and it can't be closed."
+  end
+
   # Resolves the session's id list to real boards the user still has access
   # to, in session order. Ids for boards since deleted or un-shared are
   # dropped silently, and the pruned list is written back to the session.
