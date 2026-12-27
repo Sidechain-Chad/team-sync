@@ -69,7 +69,8 @@ RAILS_ENV=production DATABASE_URL='<direct connection string>' \
 
 It needs `config/master.key` in place. Visitors can then sign in as
 `demo@example.com` / `password`. That login is public, so anyone can change or
-delete the demo's content, or its password. Run the same command again to reset
+delete the demo's boards and cards. (The seeded accounts themselves can't be
+closed, or have their email or password changed.) Run the same command again to reset
 everything, and before showing the app to someone: due dates are set relative to
 the day you seed.
 

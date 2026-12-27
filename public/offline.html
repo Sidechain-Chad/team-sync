@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>You're offline · TeamSync</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#2A211C">
+  <!-- Saved by service-worker.js and shown with no connection, so everything it
+       needs is in this file. Dark because it can't know the person's theme, and
+       this is the nav bar's colour, which is dark in both. -->
+  <style>
+    body {
+      margin: 0; min-height: 100vh; min-height: 100dvh; box-sizing: border-box; padding: 24px;
+      display: grid; place-content: center; justify-items: center; text-align: center;
+      background: #2A211C; color: #FAF6F2; font: 16px/1.5 system-ui, sans-serif;
+    }
+    svg { width: 72px; height: 72px; }
+    h1 { margin: 24px 0 8px; font-size: 24px; line-height: 1.25; }
+    p { margin: 0 0 24px; max-width: 36ch; color: #D9CEC5; }
+    a {
+      padding: 12px 24px; border-radius: 8px; background: #BE451A; color: #fff;
+      font-weight: 600; text-decoration: none;
+    }
+    a:hover { background: #A83B15; }
+    a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#BE451A"/><path fill="#fff" d="M311 56 106 286 227 286 195 456 406 219 282 219z"/></svg>
+  <h1>You're offline</h1>
+  <p>TeamSync needs a connection to show your boards. This page reloads by itself once it can connect.</p>
+  <!-- An empty link reloads the address that failed, so you land where you meant to. -->
+  <a href="">Try again</a>
+  <script>
+    // The browser can think it's online when TeamSync still can't be reached, so
+    // ask the server itself, and don't blame the person's connection.
+    if (navigator.onLine) document.querySelector("h1").textContent = "Can't reach TeamSync"
+
+    const check = async () => {
+      try {
+        const answer = await fetch("/up", { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(10000) })
+        if (answer.ok) return location.reload()
+      } catch {}
+      setTimeout(check, 5000)
+    }
+    setTimeout(check, 5000)
+    addEventListener("online", () => location.reload())
+  </script>
+</body>
+</html>

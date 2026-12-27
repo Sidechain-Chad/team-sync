@@ -9,7 +9,7 @@
       class: "relative group",
       data: {
         controller: "comment-form mention-typeahead",
-        action: "click@window->comment-form#clickOutside submit->comment-form#guard",
+        action: "click@window->comment-form#clickOutside submit->comment-form#guard turbo:submit-end->comment-form#submitted",
         comment_form_draft_key_value: "card-comment-draft:#{current_user.id}:#{card.id}",
         mention_typeahead_members_value: card.list.board.active_members.map(&:display_name).to_json
       }) do |f| %>

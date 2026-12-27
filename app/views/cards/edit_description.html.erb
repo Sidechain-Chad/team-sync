@@ -7,7 +7,7 @@
   <%= form_with(model: @card, url: update_description_card_path(@card), method: :patch, class: "space-y-3",
                 data: { controller: "tiptap",
                         tiptap_draft_key_value: "card-description-draft:#{current_user.id}:#{@card.id}",
-                        action: "submit->tiptap#clearDraft tiptap:stash->tiptap#stashAndClose" }) do |f| %>
+                        action: "submit->tiptap#clearDraft turbo:submit-end->tiptap#submitted tiptap:stash->tiptap#stashAndClose" }) do |f| %>
 
     <%# EDITOR CONTAINER %>
     <div class="border border-line rounded-md bg-surface-50 shadow-sm overflow-visible relative group">

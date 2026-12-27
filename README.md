@@ -5,6 +5,11 @@ labels, due dates, checklists, attachments, and comments, all kept in sync live
 across everyone looking at the same board. Built with Rails 7.1, Hotwire (Turbo +
 Stimulus), Tailwind CSS v4, and PostgreSQL.
 
+**Live demo: [team-sync-2fcc.onrender.com](https://team-sync-2fcc.onrender.com)**.
+Sign in as `demo@example.com` / `password`. It runs on free hosting, so the
+first visit after a quiet spell takes about a minute to load. Everyone shares
+that login, so its email and password can't be changed.
+
 ![A populated board, showing lists, cards, labels, and due dates](docs/images/board.jpg)
 
 ## Features
@@ -86,6 +91,11 @@ board and list), and each one can be marked read or unread on its own.
   comments, activity entries, and the notification badge all update live for
   every other viewer of the same board.
 - **An in-app help centre** at `/help`, with articles on the main workflows.
+- **Installable** as an app on phones and desktops.
+- **Clear about the connection.** If it drops while a page is open, a notice says
+  so and that changes won't be saved, and another says when it's back. Opening a page with no connection shows a
+  "You're offline" page, whose **Try again** button leads back to the page you
+  wanted. Boards aren't saved on the device, because they're private.
 
 ![The same boards view in dark mode](docs/images/dark_mode.jpg)
 
@@ -309,9 +319,10 @@ From free hosting:
 
 From the app itself:
 
-- **No outgoing email in production until SMTP is configured.** Password
-  reset raises an error rather than pretend to send, and board invites are
-  saved but not emailed (see Email in production above).
+- **Email isn't set up on the live demo yet.** Password resets show an error
+  rather than pretend to send, and board invites are saved but not emailed, so
+  invite people with the board's invite link instead (see
+  [Email in production](#email-in-production)).
 - **Invites aren't tied to the invited address.** Whoever opens an invite's
   link joins the board, whatever address they sign up with, as with Trello's
   invite links. Emails aren't verified, so matching on the address would
@@ -334,8 +345,6 @@ From the app itself:
 
 To get the live app fully working:
 
-- [ ] Deploy it, following [`docs/deploy.md`](docs/deploy.md), and add the link
-      to the top of this README.
 - [ ] Set up an SMTP provider, so password resets and board invites are emailed.
 - [ ] Move to a paid instance if reminders must always be on time, or the
       first-visit wait matters. No code changes are needed.

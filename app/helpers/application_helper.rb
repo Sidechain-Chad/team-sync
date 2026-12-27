@@ -1,4 +1,9 @@
 module ApplicationHelper
+  # The browser's own bar around the page, matched to the nav bar. A <meta> tag
+  # can't read a CSS token, so this copies --color-nav-bg (dark in both themes),
+  # as public/manifest.json does. PwaTest checks they agree.
+  BROWSER_BAR_COLOUR = "#2A211C".freeze
+
   # True on the board canvas: BoardsController#show, and a card URL opened
   # directly, which CardsController#show answers with the same board page
   # (card modal on top, Trello-style). Use this rather than checking

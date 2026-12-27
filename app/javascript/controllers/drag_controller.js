@@ -58,6 +58,10 @@ export default class extends Controller {
         console.error(`Failed to move card ${id}: ${response.statusCode}`)
         this.revert(event)
       }
+    }).catch((error) => {
+      // No response at all, such as when offline.
+      console.error(`Failed to move card ${id}:`, error)
+      this.revert(event)
     })
   }
 

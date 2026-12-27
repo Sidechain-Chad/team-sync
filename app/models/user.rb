@@ -69,6 +69,16 @@ class User < ApplicationRecord
   # re-validates an already-valid, already-attached avatar.
   validate :avatar_must_be_valid, if: -> { attachment_changes["avatar"].present? }
 
+  # ---- Shared demo logins ----
+
+  # The people in db/seeds.rb, whose password is public
+  # (see ApplicationController#protect_demo_account).
+  DEMO_EMAILS = %w[demo ada grace alan katherine].map { |name| "#{name}@example.com" }.freeze
+
+  def demo?
+    DEMO_EMAILS.include?(email)
+  end
+
   # ---- Soft delete ----
 
   scope :active,      -> { where(deactivated_at: nil) }
