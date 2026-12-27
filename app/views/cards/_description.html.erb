@@ -3,7 +3,7 @@
       (description_draft_controller.js). Inside the frame so every return to
       read mode re-checks it. %>
   <div data-controller="description-draft"
-       data-description-draft-key-value="card-description-draft:<%= card.id %>">
+       data-description-draft-key-value="card-description-draft:<%= current_user.id %>:<%= card.id %>">
     <p class="hidden mb-2 w-fit rounded bg-warn-100 text-warn-700 px-2 py-0.5 text-xs font-semibold"
        data-description-draft-target="badge">Unsaved changes</p>
   </div>

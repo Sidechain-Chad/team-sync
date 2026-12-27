@@ -60,7 +60,7 @@
              data-action="click@window->dropdown#hide"
              data-move-picker-counts-value="<%= list_card_counts.to_json %>"
              data-move-picker-current-list-id-value="<%= @card.list_id %>"
-             data-move-picker-current-position-value="<%= @card.position %>">
+             data-move-picker-current-position-value="<%= @card.place_in_list %>">
 
           <button type="button" data-dropdown-target="trigger" data-action="click->dropdown#toggle"
                   data-move-card-trigger
@@ -163,8 +163,10 @@
                 <%# Trello: archiving from the card keeps it open, showing the
                     archived banner (CardsController#archive's from_modal
                     branch re-renders this modal). No confirm: archiving is
-                    reversible. Once archived, the same slot sends it back. %>
-                <% if @card.archived? %>
+                    reversible. Once archived, the same slot sends it back,
+                    unless its list is archived too (the banner says why). %>
+                <% if @card.archived? && @card.list.archived? %>
+                <% elsif @card.archived? %>
                   <%= button_to unarchive_card_path(@card, from_modal: true),
                       method: :patch,
                       class: "w-full text-left bg-surface-0 hover:bg-surface-200 text-ink-700 px-4 py-2.5 text-sm font-medium transition flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-inset" do %>
@@ -319,10 +321,14 @@
             <% if @card.archived? %>
               <div class="flex flex-wrap items-center gap-3 rounded-md bg-warn-100 text-warn-700 px-4 py-3 text-sm font-semibold">
                 <i class="fa-solid fa-box-archive" aria-hidden="true"></i>
-                <span class="flex-1">This card is archived.</span>
-                <%= button_to "Send to board", unarchive_card_path(@card, from_modal: true),
-                    method: :patch,
-                    class: "bg-surface-0 hover:bg-surface-200 text-ink-700 px-3 py-1.5 rounded text-sm font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
+                <% if @card.list.archived? %>
+                  <span class="flex-1">This card and its list are archived. Send the list back to the board to restore the card.</span>
+                <% else %>
+                  <span class="flex-1">This card is archived.</span>
+                  <%= button_to "Send to board", unarchive_card_path(@card, from_modal: true),
+                      method: :patch,
+                      class: "bg-surface-0 hover:bg-surface-200 text-ink-700 px-3 py-1.5 rounded text-sm font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
+                <% end %>
                 <%= button_to "Delete", card_path(@card),
                     method: :delete,
                     form: { data: { turbo_confirm: "Delete this card? Everything on it goes too, and there is no undo.", turbo_frame: "_top" } },

@@ -174,4 +174,17 @@ class CardCreationTest < ApplicationSystemTestCase
     assert_selector "#list_#{@list.id}_cards"
     assert_current_path board_path(@board)
   end
+
+  # The suggestions were wired to the composer's @mention controller, whose
+  # own list was closed: a click did nothing and the list just went away.
+  test "clicking a #label suggestion puts the label in the title" do
+    @board.labels.create!(color: "red", name: "Bug")
+    visit board_path(@board)
+    open_composer
+    box = find("#list_#{@list.id}_new_card textarea")
+    box.send_keys "Fix it #bu"
+    find("[data-label-typeahead-target='dropdown'] li", text: "Bug").click
+
+    assert_equal "Fix it #Bug ", box.value
+  end
 end

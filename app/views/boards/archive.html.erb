@@ -74,12 +74,16 @@
 
               <%# Actions %>
               <div class="flex items-center gap-2 shrink-0">
-                <%= button_to unarchive_card_path(card),
-                    method: :patch,
-                    form: { class: "m-0" },
-                    class: "text-sm bg-brand-600 hover:bg-brand-700 text-white px-3 py-1.5 rounded transition-colors flex items-center gap-1" do %>
-                  <i class="fa-solid fa-rotate-left text-xs"></i>
-                  Restore
+                <% if card.list.archived? %>
+                  <span class="text-xs text-ink-500">Its list is archived: send that back first</span>
+                <% else %>
+                  <%= button_to unarchive_card_path(card),
+                      method: :patch,
+                      form: { class: "m-0" },
+                      class: "text-sm bg-brand-600 hover:bg-brand-700 text-white px-3 py-1.5 rounded transition-colors flex items-center gap-1" do %>
+                    <i class="fa-solid fa-rotate-left text-xs"></i>
+                    Restore
+                  <% end %>
                 <% end %>
 
                 <%= button_to card_path(card),

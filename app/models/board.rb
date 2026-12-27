@@ -100,7 +100,8 @@ class Board < ApplicationRecord
   # first, a {source_label_id => new_label_id} map is built, and every card copy
   # translates through it.
   #
-  # Copied:  labels (as new rows), lists in position order, each list's ACTIVE
+  # Copied:  description, background colour and tile settings, labels (as new
+  #          rows), lists in position order, each list's ACTIVE
   #          cards with their full association tree, board_users, avatar and
   #          background (the SAME blobs — no re-upload, no Cloudinary round trip;
   #          the active_storage_attachments → blobs FK makes sharing safe, and
@@ -126,7 +127,9 @@ class Board < ApplicationRecord
     copy = nil
 
     transaction do
-      copy = Board.create!(name: name.presence || "Copy of #{self.name}", user: user)
+      copy = Board.create!(name: name.presence || "Copy of #{self.name}", user: user,
+                           description: description, background_preset: background_preset,
+                           show_complete_status: show_complete_status, card_covers: card_covers)
 
       # seed_default_labels fired on create. A copy brings its own, so clear the
       # defaults rather than ending up with both.
@@ -194,7 +197,8 @@ class Board < ApplicationRecord
   end
 
   # What sharing the board with one address did (#share_with). status is one
-  # of :added, :already_member, :owner, :invited, :reinvited, :recently_sent
+  # of :added, :already_member, :owner, :deactivated (their account is, so
+  # they weren't added), :invited, :reinvited, :recently_sent
   # (a resend inside BoardInvitation::RESEND_AFTER, not emailed),
   # :rate_limited (over BoardInviteSend::HOURLY_LIMIT, not emailed) or
   # :invalid;
@@ -214,6 +218,9 @@ class Board < ApplicationRecord
 
     if user && user == self.user
       ShareResult.new(status: :owner, email: email)
+    elsif user&.deactivated?
+      # They can't sign in, and #active_members would leave them out.
+      ShareResult.new(status: :deactivated, email: email)
     elsif user
       return ShareResult.new(status: :already_member, email: email) unless add_member(user)
 

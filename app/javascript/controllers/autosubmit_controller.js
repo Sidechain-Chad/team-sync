@@ -59,19 +59,20 @@ export default class extends Controller {
     this.element.removeEventListener("turbo:submit-end", this.reArmIfFailed)
   }
 
-  // Escape on an inline rename (Trello: Escape discards the edit). Puts the
-  // field back to the value it was rendered with and submits THAT, so the
-  // existing round trip brings the display back. The server treats an
-  // unchanged title/name as a no-op for activity. Bind with :stop so the
-  // board's document-level Escape (close the card modal) doesn't also fire.
-  revert(event) {
-    const field = event.target
-    if ("defaultValue" in field) field.value = field.defaultValue
-
-    this.submit()
+  // Escape on an inline rename (Trello: Escape discards the edit). The frame
+  // puts back what it showed before the field opened (inline_restore_controller
+  // on the display partial's frame). Nothing is sent: this used to save the old
+  // value back, over anyone else's rename in the meantime. Bind with :stop so
+  // the board's document-level Escape (close the card modal) doesn't also fire.
+  revert() {
+    // Taking the field away blurs it, and blur submits.
+    this.reverted = true
+    this.element.closest("turbo-frame")?.dispatchEvent(new CustomEvent("inline-restore:cancel"))
   }
 
   submit() {
+    if (this.reverted) return
+
     if (this.onceValue) {
       if (this.submitted) return
 

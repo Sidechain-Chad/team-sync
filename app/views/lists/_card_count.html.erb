@@ -20,7 +20,7 @@
     always shows; a limit turns it into count/limit. %>
 <% has_limit = list.card_limit? %>
 <% over_limit = has_limit && list.over_card_limit? %>
-<span id="list_<%= list.id %>_card_count"
+<span id="list_<%= list.id %>_card_count" data-list-collapse-target="count"
       <%= tag.attributes(data: { card_limit_state: over_limit ? "over" : "ok" }) if has_limit %>
       class="flex-shrink-0 text-xs font-semibold px-1.5 py-0.5 rounded <%= over_limit ? "bg-danger-50 text-danger-fg" : "text-ink-500" %>"
       title="<%= has_limit ? (over_limit ? "Over the work-in-progress limit" : "Work-in-progress limit") : "Cards in this list" %>"><%= list.active_cards.size %><% if has_limit %>/<%= list.card_limit %><% end %></span>

@@ -2015,4 +2015,38 @@ class BoardsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/Flashy Copy/, flash[:notice])
     assert_nil flash[:alert]
   end
+
+  # Stars left behind by people who left a board before leaving cleared them.
+  test "a starred board you no longer have access to isn't listed" do
+    theirs = users(:two).boards.create!(name: "Not mine any more")
+    BoardFavorite.create!(board: theirs, user: @user)
+
+    get boards_url
+    assert_response :success
+    assert_no_match "Not mine any more", response.body
+  end
+
+  test "creating a board names an invited address whose account is deactivated" do
+    User.create!(email: "gone2@example.com", password: "password").update!(deactivated_at: 1.day.ago)
+
+    post boards_url, params: { board: { name: "With a leaver" }, emails: "gone2@example.com" }
+    assert_match "gone2@example.com", flash[:notice]
+    assert_match "deactivated", flash[:notice]
+  end
+
+  test "the edit page calls only the owner Owner" do
+    member = User.create!(email: "plain_member@example.com", password: "password")
+    @board.board_users.create!(user: member)
+    @board.board_users.create!(user: @user) # a stray row for the owner
+
+    get edit_board_url(@board)
+    assert_select "span", text: "Owner", count: 1
+
+    sign_in member
+    get edit_board_url(@board)
+    assert_response :success
+    owner_row = css_select("span").select { |span| span.text.strip == "Owner" }.map { |span| span.parent.text.squish }
+    assert_equal 1, owner_row.size
+    assert_match @user.email, owner_row.sole
+  end
 end

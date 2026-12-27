@@ -2307,4 +2307,23 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     @card.labels << labels(:one) unless @card.labels.include?(labels(:one))
     @card.members << @user unless @card.members.include?(@user)
   end
+
+  test "destroying a card removes its tile for everyone viewing the board" do
+    stream_name = Turbo::StreamsChannel.send(:stream_name_from, @board_one)
+    broadcasts = capture_broadcasts(stream_name) { delete card_url(@card) }
+
+    assert_includes broadcast_targets(broadcasts), ["remove", "card_#{@card.id}"]
+  end
+
+  # The Move popover saved the new place, but redrew the tile where it was.
+  test "moving a card within its list from the Move popover redraws the list" do
+    last = @list_one.cards.create!(title: "Last")
+    stream_name = Turbo::StreamsChannel.send(:stream_name_from, @board_one)
+    broadcasts = capture_broadcasts(stream_name) do
+      patch card_url(last), params: { card: { list_id: @list_one.id, position: 1 } }, as: :turbo_stream
+    end
+
+    assert_equal last, @list_one.active_cards.reload.first
+    assert_equal [["replace", "list_#{@list_one.id}"]], broadcast_targets(broadcasts)
+  end
 end

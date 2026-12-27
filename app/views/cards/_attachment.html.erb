@@ -62,11 +62,11 @@
         <% if attachment == cover %>
           <%= button_to "Remove cover", remove_cover_card_attachment_path(card, attachment), method: :patch,
               form: { class: "inline-block m-0" },
-              class: "text-xs text-ink-500 hover:text-ink-700 bg-transparent border-0 cursor-pointer underline p-0 m-0" %>
+              class: "text-xs text-ink-500 hover:text-ink-700 bg-transparent border-0 cursor-pointer underline p-0 m-0 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
         <% else %>
           <%= button_to "Make cover", make_cover_card_attachment_path(card, attachment), method: :patch,
               form: { class: "inline-block m-0" },
-              class: "text-xs text-ink-500 hover:text-ink-700 bg-transparent border-0 cursor-pointer underline p-0 m-0" %>
+              class: "text-xs text-ink-500 hover:text-ink-700 bg-transparent border-0 cursor-pointer underline p-0 m-0 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
         <% end %>
       <% end %>
       <span aria-hidden="true">•</span>

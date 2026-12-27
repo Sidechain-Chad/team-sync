@@ -174,4 +174,39 @@ class CardSearchTest < ActiveSupport::TestCase
     assert search.operators?
     assert_equal "login", search.text
   end
+
+  test "words that start with punctuation or a symbol are found" do
+    card("R & D budget")
+    card("[WIP] login")
+    card("Plan - phase 2")
+    card("Trip $500")
+    card("Unrelated")
+
+    assert_equal ["R & D budget"], titles("R & D budget")
+    assert_equal ["[WIP] login"], titles("[WIP]")
+    assert_equal ["Plan - phase 2"], titles("Plan - phase 2")
+    assert_equal ["Trip $500"], titles("$500")
+  end
+
+  test "@ and # take a quoted name with a space" do
+    hers = card("Hers")
+    hers.members << @ada
+    label = @roadmap.labels.create!(color: "blue", name: "High Priority")
+    labelled = card("Labelled")
+    labelled.labels << label
+
+    assert_equal ["Hers"], titles('@"Ada Lovelace"')
+    assert_equal ["Labelled"], titles('#"High Priority"')
+  end
+
+  # The search page's board chips each add a board:, to include that board too.
+  test "several board: filters find cards on any of those boards" do
+    card("Roadmap login")
+    card("Ops login", list: @ops_list)
+    other = @me.boards.create!(name: "Elsewhere").lists.create!(name: "L")
+    card("Other login", list: other)
+
+    assert_equal ["Ops login", "Roadmap login"], titles('login board:"Roadmap" board:"Operations"').sort
+    assert_equal ["Roadmap login"], titles('board:"Roadmap" board:"Operations" list:"to do"')
+  end
 end

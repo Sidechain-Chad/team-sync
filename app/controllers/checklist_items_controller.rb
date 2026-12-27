@@ -1,5 +1,6 @@
 class ChecklistItemsController < ApplicationController
   include BroadcastsCardUpdates
+  include NotifiesCardCreated
 
   before_action :authenticate_user!
   before_action :set_checklist
@@ -106,14 +107,27 @@ class ChecklistItemsController < ApplicationController
   # Trello's "Convert to card": the item becomes a card at the bottom of the
   # same list and leaves the checklist. The new tile and the list's count
   # reach every viewer by broadcast, as a card added from the composer does;
-  # the source tile's checklist badge by broadcast_card_update.
+  # the source tile's checklist badge by broadcast_card_update. Watchers of the
+  # board or list hear about it, as with any new card.
+  #
+  # Not on an archived list, which takes no new cards (see CardsController#new):
+  # the item would leave the checklist for a card nobody can see.
   def convert
     @item = @checklist.checklist_items.find(params[:id])
     list = @card.list
 
-    new_card = list.cards.create!(title: @item.content)
-    new_card.log_activity(current_user, "created", list.name)
-    @item.destroy
+    if list.archived?
+      flash.now[:alert] = "\"#{list.name}\" is archived. Send the list back to the board first, then convert this item."
+      return render turbo_stream: turbo_stream.replace("flash", partial: "shared/flash")
+    end
+
+    new_card = nil
+    Card.transaction do
+      new_card = list.cards.create!(title: @item.content)
+      new_card.log_activity(current_user, "created", list.name)
+      @item.destroy!
+    end
+    notify_card_created(new_card, list)
 
     Turbo::StreamsChannel.broadcast_before_to(list.board, target: "list_#{list.id}_new_card",
                                               partial: "cards/card", locals: { card: new_card })

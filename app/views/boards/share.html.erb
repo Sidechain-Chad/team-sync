@@ -33,7 +33,7 @@
             <%= f.label :email, "Email address", class: "sr-only" %>
             <%= f.email_field :email, required: true, autofocus: true, placeholder: "Email address",
                 class: "flex-1 border border-line rounded-md px-3 py-2 text-sm bg-surface-0 focus:outline-none focus:ring-2 focus:ring-brand-700" %>
-            <%= f.submit "Share", class: "bg-brand-600 hover:bg-brand-700 text-white font-medium px-4 py-2 rounded-md text-sm cursor-pointer" %>
+            <%= f.submit "Share", class: "bg-brand-600 hover:bg-brand-700 text-white font-medium px-4 py-2 rounded-md text-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1" %>
           <% end %>
 
           <%# Trello's invite link: anyone signed in who has it joins as a
@@ -84,7 +84,7 @@
                 <% if @board.owner?(current_user) %>
                   <%= button_to "Remove", board_board_user_path(@board, membership, from_share: true),
                       method: :delete, form: { data: { turbo_frame: "modal" } },
-                      class: "text-xs text-danger-fg-muted hover:text-danger-fg border border-danger-line hover:bg-danger-50 px-2.5 py-1 rounded cursor-pointer" %>
+                      class: "text-xs text-danger-fg-muted hover:text-danger-fg border border-danger-line hover:bg-danger-50 px-2.5 py-1 rounded cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
                 <% end %>
               </li>
             <% end %>
@@ -100,7 +100,7 @@
                   <%= button_to "Cancel", board_board_invitation_path(@board, invitation, from_share: true),
                       method: :delete, form: { data: { turbo_frame: "modal" } },
                       "aria-label": "Cancel the invite to #{invitation.email}",
-                      class: "text-xs text-danger-fg-muted hover:text-danger-fg border border-danger-line hover:bg-danger-50 px-2.5 py-1 rounded cursor-pointer" %>
+                      class: "text-xs text-danger-fg-muted hover:text-danger-fg border border-danger-line hover:bg-danger-50 px-2.5 py-1 rounded cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
                 <% end %>
               </li>
             <% end %>

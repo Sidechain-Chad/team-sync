@@ -36,6 +36,7 @@ class BoardUsersController < ApplicationController
     when :owner          then [:notice, "You already own this board."]
     when :added          then [:notice, "#{result.name} added to the board."]
     when :already_member then [:notice, "#{email} is already on this board."]
+    when :deactivated    then [:alert, "The account for #{email} is deactivated, so they can't be added to the board."]
     when :invited        then result.emailed ? [:notice, "Invite sent to #{email}."] : [:alert, unsent]
     when :reinvited      then result.emailed ? [:notice, "Invite sent again to #{email}."] : [:alert, unsent]
     when :recently_sent  then [:notice, "An invite was just sent to #{email}. You can send it again in a few minutes."]

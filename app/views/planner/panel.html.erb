@@ -12,12 +12,12 @@
       <div class="flex items-center gap-1 text-xs">
         <span class="font-semibold text-ink-700 mr-1"><%= @start.strftime("%b %Y") %></span>
         <%= link_to planner_panel_path(start: (@start - 7.days).iso8601), "aria-label": "Previous week",
-            class: "h-7 w-7 flex items-center justify-center rounded hover:bg-surface-200 text-ink-500" do %>
+            class: "h-7 w-7 flex items-center justify-center rounded hover:bg-surface-200 text-ink-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" do %>
           <i class="fa-solid fa-chevron-left text-[10px]" aria-hidden="true"></i>
         <% end %>
-        <%= link_to "Today", planner_panel_path, class: "px-2 py-1 rounded hover:bg-surface-200 text-ink-700 font-medium" %>
+        <%= link_to "Today", planner_panel_path, class: "px-2 py-1 rounded hover:bg-surface-200 text-ink-700 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
         <%= link_to planner_panel_path(start: (@start + 7.days).iso8601), "aria-label": "Next week",
-            class: "h-7 w-7 flex items-center justify-center rounded hover:bg-surface-200 text-ink-500" do %>
+            class: "h-7 w-7 flex items-center justify-center rounded hover:bg-surface-200 text-ink-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" do %>
           <i class="fa-solid fa-chevron-right text-[10px]" aria-hidden="true"></i>
         <% end %>
       </div>

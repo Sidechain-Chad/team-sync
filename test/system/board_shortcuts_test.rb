@@ -275,4 +275,18 @@ class BoardShortcutsTest < ApplicationSystemTestCase
   def press(key)
     page.driver.browser.action.send_keys(key).perform
   end
+
+  # Archived cards keep their positions in the list, unseen: a bottom counted
+  # from the tiles on screen fell short of them, above the cards in view.
+  test "period reaches the bottom of a list that has archived cards" do
+    3.times { |n| @next_list.cards.create!(title: "Archived #{n}").archive! }
+    @next_list.cards.create!(title: "A")
+    @next_list.cards.create!(title: "B")
+    visit board_path(@board)
+    hover_card @first
+    press "."
+
+    assert_eventually(message: "never moved") { @first.reload.list_id == @next_list.id }
+    assert_equal ["A", "B", "First card"], @next_list.active_cards.reload.map(&:title)
+  end
 end

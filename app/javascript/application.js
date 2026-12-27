@@ -21,7 +21,14 @@ import "controllers"
 // two permanently in sync instead of patching the sign-in transition alone;
 // `dataset.theme` is empty (falsy) for frame-level renders that don't carry a
 // real layout, so this is a no-op then rather than clobbering anything.
+//
+// data-colorblind (the label patterns) sits on <html> for the same reason and
+// needs the same copy. It's present or absent rather than a value, so it's
+// synced only when data-theme shows the response carried the real layout.
 document.addEventListener("turbo:before-render", (event) => {
-  const theme = event.detail.newBody.ownerDocument.documentElement.dataset.theme
-  if (theme) document.documentElement.dataset.theme = theme
+  const incoming = event.detail.newBody.ownerDocument.documentElement
+  if (!incoming.dataset.theme) return
+
+  document.documentElement.dataset.theme = incoming.dataset.theme
+  document.documentElement.toggleAttribute("data-colorblind", incoming.hasAttribute("data-colorblind"))
 })

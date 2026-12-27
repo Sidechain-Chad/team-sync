@@ -97,4 +97,23 @@ class BoardUserTest < ActiveSupport::TestCase
     assert CardWatcher.exists?(card: @card, user: owner)
     assert BoardWatcher.exists?(board: @board, user: owner)
   end
+
+  # A starred board stayed under Starred boards after leaving it: a tile that
+  # 404s, with a star that can't be taken off.
+  test "removing a member drops their star on that board, and only that one" do
+    BoardFavorite.create!(board: @board, user: @member)
+    kept = BoardFavorite.create!(board: @other_board, user: @member)
+
+    @membership.destroy
+
+    assert_equal [kept], BoardFavorite.where(user: @member).to_a
+  end
+
+  test "removing the owner's own membership row keeps their star" do
+    owner = @board.user
+    BoardFavorite.create!(board: @board, user: owner)
+    @board.board_users.find_or_create_by!(user: owner).destroy
+
+    assert BoardFavorite.exists?(board: @board, user: owner)
+  end
 end

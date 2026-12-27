@@ -27,4 +27,17 @@ class ListCollapseTest < ApplicationSystemTestCase
     find("#list_#{@list.id} button[aria-label='Expand list']").click
     assert_text "Hidden while collapsed"
   end
+
+  # The live update replaces only the header's count, which is hidden then.
+  test "a collapsed list's count follows the list's count" do
+    list = lists(:one)
+    find("#list_#{list.id} button[aria-label='Collapse list']").click
+    assert_selector "#list_#{list.id} [data-list-collapse-target='strip']", text: "2"
+
+    list.cards.create!(title: "Added elsewhere")
+    html = ApplicationController.render(partial: "lists/card_count", locals: { list: list.reload })
+    page.execute_script("Turbo.renderStreamMessage(arguments[0])",
+                        %(<turbo-stream action="replace" target="list_#{list.id}_card_count"><template>#{html}</template></turbo-stream>))
+    assert_selector "#list_#{list.id} [data-list-collapse-target='strip']", text: "3"
+  end
 end

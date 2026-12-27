@@ -21,10 +21,10 @@
     <div class="flex gap-1 px-3 pt-3" role="tablist">
       <button type="button" role="tab" data-action="board-panel#tab" data-board-panel-tab-param="cards"
               data-board-panel-target="tabButton" data-tab="cards" aria-selected="<%= !lists_tab %>"
-              class="flex-1 text-sm font-medium rounded py-1 aria-selected:bg-surface-200 text-ink-700 hover:bg-surface-200 cursor-pointer">Cards</button>
+              class="flex-1 text-sm font-medium rounded py-1 aria-selected:bg-surface-200 text-ink-700 hover:bg-surface-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">Cards</button>
       <button type="button" role="tab" data-action="board-panel#tab" data-board-panel-tab-param="lists"
               data-board-panel-target="tabButton" data-tab="lists" aria-selected="<%= lists_tab %>"
-              class="flex-1 text-sm font-medium rounded py-1 aria-selected:bg-surface-200 text-ink-700 hover:bg-surface-200 cursor-pointer">Lists</button>
+              class="flex-1 text-sm font-medium rounded py-1 aria-selected:bg-surface-200 text-ink-700 hover:bg-surface-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">Lists</button>
     </div>
 
     <div data-board-panel-target="tabPanel" data-tab="lists" class="<%= "hidden" unless lists_tab %> flex-1 overflow-y-auto p-3">
@@ -39,11 +39,11 @@
               <div class="flex items-center gap-2 mt-1 text-xs">
                 <%= button_to "Send to board", unarchive_list_path(list, from_archive: true), method: :patch,
                     form: { class: "inline m-0", data: { turbo_frame: "board_panel" } },
-                    class: "text-ink-500 hover:text-ink-700 underline bg-transparent border-0 p-0 cursor-pointer" %>
+                    class: "text-ink-500 hover:text-ink-700 underline bg-transparent border-0 p-0 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
                 <span class="text-ink-300" aria-hidden="true">•</span>
                 <%= button_to "Delete", list_path(list, from_archive: true), method: :delete,
                     form: { class: "inline m-0", data: { turbo_frame: "board_panel", turbo_confirm: "Delete this list and all its cards? There is no undo." } },
-                    class: "text-danger-fg-muted hover:text-danger-fg underline bg-transparent border-0 p-0 cursor-pointer" %>
+                    class: "text-danger-fg-muted hover:text-danger-fg underline bg-transparent border-0 p-0 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
               </div>
             </li>
           <% end %>
@@ -60,6 +60,9 @@
     </div>
 
     <div class="flex-1 overflow-y-auto p-3">
+      <% if flash[:alert].present? %>
+        <p role="alert" class="mb-3 rounded-md bg-warn-100 text-warn-700 px-3 py-2 text-sm"><%= flash[:alert] %></p>
+      <% end %>
       <% if @archived_cards.empty? %>
         <p class="text-sm text-ink-500 text-center py-8">No archived cards.</p>
       <% else %>
@@ -79,13 +82,17 @@
                 <span class="block text-xs text-ink-500 mt-0.5">in <%= card.list.name %></span>
               <% end %>
               <div class="flex items-center gap-2 mt-1 px-1 text-xs">
-                <%= button_to "Restore", unarchive_card_path(card, from_archive: true), method: :patch,
-                    form: { class: "inline m-0", data: { turbo_frame: "board_panel" } },
-                    class: "text-ink-500 hover:text-ink-700 underline bg-transparent border-0 p-0 cursor-pointer" %>
+                <% if card.list.archived? %>
+                  <span class="text-ink-500">Its list is archived: send that back first</span>
+                <% else %>
+                  <%= button_to "Restore", unarchive_card_path(card, from_archive: true), method: :patch,
+                      form: { class: "inline m-0", data: { turbo_frame: "board_panel" } },
+                      class: "text-ink-500 hover:text-ink-700 underline bg-transparent border-0 p-0 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
+                <% end %>
                 <span class="text-ink-300" aria-hidden="true">•</span>
                 <%= button_to "Delete", card_path(card, from_archive: true), method: :delete,
                     form: { class: "inline m-0", data: { turbo_frame: "board_panel", turbo_confirm: "Delete this card? Everything on it goes too, and there is no undo." } },
-                    class: "text-danger-fg-muted hover:text-danger-fg underline bg-transparent border-0 p-0 cursor-pointer" %>
+                    class: "text-danger-fg-muted hover:text-danger-fg underline bg-transparent border-0 p-0 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
               </div>
             </li>
           <% end %>

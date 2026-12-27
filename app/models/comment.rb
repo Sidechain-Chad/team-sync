@@ -42,13 +42,22 @@ class Comment < ApplicationRecord
     end
   end
 
+  # Editing a mention in tells the people it adds, so everyone highlighted
+  # (#highlighted_content) has been told. Not those the comment already
+  # mentioned, and nobody else: an edit isn't a new comment.
+  after_update_commit if: :saved_change_to_content? do
+    (mentioned_users - mentioned_users(content_before_last_save)).each do |u|
+      Notification.deliver(recipient: u, actor: user, notifiable: self, action: "mention")
+    end
+  end
+
   # Board members explicitly @mentioned in the body, minus the author. Scoped
   # to the board's active members (Trello only lets you mention people on the
   # board), and a mention notifies them even if they aren't a card member —
   # that's the point of @mention (pulling someone in).
-  def mentioned_users
+  def mentioned_users(text = content)
     candidates = card.list.board.active_members
-    candidates.select { |u| body_mentions?(u) } - [user]
+    candidates.select { |u| text.to_s.match?(self.class.mention_pattern(u.display_name)) } - [user]
   end
 
   # HTML-escaped body with each real mention wrapped in <mark>. Highlight
@@ -83,11 +92,5 @@ class Comment < ApplicationRecord
   # instead of a second, potentially-diverging regex.
   def self.mention_pattern(name)
     /(?<![[:word:]])@#{Regexp.escape(name)}(?![[:word:]])/i
-  end
-
-  private
-
-  def body_mentions?(user)
-    content.to_s.match?(self.class.mention_pattern(user.display_name))
   end
 end

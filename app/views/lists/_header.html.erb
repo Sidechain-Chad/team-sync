@@ -1,4 +1,4 @@
-<%= turbo_frame_tag dom_id(list, :header) do %>
+<%= turbo_frame_tag dom_id(list, :header), data: { controller: "inline-restore" } do %>
   <div class="flex justify-between items-center mb-2 handle cursor-grab [[data-pinned]_&]:cursor-auto hover:bg-surface-200 rounded py-1 px-2 transition group">
 
     <%# 1. The Title (Clicking it activates Edit Mode) %>
@@ -142,7 +142,7 @@
               <%= f.submit "Copy",
                   class: "flex-shrink-0 bg-brand-600 hover:bg-brand-700 text-white font-medium px-3 py-1.5 rounded text-sm cursor-pointer shadow-sm transition-colors" %>
             <% end %>
-            <p class="px-4 pb-2 text-[11px] text-ink-500">Copies this list's cards to the end of the board. Archived cards aren't copied.</p>
+            <p class="px-4 pb-2 text-[11px] text-ink-500">Copies this list and its cards into a new list next to this one. Archived cards aren't copied.</p>
           </div>
 
           <%# --- Move list (Trello) --- to a position on this board (lists can't

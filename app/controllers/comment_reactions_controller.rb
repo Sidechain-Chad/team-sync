@@ -1,6 +1,7 @@
 # Trello's comment reactions: POST toggles the viewer's reaction with one
-# emoji. The comment re-renders in place for the actor and, by broadcast,
-# for everyone else viewing the card.
+# emoji. The comment's reactions re-render in place for the actor and, by
+# broadcast, for everyone else viewing the card. Only the reactions, never the
+# whole comment: its author may have the edit form open in it.
 class CommentReactionsController < ApplicationController
   before_action :authenticate_user!
 
@@ -23,8 +24,9 @@ class CommentReactionsController < ApplicationController
       end
     end
 
-    comment = Comment.includes(user: { avatar_attachment: :blob }, reactions: :user).find(comment.id)
-    comment.broadcast_replace_to comment.card, partial: "comments/comment"
-    render turbo_stream: turbo_stream.replace(comment, partial: "comments/comment", locals: { comment: comment })
+    comment = Comment.includes(reactions: :user).find(comment.id)
+    target = helpers.dom_id(comment, :reactions)
+    comment.broadcast_replace_to comment.card, target: target, partial: "comments/reactions"
+    render turbo_stream: turbo_stream.replace(target, partial: "comments/reactions", locals: { comment: comment })
   end
 end

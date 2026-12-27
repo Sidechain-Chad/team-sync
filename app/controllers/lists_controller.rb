@@ -121,7 +121,7 @@ class ListsController < ApplicationController
     if @list.archived?
       @list.unarchive!
       @list.board.log_activity(current_user, "restored_list", @list.name)
-      broadcast_list_insert(@list.reload)
+      broadcast_list_insert(list_with_cards_preloaded(@list))
     end
 
     redirect_to (params[:from_archive].present? ? archive_board_path(@list.board, tab: "lists") : board_path(@list.board)),
@@ -131,6 +131,9 @@ class ListsController < ApplicationController
   def destroy
     @list = current_user.all_lists.find(params[:id])
     @list.destroy
+    # Gone for everyone viewing the board, as when it's archived. (Nothing on
+    # their page to remove if it was archived already.)
+    Turbo::StreamsChannel.broadcast_remove_to(@list.board, target: helpers.dom_id(@list))
 
     # From the Archived items panel (an archived list deleted for good).
     return redirect_to archive_board_path(@list.board, tab: "lists"), status: :see_other if params[:from_archive].present?
@@ -159,9 +162,6 @@ class ListsController < ApplicationController
     end
   end
 
-  # "Archive all cards" (list ⋯ menu). Archives every ACTIVE card in the list
-  # and logs an archived activity per card — consistent with single-card
-  # archive, and honest history even though it can be many entries at once.
   # Trello's list "Watch". Per-user, so it can't live in the list header
   # (broadcast without a session): the menu loads this lazily instead.
   def watch_status
@@ -187,8 +187,6 @@ class ListsController < ApplicationController
     render turbo_stream: turbo_stream.replace(helpers.dom_id(@list, :watch), template: "lists/watch_status")
   end
 
-  # The target picker for move_all_cards, loaded lazily into the list menu
-  # (so the board page doesn't query every list's siblings up front).
   # Trello's Create from template: the board's open template cards, lazily
   # loaded into the list's add-card area.
   def templates
@@ -202,6 +200,8 @@ class ListsController < ApplicationController
     @list_count = @list.board.lists.count
   end
 
+  # The target picker for move_all_cards, loaded lazily into the list menu
+  # (so the board page doesn't query every list's siblings up front).
   def move_cards
     @list = current_user.all_lists.find(params[:id])
     @targets = @list.board.lists.where.not(id: @list.id).order(:position)
@@ -232,6 +232,9 @@ class ListsController < ApplicationController
     end
   end
 
+  # "Archive all cards" (list ⋯ menu). Archives every ACTIVE card in the list
+  # and logs an archived activity per card — consistent with single-card
+  # archive, and honest history even though it can be many entries at once.
   def archive_all_cards
     @list = current_user.all_lists.find(params[:id])
 
@@ -360,14 +363,6 @@ class ListsController < ApplicationController
                 .find(list.id)
   end
 
-  # Mirror of CardsController#broadcast_card_insert, one level up: a list
-  # created by one member should appear live for everyone else on the board.
-  #
-  # Targets "new_list_form" (the "+ Add another list" column), not the
-  # #board_lists container: the add-list column and the "Archived items" link
-  # are both siblings of the list columns INSIDE #board_lists (see
-  # boards/show.html.erb), so appending to the container would land the new
-  # list after those affordances instead of before them.
   # A replace keeps an element where it is, so a reorder has to take the list
   # out and put it back before its new right-hand neighbour (or before the
   # new-list form when it's now last). Only the moved list re-renders. The
@@ -383,6 +378,14 @@ class ListsController < ApplicationController
     )
   end
 
+  # Mirror of CardsController#broadcast_card_insert, one level up: a list
+  # created by one member should appear live for everyone else on the board.
+  #
+  # Targets "new_list_form" (the "+ Add another list" column), not the
+  # #board_lists container: the add-list column and the "Archived items" link
+  # are both siblings of the list columns INSIDE #board_lists (see
+  # boards/show.html.erb), so appending to the container would land the new
+  # list after those affordances instead of before them.
   def broadcast_list_insert(list)
     Turbo::StreamsChannel.broadcast_before_to(
       list.board,

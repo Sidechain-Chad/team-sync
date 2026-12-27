@@ -486,4 +486,27 @@ class BoardInvitationsTest < ActionDispatch::IntegrationTest
       delete board_url(@board)
     end
   end
+
+  # The owner (or a member) opening the emailed link to check it used the
+  # invite up without anyone joining, so the invitee got "no longer valid".
+  test "someone already on the board opening an emailed invite leaves it for the invitee" do
+    invite "newperson@example.com"
+    token = @board.invitations.sole.token
+
+    get accept_invitation_url(token: token) # the owner
+    assert_redirected_to board_url(@board)
+
+    member = User.create!(email: "already-on@example.com", password: "password")
+    @board.board_users.create!(user: member)
+    sign_in member
+    get accept_invitation_url(token: token)
+
+    assert @board.invitations.exists?(token: token), "the invite was used up by someone already on the board"
+
+    invitee = User.create!(email: "invitee@example.com", password: "password")
+    sign_in invitee
+    get accept_invitation_url(token: token)
+    assert @board.board_users.exists?(user: invitee)
+    assert_not BoardInvitation.exists?(token: token), "a used invite is gone"
+  end
 end

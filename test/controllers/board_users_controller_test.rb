@@ -96,4 +96,16 @@ class BoardUsersControllerTest < ActionDispatch::IntegrationTest
     end
     assert_response :not_found
   end
+
+  # They can't sign in, and the board's member list leaves them out, so
+  # "added" would have the owner waiting for someone who can't come.
+  test "sharing with a deactivated account adds nobody and says why" do
+    gone = User.create!(email: "gone@example.com", password: "password", name: "Gone")
+    gone.update!(deactivated_at: 1.day.ago)
+
+    assert_no_difference ["BoardUser.count", "Notification.count", "Activity.count"] do
+      post board_board_users_url(boards(:one)), params: { email: "gone@example.com" }
+    end
+    assert_match "deactivated", flash[:alert]
+  end
 end

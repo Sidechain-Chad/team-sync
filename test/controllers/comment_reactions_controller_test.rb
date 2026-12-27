@@ -56,7 +56,7 @@ class CommentReactionsControllerTest < ActionDispatch::IntegrationTest
     broadcasts = capture_broadcasts(stream_name) do
       post comment_reactions_url(@comment, emoji: "🎉"), as: :turbo_stream
     end
-    assert_match(/action="replace" target="#{ActionView::RecordIdentifier.dom_id(@comment)}"/, broadcasts.join)
+    assert_match(/action="replace" target="#{ActionView::RecordIdentifier.dom_id(@comment, :reactions)}"/, broadcasts.join)
     assert_match "🎉", broadcasts.join
   end
 
@@ -93,5 +93,24 @@ class CommentReactionsControllerTest < ActionDispatch::IntegrationTest
     end
     sign_in @user
     count_queries { get card_url(card), headers: { "Turbo-Frame" => "modal" } }
+  end
+
+  # The broadcast used to replace the whole comment, wiping out the text its
+  # author was typing into the open edit form.
+  test "a reaction re-renders only the reactions, never the comment's body" do
+    broadcasts = capture_broadcasts(@comment.card.to_gid_param) do
+      post comment_reactions_url(@comment, emoji: "👍"), as: :turbo_stream
+    end
+
+    expected = [["replace", "reactions_comment_#{@comment.id}"]]
+    assert_equal expected, broadcast_targets(broadcasts)
+    assert_equal expected, broadcast_targets([response.body])
+    assert_match "👍", broadcasts.sole
+  end
+
+  test "the reactions sit outside the frame the comment is edited in" do
+    get card_url(@comment.card), headers: MODAL_FRAME
+    assert_select "#reactions_comment_#{@comment.id}", 1
+    assert_select "#body_comment_#{@comment.id} #reactions_comment_#{@comment.id}", 0
   end
 end

@@ -4,9 +4,10 @@
 #
 #   words            match the start of words in card names (every word, any case)
 #   name: description: comment:     search that field instead
-#   board:X list:X   where the card lives (part of the name; quote spaces)
-#   @me @name        cards with that member
-#   #label           label name or colour
+#   board:X list:X   where the card lives (part of the name; quote spaces);
+#                    several board: filters mean any of those boards
+#   @me @name        cards with that member (@"Al Smith" for a space)
+#   #label           label name or colour (#"High priority" for a space)
 #   is:complete is:incomplete is:starred is:archived is:open
 #   has:attachments has:description has:cover has:members
 #   due:day|week|month|overdue|complete|incomplete|N   (N = within N days)
@@ -19,22 +20,27 @@
 # every other card read in the app. Closed boards stay out of search on
 # purpose (see SearchController). Archived cards appear only with is:archived.
 class CardSearch
-  TOKEN = /\S+:"[^"]*"|"[^"]*"|\S+/
+  TOKEN = /[@#]"[^"]*"|\S+:"[^"]*"|"[^"]*"|\S+/
   PERIODS = { "day" => 1, "week" => 7, "month" => 30, "year" => 365 }.freeze
   # A day count is capped at 100 years: a huge number would put the timestamp
   # outside PostgreSQL's range ("timestamp out of range", a 500).
   MAX_DAYS = 36_500
   KNOWN = %w[name description comment board list is has due edited created sort].freeze
 
-  attr_reader :text
+  # text: the plain words, unquoted. plain_query: the same words as typed,
+  # quoted phrases still quoted, so it can be searched for again.
+  attr_reader :text, :plain_query
 
   def initialize(user, query)
     @user = user
     @query = query.to_s
     @words = []
     @filters = []
+    @board_names = []
+    @typed_words = []
     parse
     @text = @words.join(" ")
+    @plain_query = @typed_words.join(" ")
   end
 
   # True when anything beyond plain words narrows or orders the results. Trello
@@ -52,7 +58,12 @@ class CardSearch
     scope = @archived ? scope.archived : scope.active
     # Like Trello, a word matches the START of a word in the name ("che" finds
     # "Checkout" and "Re-check", not "schema"): Postgres's \m is a word start.
-    @words.each { |word| scope = scope.where("cards.title ~* ?", "\\m#{Regexp.escape(word)}") }
+    # A word starting with punctuation ("&", "(draft)") can't match after \m,
+    # which needs a letter, digit or underscore next, so it goes without.
+    @words.each do |word|
+      start = word.match?(/\A[[:alnum:]_]/) ? "\\m" : ""
+      scope = scope.where("cards.title ~* ?", "#{start}#{Regexp.escape(word)}")
+    end
     @filters.each { |filter| scope = filter.call(scope) }
     scope = order(scope)
     scope = scope.limit(limit) if limit
@@ -66,6 +77,7 @@ class CardSearch
   def parse
     @query.scan(TOKEN).each do |token|
       key, value = token.split(":", 2)
+      words_before = @words.size
       if value && KNOWN.include?(key.downcase) && value.present?
         apply(key.downcase, unquote(value))
       elsif token.start_with?("@") && token.length > 1
@@ -75,6 +87,8 @@ class CardSearch
       else
         @words << unquote(token)
       end
+      # name:x is just x, a word in the name; anything else is as typed.
+      @typed_words << (key.casecmp?("name") && value.present? ? value : token) if @words.size > words_before
     end
   end
 
@@ -83,7 +97,7 @@ class CardSearch
     when "name"        then @words << value
     when "description" then filter { |s| s.where("cards.description ILIKE ?", like(value)) }
     when "comment"     then filter { |s| s.where(id: Comment.where("content ILIKE ?", like(value)).select(:card_id)) }
-    when "board"       then filter { |s| s.where(list_id: List.where(board_id: Board.where("boards.name ILIKE ?", like(value)).select(:id)).select(:id)) }
+    when "board"       then board(value)
     when "list"        then filter { |s| s.where(list_id: List.where("lists.name ILIKE ?", like(value)).select(:id)) }
     when "is"          then is(value.downcase)
     when "has"         then has(value.downcase)
@@ -91,6 +105,18 @@ class CardSearch
     when "edited"      then since(:updated_at, value.downcase)
     when "created"     then since(:created_at, value.downcase)
     when "sort"        then sort(value.downcase)
+    end
+  end
+
+  # A card is on one board, so a second board: adds that board to the search
+  # rather than ruling out everything: one filter, matching any of the names.
+  def board(value)
+    @board_names << value
+    return if @board_names.many?
+
+    filter do |s|
+      boards = Board.where("boards.name ILIKE ANY (ARRAY[?])", @board_names.map { |name| like(name) })
+      s.where(list_id: List.where(board_id: boards.select(:id)).select(:id))
     end
   end
 

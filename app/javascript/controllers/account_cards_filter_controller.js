@@ -43,7 +43,7 @@ export default class extends Controller {
       const keep =
         (!keyword || row.dataset.title.includes(keyword)) &&
         (!status.length || status.includes(complete ? "complete" : "incomplete")) &&
-        (!due.length || due.some((bucket) => this.dueMatches(bucket, dueAt, now))) &&
+        (!due.length || due.some((bucket) => this.dueMatches(bucket, dueAt, complete, now))) &&
         (!board || row.dataset.board === board) &&
         (!activity.length || activity.some((span) => now - updatedAt <= { day: 1, week: 7, month: 30, year: 365 }[span] * DAY))
 
@@ -58,10 +58,12 @@ export default class extends Controller {
     if (this.hasEmptyTarget) this.emptyTarget.classList.toggle("hidden", shown > 0)
   }
 
-  dueMatches(bucket, dueAt, now) {
+  // Overdue leaves out cards that are done, as the board filter, the due pill
+  // and due:overdue in search do.
+  dueMatches(bucket, dueAt, complete, now) {
     if (bucket === "none") return dueAt === null
     if (dueAt === null) return false
-    if (bucket === "overdue") return dueAt < now
+    if (bucket === "overdue") return dueAt < now && !complete
     const span = { day: 1, week: 7, month: 30 }[bucket]
     return dueAt >= now && dueAt - now <= span * DAY
   }

@@ -4,11 +4,17 @@ import { Controller } from "@hotwired/stimulus"
 // count; clicking it expands the list again. Remembered per list in this
 // browser, and re-applied when the list re-renders (broadcasts replace it).
 export default class extends Controller {
-  static targets = ["strip", "full"]
+  static targets = ["strip", "full", "count", "stripCount"]
   static values = { id: String }
 
   connect() {
     this.apply(localStorage.getItem(this.key) === "1")
+  }
+
+  // The header's count is replaced live as cards come and go, but the strip
+  // is what shows while collapsed: copy each new count across.
+  countTargetConnected(count) {
+    if (this.hasStripCountTarget) this.stripCountTarget.textContent = count.textContent.trim()
   }
 
   collapse() {

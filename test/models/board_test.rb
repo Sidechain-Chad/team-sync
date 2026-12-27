@@ -71,4 +71,31 @@ class BoardTest < ActiveSupport::TestCase
     assert_equal [joiner], board.members.to_a
     assert_equal ["joined_board"], board.board_activities.pluck(:action)
   end
+
+  # Trello: a copied board looks and behaves like the original.
+  test "a copy keeps the background colour, description, tile settings and template cards" do
+    user = User.create!(email: "copier@example.com", password: "password")
+    board = user.boards.create!(name: "Source", background_preset: 3, description: "What this is for",
+                                show_complete_status: false, card_covers: false)
+    list = board.lists.create!(name: "To do")
+    list.cards.create!(title: "Bug report", template: true)
+    list.cards.create!(title: "Ordinary")
+
+    copy = board.copy_to(user: user).reload
+
+    assert_equal 3, copy.background_preset
+    assert_equal "What this is for", copy.description
+    assert_not copy.show_complete_status
+    assert_not copy.card_covers
+    assert_equal({ "Bug report" => true, "Ordinary" => false },
+                 copy.lists.sole.cards.to_h { |card| [card.title, card.template?] })
+  end
+
+  test "a copied list keeps its template cards" do
+    list = boards(:one).lists.create!(name: "Templates")
+    list.cards.create!(title: "Bug report", template: true)
+
+    copy = list.copy_to(board: list.board, name: "Copy", user: users(:one))
+    assert copy.cards.sole.template?
+  end
 end

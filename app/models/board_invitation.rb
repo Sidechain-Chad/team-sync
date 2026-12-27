@@ -51,11 +51,14 @@ class BoardInvitation < ApplicationRecord
     false
   end
 
-  # Joins the board as `user` and uses the invite up. See Board#join.
+  # Joins the board as `user`, which uses the invite up. The owner or a
+  # member opening the link (to check it, say) joins nothing, so the invite
+  # stays for the person it was sent to. True when they joined. See Board#join.
   def accept!(user)
     transaction do
-      destroy!
-      board.join(user)
+      joined = board.join(user)
+      destroy! if joined
+      joined
     end
   end
 end

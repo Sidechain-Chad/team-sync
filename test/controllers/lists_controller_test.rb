@@ -956,4 +956,35 @@ class ListsControllerTest < ActionDispatch::IntegrationTest
     # The per-card activity trail is unchanged — that IS wanted for bulk archive.
     assert_equal 3, Activity.where(action: "archived").count
   end
+
+  # Only the person who clicked saw it go: anyone else kept a list whose every
+  # card answered 404.
+  test "destroying a list removes it for everyone viewing the board" do
+    stream_name = Turbo::StreamsChannel.send(:stream_name_from, @board)
+    broadcasts = capture_broadcasts(stream_name) { delete list_url(@list), as: :turbo_stream }
+
+    assert_includes broadcast_targets(broadcasts), ["remove", "list_#{@list.id}"]
+  end
+
+  test "the Copy list form says where the copy really goes" do
+    get board_url(@board)
+    assert_no_match "to the end of the board", response.body
+    assert_match "next to this one", response.body
+  end
+
+  test "sending a list back to the board takes the same queries however many cards it has" do
+    counts = [2, 6].map do |size|
+      list = @board.lists.create!(name: "Shelved #{size}")
+      size.times do |n|
+        card = list.cards.create!(title: "Card #{n}")
+        card.labels << @board.labels.create!(name: "L#{size}-#{n}", color: "red")
+        card.members << @user
+        card.checklists.create!(title: "Steps").checklist_items.create!(content: "One")
+      end
+      list.archive!
+      sign_in @user
+      count_queries { patch unarchive_list_url(list) }
+    end
+    assert_equal counts.first, counts.last
+  end
 end

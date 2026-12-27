@@ -20,7 +20,7 @@
     not icon-only (it wraps the heading text), so it needs no label anyway: its
     name comes from that text, and `title` supplies the "you can rename this"
     hint as a description without touching either name. %>
-<%= turbo_frame_tag dom_id(card, :modal_title) do %>
+<%= turbo_frame_tag dom_id(card, :modal_title), data: { controller: "inline-restore" } do %>
   <%= link_to edit_title_card_path(card, context: "modal"),
       class: "block -mx-2 -my-1 px-2 py-1 rounded-md no-underline text-inherit hover:bg-surface-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1",
       title: "Rename card" do %>
