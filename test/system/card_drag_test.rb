@@ -72,4 +72,19 @@ class CardDragTest < ApplicationSystemTestCase
   # worse than none — it teaches people to ignore red. Worth another attempt, but
   # as its own piece of work, not by padding this one with waits until it goes
   # green.
+
+  test "a card dragged while offline goes back, since the move wasn't saved" do
+    sign_in_as @user
+    visit board_path(@board)
+    page.execute_script("document.addEventListener('cards:drag-end', () => window.dropped = true)")
+    go_offline
+
+    drag_card_to(@card, @target)
+
+    assert page.evaluate_script("window.dropped"), "the drag never happened, so this proves nothing"
+    assert_selector "#list_#{@source.id}_cards #card_#{@card.id}"
+    assert_no_selector "#list_#{@target.id}_cards #card_#{@card.id}"
+  ensure
+    go_online
+  end
 end
