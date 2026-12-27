@@ -113,6 +113,23 @@ class NotificationsControllerTest < ActionDispatch::IntegrationTest
     assert_equal small, large, "notifications#index query count must not grow with notification count (N+1 regression)"
   end
 
+  # The badge counts every unread notification, and the popover hides read ones
+  # by default, so newer read ones mustn't push an older unread one out.
+  test "older unread notifications stay in the feed behind newer read ones" do
+    Notification.where(recipient: @user).delete_all
+    old = Notification.create!(recipient: @user, actor: users(:two), notifiable: @card, action: "added_to_card", created_at: 2.days.ago)
+    newer = Array.new(20) do |i|
+      Notification.create!(recipient: @user, actor: users(:two), notifiable: @card, action: "added_to_card",
+                           created_at: (i + 1).minutes.ago, read_at: Time.current)
+    end
+
+    get notifications_url
+
+    assert_select "#notification_#{old.id}"
+    ids = css_select("[id^=notification_]").map { |row| row["id"][/\Anotification_(\d+)\z/, 1]&.to_i }.compact
+    assert_equal newer.first(14).map(&:id) + [old.id], ids, "15 rows, newest first"
+  end
+
   test "an actor-less due_soon notification renders the card title instead of a blank/Someone actor" do
     Notification.create!(recipient: @user, actor: nil, notifiable: @card, action: "due_soon")
 

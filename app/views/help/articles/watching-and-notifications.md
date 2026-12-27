@@ -26,6 +26,6 @@ TeamSync has nine notification types, each independently switchable in **Account
 
 Unread notifications show as a count on the bell icon in the top bar, and it updates live: if someone comments on a card while you have TeamSync open elsewhere, the badge changes without a reload. Click the bell to see the list. Each notification sits under the card it's about, with that card's board and list, and comments show their text. Click the dot beside a notification to mark it read, or unread again, and **Mark all as read** to clear the lot in one action. The gear opens your notification settings.
 
-## Due-soon reminders need the background worker
+## Due-soon reminders can arrive late
 
-The "due dates coming up" notification depends on an hourly scan that runs as a background job. If that worker isn't running, which is the case in this deployment because it's a paid Render service that hasn't been enabled, due-soon notifications simply never fire. The preference still exists and can be turned on; it just has nothing to trigger it yet.
+TeamSync checks for cards coming due every 5 minutes, but only while the app is awake. On free hosting it goes to sleep when nobody has used it for 15 minutes. The next visit wakes it up, and any reminder still waiting is sent then. If nobody opens TeamSync before a card is due, its reminder isn't sent.

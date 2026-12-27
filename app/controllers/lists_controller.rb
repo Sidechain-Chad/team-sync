@@ -218,6 +218,9 @@ class ListsController < ApplicationController
     unless target == @list
       List.transaction do
         @list.active_cards.order(:position).each do |card|
+          # Moving the previous card shifted this one's position in the
+          # database; acts_as_list works from the one in memory.
+          card.reload
           card.update!(list: target)
           card.log_activity(current_user, "moved", "#{@list.name} to #{target.name}")
         end

@@ -110,7 +110,7 @@ Rails.application.configure do
     port:                 ENV.fetch("SMTP_PORT", "587").to_i,
     user_name:            ENV["SMTP_USERNAME"],
     password:             ENV["SMTP_PASSWORD"],
-    domain:               ENV["SMTP_DOMAIN"].presence || ENV["APP_HOST"],
+    domain:               ENV["SMTP_DOMAIN"].presence || ENV["APP_HOST"].presence || ENV["RENDER_EXTERNAL_HOSTNAME"],
     authentication:       :plain,
     enable_starttls_auto: true
   }

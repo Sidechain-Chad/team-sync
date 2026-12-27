@@ -497,6 +497,20 @@ class ListsControllerTest < ActionDispatch::IntegrationTest
     assert_equal @list.id, kept.reload.list_id
   end
 
+  # Every move shifts the other rows' positions, so a card loaded before the
+  # loop carries a stale one. Only visible when the target starts empty.
+  test "move_all_cards numbers the cards 1, 2, 3… in an empty list" do
+    source = @board.lists.create!(name: "Source")
+    target = @board.lists.create!(name: "Empty")
+    %w[A B C D].each { |title| source.cards.create!(title: title) }
+    kept   = source.cards.create!(title: "Archived").tap(&:archive!)
+
+    patch move_all_cards_list_url(source), params: { target_list_id: target.id }, as: :turbo_stream
+
+    assert_equal [["A", 1], ["B", 2], ["C", 3], ["D", 4]], target.cards.order(:position).pluck(:title, :position)
+    assert_equal 1, kept.reload.position
+  end
+
   test "move_cards lists the board's other lists as targets" do
     target = @board.lists.create!(name: "Target")
     get move_cards_list_url(@list)
