@@ -37,13 +37,12 @@ class BoardInvitation < ApplicationRecord
     claimed == 1
   end
 
-  # Emails the invite (after #claim_send), counted against `sender`'s hourly
-  # limit. False (and logged) when it couldn't be sent, most likely because
-  # production has no SMTP settings yet: the claim is released so it can be
-  # sent again at once, the invite stays, and the owner is told so they can
-  # send the board's invite link instead.
-  def deliver(sender)
-    BoardInviteSend.record(sender)
+  # Emails the invite (after #claim_send). False (and logged) when it
+  # couldn't be sent, most likely because production has no SMTP settings
+  # yet: the claim is released so it can be sent again at once, the invite
+  # stays, and the owner is told so they can send the board's invite link
+  # instead.
+  def deliver
     BoardInvitationMailer.invite(self).deliver_now
     true
   rescue StandardError => e

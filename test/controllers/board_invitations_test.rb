@@ -372,6 +372,18 @@ class BoardInvitationsTest < ActionDispatch::IntegrationTest
     assert_match "too many invites", flash[:alert]
   end
 
+  # A send was counted before its email was tried, so with email not set up,
+  # twenty failed tries hit the limit with nothing sent.
+  test "an invite email that fails to send doesn't count toward the limit" do
+    failing = ->(*) { raise Net::SMTPAuthenticationError.new("no SMTP") }
+    BoardInvitationMailer.stub(:invite, failing) do
+      BoardInviteSend::HOURLY_LIMIT.times { |i| invite "batch#{i}@example.com" }
+    end
+
+    assert_emails(1) { invite "works-now@example.com" }
+    assert_equal 1, BoardInviteSend.where(sender: @owner).count
+  end
+
   # The resend wait started when the invite was saved, so if its email
   # failed, sharing again said "An invite was just sent" and wouldn't retry.
 

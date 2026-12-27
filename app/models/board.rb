@@ -221,31 +221,7 @@ class Board < ApplicationRecord
       Notification.deliver(recipient: user, actor: by, notifiable: self, action: "added_to_board")
       ShareResult.new(status: :added, email: email, name: user.display_name)
     else
-      invitation = invitations.find_or_initialize_by(email: email)
-      return ShareResult.new(status: :recently_sent, email: email) if invitation.recently_sent?
-      if invitation.new_record?
-        invitation.inviter = by
-        return ShareResult.new(status: :invalid, email: email, emailed: false) unless invitation.valid?
-      end
-      return ShareResult.new(status: :rate_limited, email: email, emailed: false) if BoardInviteSend.limit_reached?(by)
-
-      if invitation.new_record?
-        begin
-          invitation.save!
-        rescue ActiveRecord::RecordNotUnique
-          # A double-submitted Share: the other request saved it and is
-          # sending its email.
-          return ShareResult.new(status: :recently_sent, email: email)
-        end
-      end
-
-      status = invitation.previously_new_record? ? :invited : :reinvited
-      log_activity(by, "invited_member") if status == :invited
-      # Another request (a double-click) is sending it right now.
-      return ShareResult.new(status: :recently_sent, email: email) unless invitation.claim_send
-
-      emailed = invitation.deliver(by)
-      ShareResult.new(status: status, email: email, emailed: emailed)
+      invite_by_email(email, by)
     end
   end
 
@@ -301,6 +277,44 @@ class Board < ApplicationRecord
   end
 
   private
+
+  # #share_with to an address with no account: a pending invite, emailed.
+  # Sharing again re-sends it once the resend wait is over. Each email takes
+  # one of the sharer's hourly sends (BoardInviteSend).
+  def invite_by_email(email, by)
+    invitation = invitations.find_or_initialize_by(email: email)
+    return ShareResult.new(status: :recently_sent, email: email) if invitation.recently_sent?
+    if invitation.new_record?
+      invitation.inviter = by
+      return ShareResult.new(status: :invalid, email: email, emailed: false) unless invitation.valid?
+    end
+    slot = BoardInviteSend.reserve(by)
+    return ShareResult.new(status: :rate_limited, email: email, emailed: false) unless slot
+
+    # The reserved send is given back whenever no email goes out.
+    emailed = false
+    begin
+      if invitation.new_record?
+        begin
+          invitation.save!
+        rescue ActiveRecord::RecordNotUnique
+          # A double-submitted Share: the other request saved it and is
+          # sending its email.
+          return ShareResult.new(status: :recently_sent, email: email)
+        end
+      end
+
+      status = invitation.previously_new_record? ? :invited : :reinvited
+      log_activity(by, "invited_member") if status == :invited
+      # Another request (a double-click) is sending it right now.
+      return ShareResult.new(status: :recently_sent, email: email) unless invitation.claim_send
+
+      emailed = invitation.deliver
+    ensure
+      slot.destroy unless emailed
+    end
+    ShareResult.new(status: status, email: email, emailed: emailed)
+  end
 
   def seed_default_labels
     Label::COLORS.each { |color| labels.create!(color: color) }
