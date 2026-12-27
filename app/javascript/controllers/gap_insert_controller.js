@@ -20,17 +20,21 @@ const HIDE_DELAY = 75
 // to that, same ratio as before (zone == full gap on each side).
 const EDGE_ZONE = 12 // px around a card's top edge that counts as "the gap"
 
+// Open composers whose list was taken off the board, by list id, until its new
+// copy connects.
+const carried = new Map()
+
 export default class extends Controller {
   static targets = ["inserter"]
   static values = { listId: Number, createUrl: String }
 
   connect() {
     this.dragging = false
-    this.composerOpen = false
     this.activeGap = null
     this.showTimer = null
     this.hideTimer = null
-    this.currentComposer = null
+    this.composerFocused = false
+    this.board = this.element.closest("#board_lists")
 
     this.boundMove = this.onMouseMove.bind(this)
     this.boundLeave = this.onMouseLeave.bind(this)
@@ -43,6 +47,9 @@ export default class extends Controller {
     document.addEventListener("cards:drag-start", this.boundDragStart)
     document.addEventListener("cards:drag-end", this.boundDragEnd)
     document.addEventListener("turbo:before-stream-render", this.boundBeforeStreamRender)
+
+    this.takeOverComposer()
+    this.replaceDeadComposer()
   }
 
   disconnect() {
@@ -53,6 +60,11 @@ export default class extends Controller {
     document.removeEventListener("turbo:before-stream-render", this.boundBeforeStreamRender)
     clearTimeout(this.showTimer)
     clearTimeout(this.hideTimer)
+
+    // Not when it's the whole page that has gone.
+    if (this.composerOpen && this.board?.isConnected) {
+      carried.set(this.listIdValue, { composer: this.composer, gap: this.gap, focused: this.composerFocused })
+    }
   }
 
   onDragStart() {
@@ -66,12 +78,53 @@ export default class extends Controller {
     this.dragging = false
   }
 
-  // Defensive cleanup: if a turbo-stream is about to render (a broadcast,
-  // or this same client's own drag persistence) while a gap composer is
-  // open in this list, drop it rather than risk an orphaned reference to
-  // a form that's about to be replaced out from under it.
+  // A turbo-stream (a broadcast, or this client's own move) may be about to
+  // re-render this list. By the time it's disconnected, the focus has gone.
   onBeforeStreamRender() {
-    if (this.currentComposer) this.closeComposer(this.currentComposer)
+    this.composerFocused = this.composerOpen && this.composer.contains(document.activeElement)
+  }
+
+  // The list was re-rendered with its composer open: carry on in this copy,
+  // with the title, whether it's being saved, and the focus. Without the focus
+  // the next letters typed would be read as shortcuts.
+  takeOverComposer() {
+    const { composer, gap, focused } = carried.get(this.listIdValue) || {}
+    carried.delete(this.listIdValue)
+    if (!composer) return
+
+    // Above the same card, wherever that is now. If it's gone, above whichever
+    // has taken its place.
+    const cards = [...this.element.querySelectorAll(":scope > [data-id]")]
+    const below = cards.find((card) => card.dataset.id === gap.belowId) ||
+      cards.find((card) => Number(card.dataset.position) >= Number(gap.belowPosition))
+    if (below) gap.belowPosition = below.dataset.position
+    this.element.insertBefore(composer, below || this.element.querySelector(":scope > [id$='_new_card']"))
+    this.composer = composer
+    this.gap = gap
+    this.composerFocused = focused // another re-render may already be on its way
+    if (focused && document.activeElement === document.body) composer.querySelector("textarea").focus({ preventScroll: true })
+  }
+
+  // Going back to the board shows Turbo's copy of the page, where a composer
+  // left open is only a picture of one: its buttons do nothing.
+  replaceDeadComposer() {
+    const dead = this.element.querySelector(":scope > [data-role='composer']")
+    if (!dead || dead === this.composer) return
+
+    const { value, readOnly } = dead.querySelector("textarea")
+    const below = dead.nextElementSibling
+    dead.remove()
+    // Left while its card was being saved, so that's most likely there by now.
+    if (readOnly || !below?.dataset.id) return
+
+    this.openComposer({ belowId: below.dataset.id, belowPosition: below.dataset.position, refEl: below })
+    this.composer.querySelector("textarea").value = value
+  }
+
+  // Asks the page, because a composer closes itself once its card is saved,
+  // which may be after its list was re-rendered.
+  get composerOpen() {
+    return !!this.composer && this.composer.parentElement === this.element
   }
 
   onMouseMove(event) {
@@ -194,9 +247,16 @@ export default class extends Controller {
   // --- composer ---
 
   openComposer(gap) {
-    this.composerOpen = true
+    // One at a time, without losing what's typed in it. One that's being saved
+    // is left to finish.
+    const open = this.composerOpen && this.composer.querySelector("textarea")
+    if (open && !open.readOnly) {
+      if (open.value.trim()) return open.focus()
+      this.composer.remove()
+    }
 
     const composer = document.createElement("div")
+    composer.dataset.role = "composer"
     composer.className = "bg-surface-0 p-2 rounded shadow-sm border-2 border-brand-700"
     composer.innerHTML = `
       <div class="space-y-2">
@@ -217,7 +277,7 @@ export default class extends Controller {
 
     const textarea = composer.querySelector("textarea")
     const submit = () => this.submitComposer(composer, gap, textarea)
-    const cancel = () => this.closeComposer(composer)
+    const cancel = () => composer.remove()
 
     composer.querySelector('[data-role="cancel"]').addEventListener("click", cancel)
     composer.querySelector('[data-role="submit"]').addEventListener("click", submit)
@@ -231,14 +291,9 @@ export default class extends Controller {
       }
     })
 
-    this.currentComposer = composer
+    this.composer = composer
+    this.gap = gap
     textarea.focus()
-  }
-
-  closeComposer(composer) {
-    composer.remove()
-    this.composerOpen = false
-    if (this.currentComposer === composer) this.currentComposer = null
   }
 
   submitComposer(composer, gap, textarea) {
@@ -247,18 +302,33 @@ export default class extends Controller {
       textarea.focus()
       return
     }
+    // Locked while it's being saved: the box closes when it is, so anything
+    // typed meanwhile would be lost.
+    if (textarea.readOnly) return
+    this.lock(composer, textarea, true)
 
     // The response is a no-op (head :ok) — the created card reaches every
     // viewer, including this one, via the board's turbo_stream_from
     // broadcast (see CardsController#create), so there's nothing to
-    // render from this request directly.
+    // render from this request directly. The box closes only once the card is
+    // saved, so a failure (such as offline) leaves the title there to retry.
     post(this.createUrlValue, {
       body: JSON.stringify({ card: { title: title, position: gap.belowPosition } }),
       responseKind: "turbo-stream"
     }).then((response) => {
-      if (!response.ok) console.error(`Failed to create card at position ${gap.belowPosition}`)
+      if (!response.ok) throw new Error(`HTTP ${response.statusCode}`)
+      composer.remove()
+      // Or it would come back, if its list is off the board right now.
+      if (carried.get(this.listIdValue)?.composer === composer) carried.delete(this.listIdValue)
+    }).catch((error) => {
+      console.error(`Failed to create card at position ${gap.belowPosition}:`, error)
+      this.lock(composer, textarea, false)
     })
+  }
 
-    this.closeComposer(composer)
+  lock(composer, textarea, locked) {
+    textarea.readOnly = locked
+    composer.querySelector('[data-role="submit"]').disabled = locked
+    composer.classList.toggle("opacity-60", locked)
   }
 }
