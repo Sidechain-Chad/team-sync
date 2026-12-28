@@ -10,6 +10,7 @@ Everyone on a board is an **admin** or a **member**. Members can use the whole b
 
 - close, reopen and delete the board
 - make someone an admin, or a member again
+- answer people who ask to join
 - say whether members can add and remove people
 
 Whoever created the board is always an admin, and can't be removed from it.
@@ -23,6 +24,14 @@ Click **Share** in the board's header, type an email address and click **Share**
 If you're an admin, choose **Member** or **Admin** beside the address first. To change what a pending invite is for, use the menu beside it.
 
 Members can add people as members. If you can't add anyone, the board's admins have switched off **Members can add and remove people** in **Share**.
+
+## Ask to join a board
+
+If someone sends you a link to a board you aren't on, open it and click **Ask to join**. The board's admins are told, and see your name and email address. You'll get a notification if they add you. You won't be told if they decline, and the page can't say whether the board exists. You can ask up to 10 times an hour.
+
+## Answer a join request
+
+When someone asks to join a board you're an admin of, you get a notification. Click it to open **Share**, where **Join requests** lists everyone waiting. Choose **Member** or **Admin** beside them and click **Add**, or click **Decline**. Anyone can call themselves anything, so check the email address before you add them.
 
 ## Remove a member from a board
 

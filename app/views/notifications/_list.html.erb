@@ -1,0 +1,66 @@
+  <%# Trello's notifications popover: "Only show unread" (on by default,
+      remembered per browser — notification_filter_controller.js) and
+      Mark all as read. %>
+  <div data-controller="notification-filter">
+  <div class="px-4 py-3 border-b border-line flex items-center justify-between gap-3">
+    <h3 class="text-sm font-semibold">Notifications</h3>
+    <label class="ml-auto flex items-center gap-1.5 text-xs text-ink-500 cursor-pointer">
+      <input type="checkbox" checked
+             data-notification-filter-target="toggle"
+             data-action="change->notification-filter#apply"
+             class="rounded border-line accent-brand-600 focus:ring-2 focus:ring-brand-700">
+      Only show unread
+    </label>
+    <% if current_user.notifications.unread.exists? %>
+      <%= button_to "Mark all as read", read_all_notifications_path,
+          method: :patch,
+          form: { class: "inline-block" },
+          class: "text-xs text-brand-fg-hover hover:text-brand-fg bg-transparent border-0 cursor-pointer font-semibold p-0" %>
+    <% end %>
+    <%# Trello's ⋮ > All notification settings. _top: this is inside a frame. %>
+    <%= link_to account_settings_path, data: { turbo_frame: "_top" },
+        title: "Notification settings", "aria-label": "Notification settings",
+        class: "h-7 w-7 -mr-1 flex items-center justify-center rounded-full text-ink-500 hover:bg-surface-200 hover:text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" do %>
+      <i class="fa-solid fa-gear text-xs" aria-hidden="true"></i>
+    <% end %>
+  </div>
+
+  <% if @notifications.any? %>
+    <%# Like Trello, each run of notifications about the same card sits under
+        that card, named with its board and list. %>
+    <div class="max-h-[28rem] overflow-y-auto divide-y divide-line">
+      <%# A board notification ("added you to this board") sits under its
+          board instead, and opens the whole board (_top, not the modal). %>
+      <% @notifications.chunk_while { |a, b| a.heading_key == b.heading_key }.each do |group| %>
+        <div data-notification-group>
+          <% if group.first.board_notification? %>
+            <% board = group.first.notifiable %>
+            <%= link_to board_path(board), data: { turbo_frame: "_top", notification_board: true },
+                class: "block mx-4 mt-3 mb-1 px-3 py-2 rounded-md bg-surface-100 border border-line hover:bg-surface-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" do %>
+              <p class="text-sm font-medium text-ink-700 truncate"><%= board.name %></p>
+              <p class="text-xs text-ink-500">Board</p>
+            <% end %>
+          <% else %>
+            <% card = group.first.card %>
+            <%= link_to card_path(card), data: { turbo_frame: "modal", turbo_action: "advance", notification_card: true },
+                class: "block mx-4 mt-3 mb-1 px-3 py-2 rounded-md bg-surface-100 border border-line hover:bg-surface-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" do %>
+              <p class="text-sm font-medium text-ink-700 truncate"><%= card.title %></p>
+              <p class="text-xs text-ink-500 truncate"><%= card.list.board.name %>: <%= card.list.name %></p>
+            <% end %>
+          <% end %>
+          <% group.each do |notification| %>
+            <%= render "notifications/notification", notification: notification %>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+    <div class="hidden px-4 py-10 text-center" data-notification-filter-target="empty">
+      <p class="text-sm text-ink-500">No unread notifications.</p>
+    </div>
+  <% else %>
+    <div class="px-4 py-12 text-center">
+      <i class="fa-regular fa-bell-slash text-3xl text-ink-300 mb-3" aria-hidden="true"></i>
+      <p class="text-sm text-ink-500">No notifications yet.</p>
+    </div>
+  <% end %>
+  </div>

@@ -40,6 +40,11 @@ that login, so its email and password can't be changed.
   creator is always one. Members add and remove people too, unless an admin limits
   that to admins, but can't remove an admin. Cards, lists, labels, and comments
   have no further role distinction.
+- **Join requests, as in Trello.** Opening a board you aren't on offers **Ask to
+  join**. Its admins get a notification, and add you (as a member or an admin) or
+  decline in Share. The page and the answer are the same whether or not the board
+  exists, so going through board ids tells nobody anything, and asking is limited
+  to 10 times an hour.
 
 ### Lists
 
@@ -66,8 +71,8 @@ that login, so its email and password can't be changed.
 
 ### Notifications
 
-Ten notification types (comments, @mentions, added/removed as a card member,
-added to a board, due-soon, moves/archives/attachments on watched cards, new
+Eleven notification types (comments, @mentions, added/removed as a card member,
+added to a board, join requests, due-soon, moves/archives/attachments on watched cards, new
 cards on watched boards), each independently toggleable in account settings. Unread count shows
 as a live badge in the top nav, kept in sync over Action Cable without a
 page reload. The bell's list groups notifications under their card (with its
@@ -333,8 +338,6 @@ From the app itself:
   link joins the board, whatever address they sign up with, as with Trello's
   invite links. Emails aren't verified, so matching on the address would
   prove nothing.
-- **No Join requests.** Trello lets someone who opens a board they aren't on ask
-  to join it; here they need an invite.
 - **List renames, moves and colours don't appear in the activity feed.** As in
   Trello, which records them without showing them. Board events (created,
   renamed, closed and reopened, lists added, archived and restored, members

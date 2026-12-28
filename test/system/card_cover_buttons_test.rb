@@ -7,7 +7,7 @@ class CardCoverButtonsTest < ApplicationSystemTestCase
     2.times do
       @card.attachments.attach(io: file_fixture("test.png").open, filename: "test.png", content_type: "image/png")
     end
-    @first, @second = @card.attachments.order(:id).to_a
+    @first, @second = @card.attachments_attachments.order(:id).to_a
     @card.update!(cover_attachment_id: @first.id)
 
     sign_in_as users(:one)

@@ -40,7 +40,7 @@ Open the board menu and choose **About this board**. It shows the board's admins
 
 ## Share, print or export a board
 
-Open the board menu and choose **Print, export, and share**. **Link to this board** has a **Copy** button (only the board's members can open the link). **Print** opens your browser's print dialog with the board laid out for paper: every list at full length, without the app's menus. **Export as JSON** downloads everything on the board in one file: lists, cards (archived ones too, marked as archived), labels, checklists, comments, and members' names. Attachments are listed by name only.
+Open the board menu and choose **Print, export, and share**. **Link to this board** has a **Copy** button (only the board's members can open the link; anyone else can [ask to join](/help/members)). **Print** opens your browser's print dialog with the board laid out for paper: every list at full length, without the app's menus. **Export as JSON** downloads everything on the board in one file: lists, cards (archived ones too, marked as archived), labels, checklists, comments, and members' names. Attachments are listed by name only.
 
 ## Board settings
 

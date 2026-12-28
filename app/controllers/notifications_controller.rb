@@ -33,6 +33,8 @@ class NotificationsController < ApplicationController
     # badge) and fall back to the boards index.
     if notification.orphaned?
       redirect_to boards_path, alert: "That notification's card is no longer available."
+    elsif notification.action == "asked_to_join"
+      redirect_to board_path(notification.notifiable, share: 1) # Share has the answers
     elsif notification.board_notification?
       redirect_to board_path(notification.notifiable)
     else
@@ -63,7 +65,7 @@ class NotificationsController < ApplicationController
         @notifications = feed
         render turbo_stream: [
           turbo_stream.replace("notifications_badge", partial: "notifications/badge", locals: { count: 0 }),
-          turbo_stream.replace("notifications_list", template: "notifications/index")
+          turbo_stream.update("notifications_list", partial: "notifications/list")
         ]
       end
     end

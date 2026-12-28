@@ -66,6 +66,21 @@ module ActiveSupport
       pool.checkin(conn) if conn
     end
 
+    # Runs `change` as if it came first while the request in the block waited for its
+    # turn (Board#take_turn): after the request was allowed in, and just before the lock reads the board.
+    def meanwhile(change, &request)
+      changed = false
+      watch = Object.new
+      watch.define_singleton_method(:finish) { |*| }
+      watch.define_singleton_method(:start) do |_name, _id, payload|
+        next if changed || !payload[:sql].match?(/FROM "boards".*FOR NO KEY UPDATE/m)
+        changed = true
+        change.call
+      end
+      ActiveSupport::Notifications.subscribed(watch, "sql.active_record", &request)
+      assert changed, "it never took a turn"
+    end
+
     # Counts SQL queries executed inside the block, excluding schema/
     # transaction chatter.
     def count_queries(&block)

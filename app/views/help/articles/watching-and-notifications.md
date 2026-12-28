@@ -20,7 +20,7 @@ Open a list's **List actions** menu (`⋯`) and choose **Watch**. You're then no
 
 ## What you get notified about
 
-TeamSync has nine notification types, each independently switchable in **Account, Settings**: comments on cards you're a member of, being @mentioned, being added to or removed from a card, due dates coming up, and, for anything you're watching, moves, archives, new attachments, and new cards. Turn off what you don't want; the rest keep working. Each box saves as soon as you click it, and **Select all** turns every type on or off at once.
+TeamSync has eleven notification types, each independently switchable in **Account, Settings**: comments on cards you're a member of, being @mentioned, being added to or removed from a card, being added to a board, someone asking to join a board you're an admin of, due dates coming up, and, for anything you're watching, moves, archives, new attachments, and new cards. Turn off what you don't want; the rest keep working. Each box saves as soon as you click it, and **Select all** turns every type on or off at once.
 
 ## The notification badge
 

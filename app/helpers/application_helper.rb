@@ -7,9 +7,10 @@ module ApplicationHelper
   # True on the board canvas: BoardsController#show, and a card URL opened
   # directly, which CardsController#show answers with the same board page
   # (card modal on top, Trello-style). Use this rather than checking
-  # controller_name/action_name, which would miss the second case.
+  # controller_name/action_name, which would miss the second case, and take in
+  # boards#show for a board you aren't on (join_requests/new).
   def board_page?
-    @board_page || (controller_name == "boards" && action_name == "show")
+    @board_page.present? # BoardPage#prepare_board_page
   end
 
   # The value for <html data-theme="...">, resolved SERVER-SIDE so the correct

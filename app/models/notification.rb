@@ -18,6 +18,7 @@ class Notification < ApplicationRecord
     "added_to_card"     => { title: "Added to a card",            description: "When someone adds you to a card" },
     "removed_from_card" => { title: "You're removed from a card", description: "Someone removes you as a member from a card" },
     "added_to_board"    => { title: "Added to a board",           description: "When someone adds you to a board" },
+    "asked_to_join"     => { title: "Join requests",              description: "When someone asks to join a board you're an admin of" },
     "due_soon"          => { title: "Due dates",                  description: "When a card you're on is coming due" },
     "moved"             => { title: "Cards moved",                description: "Cards you're watching are moved between lists" },
     "archived"          => { title: "Cards archived",             description: "Cards you're watching are archived" },
@@ -135,6 +136,7 @@ class Notification < ApplicationRecord
     when "added_to_card"     then "added you to this card"
     when "removed_from_card" then "removed you from this card"
     when "added_to_board"    then "added you to this board"
+    when "asked_to_join"     then "asked to join this board"
     when "comment"           then "commented on this card"
     when "mention"           then "mentioned you in a comment"
     when "due_soon"          then "is due soon"

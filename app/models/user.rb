@@ -2,6 +2,8 @@ class User < ApplicationRecord
   devise :database_authenticatable, :registerable,
          :recoverable, :rememberable, :validatable
 
+  before_destroy :take_every_turn # before the associations below, so before anything goes
+
   # Switch from :destroy to :nullify on the things that hold historical/audit
   # value — but in practice we never actually destroy users (see deactivate!),
   # so this :nullify is just a safety net for the rare DB-direct delete.
@@ -18,6 +20,16 @@ class User < ApplicationRecord
   has_many :comment_reactions, dependent: :destroy
   has_many :notifications, foreign_key: :recipient_id, dependent: :destroy
   has_many :board_invite_sends, foreign_key: :sender_id, dependent: :delete_all # the invite limit's log
+  has_many :join_requests # boards they've asked to join (see before_destroy below)
+  has_many :join_request_attempts # that limit's log (the database deletes these)
+
+  # After the associations above, so last. What told admins they'd asked to join names
+  # them, which would stop the account being deleted. The lock waits for a request
+  # that's just being made, and holds up any other.
+  before_destroy do
+    lock!
+    withdraw_join_requests
+  end
 
   has_many :shared_boards,    through: :board_users, source: :board
   has_many :favorited_boards, through: :board_favorites, source: :board
@@ -90,11 +102,9 @@ class User < ApplicationRecord
 
   def deactivate!
     transaction do
+      take_every_turn
       update!(deactivated_at: Time.current)
       # Strip them from active assignments but keep their comments/activities intact.
-      # In order, as each takes a turn on its board (Board#take_turn) and keeps it
-      # until they're all done: two people closing their accounts at once mustn't
-      # each hold a board the other is waiting for.
       board_users.order(:board_id).each(&:destroy!)
       card_members.destroy_all
       # Watching is an active subscription, not history — same category as
@@ -106,6 +116,10 @@ class User < ApplicationRecord
       board_watchers.destroy_all
       list_watchers.destroy_all
     end
+    # Nobody can add them now. Only once that's saved: a request being made at the
+    # same moment is then either here to be found, or finds the account closed
+    # (Board#ask_to_join).
+    withdraw_join_requests
   end
 
   def reactivate!
@@ -198,6 +212,16 @@ class User < ApplicationRecord
   end
 
   private
+
+  # Before the account is closed or deleted: a turn on every board whose people, or
+  # who's asking to join them, that changes.
+  def take_every_turn
+    Board.take_turns(all_boards.pluck(:id) | join_requests.pluck(:board_id))
+  end
+
+  def withdraw_join_requests
+    join_requests.includes(:board).each { |join_request| join_request.board.finish_join_request(self) }
+  end
 
   def name_present_for_profile_update
     errors.add(:name, "can't be blank") if self[:name].blank?

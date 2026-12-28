@@ -64,7 +64,8 @@
 
     <%# @open_card_src is set when a card URL is opened directly
         (CardsController#show renders the board page): the frame then loads
-        that card straight away, so the card appears over its board. %>
+        that card straight away, so the card appears over its board. Or Share,
+        from a notification about a join request (BoardsController#show). %>
     <%= turbo_frame_tag "modal", src: @open_card_src, target: "_top", data: { controller: "modal", action: "turbo:before-render@document->modal#close" } %>
   </body>
 </html>

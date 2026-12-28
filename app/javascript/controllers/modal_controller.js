@@ -64,9 +64,23 @@ export default class extends Controller {
     })
   }
 
-  close() {
+  close(event) {
+    if (event?.type === "turbo:before-render" && this.alreadyIn(event.detail.newBody)) return
+
     // Remove the src attribute to empty the frame
     this.element.removeAttribute("src")
     this.element.innerHTML = ""
+  }
+
+  // After a redirect, Turbo says twice that it's about to draw the page. By the
+  // second time it's drawn, and what the page opened with (the layout gives this
+  // frame a src) is what would be closed. Compared in full, as Turbo makes a
+  // frame's src a full address once it has loaded.
+  alreadyIn(newBody) {
+    const [incoming, current] = [newBody.querySelector(`#${this.element.id}`), this.element].map((frame) => {
+      const src = frame?.getAttribute("src")
+      return src && new URL(src, document.baseURI).href
+    })
+    return !!incoming && incoming === current
   }
 }

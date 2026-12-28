@@ -133,7 +133,7 @@
 
     <div data-dropdown-target="menu"
          class="hidden absolute right-0 top-full mt-2 w-96 max-w-[calc(100vw-1rem)] bg-surface-0 rounded-lg shadow-2xl ring-1 ring-hairline z-50 overflow-hidden text-ink-700">
-      <turbo-frame id="notifications_list" src="<%= notifications_path %>" loading="lazy">
+      <turbo-frame id="notifications_list" src="<%= notifications_path %>" loading="lazy" data-refresh-on-open>
         <div class="px-4 py-3 border-b border-line">
           <h3 class="text-sm font-semibold">Notifications</h3>
         </div>
