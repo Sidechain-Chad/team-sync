@@ -377,11 +377,23 @@ export default class extends Controller {
     return !present
   }
 
-  // Flips it, saves it, and flips it back if that didn't work.
+  // Flips it and saves it. Presses can overlap, be answered in any order, and
+  // fail, so once all are answered it's left as the newest one saved made it.
   async toggleSaved(surface, key, token, add, remove) {
-    const request = this.toggleToken(surface, key, token) ? add() : remove()
-    const saved = await request.then((response) => response.ok, () => false)
-    if (!saved) this.toggleToken(surface, key, token)
+    const on = this.toggleToken(surface, key, token)
+    this.saves ||= new WeakMap()
+    if (!this.saves.has(surface)) this.saves.set(surface, {})
+    const saves = this.saves.get(surface)[`${key} ${token}`] ||= { on: !on, shown: on, press: 0, presses: 0, waiting: 0 }
+
+    const press = ++saves.presses
+    saves.shown = on
+    saves.waiting++
+    const saved = await (on ? add() : remove()).then((response) => response.ok, () => false)
+    if (saved && press > saves.press) Object.assign(saves, { on, press })
+
+    if (--saves.waiting > 0) return
+    delete this.saves.get(surface)[`${key} ${token}`]
+    if (saves.shown !== saves.on) this.toggleToken(surface, key, token)
   }
 
   toggleLabel(cardId, colorIndex) {

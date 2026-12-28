@@ -314,7 +314,7 @@
               <i class="fa-solid fa-xmark" aria-hidden="true"></i>
             </button>
           </div>
-          <%= form_with model: @board, url: board_path(@board), method: :patch, data: { controller: "auto-submit", action: "turbo:submit-end->auto-submit#undoIfFailed" }, class: "p-4 space-y-4" do |f| %>
+          <%= form_with model: @board, url: board_path(@board), method: :patch, data: { controller: "auto-submit", action: "formdata->auto-submit#sendOnlyChanged turbo:submit-end->auto-submit#saved" }, class: "p-4 space-y-4" do |f| %>
             <%= hidden_field_tag :settings, "1" %>
             <% [[:show_complete_status, "Complete status", "Show complete status on card front", "The circle that marks a card complete."],
                 [:card_covers, "Covers", "Card covers enabled", "Show image attachments and colours on the front of cards."]].each do |field, heading, label, hint| %>
