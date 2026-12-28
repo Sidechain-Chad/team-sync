@@ -18,8 +18,14 @@ class InvitationsController < ApplicationController
     end
 
     board = invitation.board
-    joined = invitation.accept!(current_user)
-    redirect_to board_path(board), notice: (joined ? "You joined #{board.name}." : nil)
+    notice = case invitation.accept!(current_user)
+             when :joined     then "You joined #{board.name}."
+             when :made_admin then "You're now an admin of #{board.name}."
+             end
+    # Cancelled just now, unless it was their own other click that used it.
+    return invalid_invite unless notice || current_user.all_boards.exists?(board.id)
+
+    redirect_to board_path(board), notice: notice
   end
 
   def join
@@ -32,7 +38,9 @@ class InvitationsController < ApplicationController
                          notice: "Sign in to join #{board.name}, or sign up if you're new."
     end
 
-    joined = board.join(current_user)
+    joined = board.join_by_link(params[:token], current_user)
+    return invalid_invite unless joined || current_user.all_boards.exists?(board.id) # turned off just now
+
     redirect_to board_path(board), notice: (joined ? "You joined #{board.name}." : nil)
   end
 

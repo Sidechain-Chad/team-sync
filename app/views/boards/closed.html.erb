@@ -54,9 +54,9 @@
                 </p>
               </div>
 
-              <%# Owner-only, matching boards#reopen's set_owned_board guard —
-                  a shared member sees the row but no Reopen or Delete control. %>
-              <% if board.owner?(current_user) %>
+              <%# For its admins, matching boards#reopen's set_admin_board guard —
+                  a member sees the row but no Reopen or Delete control. %>
+              <% if @admin_board_ids.include?(board.id) %>
                 <%= button_to reopen_board_path(board),
                     method: :patch,
                     form: { class: "m-0 shrink-0" },

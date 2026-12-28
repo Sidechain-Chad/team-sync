@@ -1,3 +1,5 @@
+<% admin = @board.admin?(current_user) %>
+<% can_share = @board.shareable_by?(current_user) %>
 <div class="max-w-md mx-auto py-10 px-4">
   <div class="bg-surface-0 p-6 rounded-lg shadow-sm border border-line">
 
@@ -9,7 +11,7 @@
     <% if @board.closed? %>
       <p class="text-sm text-ink-700"><%= ClosedBoards::MESSAGE %></p>
       <%# Only once closed, as in Trello (boards#destroy enforces it). %>
-      <% if @board.owner?(current_user) %>
+      <% if admin %>
         <div class="pt-4 border-t border-line mt-6">
           <%= link_to "Delete board", board_path(@board), data: { turbo_method: :delete, turbo_confirm: "Delete this entire board and all cards?" }, class: "text-danger-fg-muted text-sm hover:text-danger-fg" %>
         </div>
@@ -63,17 +65,18 @@
   <div>
     <h3 class="text-lg font-bold text-ink-700 mb-4">Team Members</h3>
 
-    <% if @board.owner?(current_user) %>
+    <% if can_share %>
       <div class="bg-surface-50 p-4 rounded-lg mb-6">
-        <%= form_with url: board_board_users_path(@board), method: :post, class: "flex gap-2" do |f| %>
-          <%= f.email_field :email, placeholder: "teammate@example.com", class: "flex-1 border-line rounded-md shadow-sm focus:border-brand-700 focus:ring-brand-700", required: true %>
+        <%= form_with url: board_board_users_path(@board), method: :post, class: "flex flex-wrap gap-2" do |f| %>
+          <%= f.email_field :email, placeholder: "teammate@example.com", class: "flex-1 basis-52 sm:basis-40 min-w-0 border-line rounded-md shadow-sm focus:border-brand-700 focus:ring-brand-700", required: true %>
+          <%= render "boards/role_select", selected: "member", label: "Add them as" if admin %>
           <%= f.submit "Invite", class: "bg-brand-600 text-white px-4 py-2 rounded-md hover:bg-brand-700 cursor-pointer" %>
         <% end %>
       </div>
     <% end %>
 
     <div class="space-y-3">
-      <% @board.board_users.includes(user: { avatar_attachment: :blob }).each do |membership| %>
+      <% @board.board_users.includes(user: { avatar_attachment: :blob }).order(:id).each do |membership| %>
         <% member = membership.user %>
 
         <div class="flex justify-between items-center bg-surface-0 p-3 border rounded shadow-sm">
@@ -91,8 +94,16 @@
 
           <% if @board.owner?(member) %>
             <span class="text-xs text-ink-300 italic px-3 py-1">Owner</span>
-          <% elsif @board.owner?(current_user) %>
-            <%= button_to "Remove", board_board_user_path(@board, membership), method: :delete, class: "text-danger-fg-muted text-xs hover:text-danger-fg border border-danger-line hover:bg-danger-50 px-3 py-1 rounded transition" %>
+          <% else %>
+            <%# Roles are changed in Share. %>
+            <div class="flex items-center gap-3">
+              <% if membership.admin? %>
+                <span class="text-xs text-ink-500">Admin</span>
+              <% end %>
+              <% if can_share && member != current_user && (admin || !membership.admin?) %>
+                <%= button_to "Remove", board_board_user_path(@board, membership), method: :delete, class: "text-danger-fg-muted text-xs hover:text-danger-fg border border-danger-line hover:bg-danger-50 px-3 py-1 rounded transition" %>
+              <% end %>
+            </div>
           <% end %>
         </div>
       <% end %>

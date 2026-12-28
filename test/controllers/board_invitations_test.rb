@@ -89,12 +89,13 @@ class BoardInvitationsTest < ActionDispatch::IntegrationTest
     assert_match "couldn't be sent", flash[:alert]
   end
 
-  test "only the owner can invite, and not to someone else's board" do
+  test "a member can't invite once that's limited to admins, nor the owner to someone else's board" do
+    @board.update!(members_manage_people: false)
     member = users(:two)
     @board.board_users.find_or_create_by!(user: member)
     sign_in member
 
-    invite "newperson@example.com"
+    post board_board_users_url(@board), params: { email: "newperson@example.com" }
     assert_response :not_found
 
     sign_in @owner
@@ -205,7 +206,8 @@ class BoardInvitationsTest < ActionDispatch::IntegrationTest
     assert_not_equal old, @board.reload.invite_token
   end
 
-  test "only the owner manages the invite link, and only on their own board" do
+  test "limited to admins, a member can't manage the invite link, nor the owner another board's" do
+    @board.update!(members_manage_people: false)
     member = users(:two)
     @board.board_users.find_or_create_by!(user: member)
     sign_in member
@@ -464,7 +466,8 @@ class BoardInvitationsTest < ActionDispatch::IntegrationTest
     assert_match join_board_url(@board.invite_token), response.body
   end
 
-  test "a member sees who's invited but can't manage invites or the link" do
+  test "limited to admins, a member sees who's invited but can't manage invites or the link" do
+    @board.update!(members_manage_people: false)
     @board.invitations.create!(email: "pending@example.com", inviter: @owner)
     @board.regenerate_invite_link!
     member = users(:two)

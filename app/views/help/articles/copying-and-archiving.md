@@ -18,7 +18,7 @@ From a list's **List actions** menu, choose **Copy list**. It copies every activ
 
 ## Copy a board
 
-Open the board menu and choose **Copy board**. TeamSync copies the board's lists, active cards, labels, and members, along with its logo and background. Archived cards, favorites, closed state, comments, and activity history are left behind. Anyone who can already see the board can copy it, not only its owner.
+Open the board menu and choose **Copy board**. TeamSync copies the board's lists, active cards, labels, and members, along with its logo and background. Archived cards, favorites, closed state, comments, and activity history are left behind. Anyone who can already see the board can copy it. The copy is yours, and everyone else on it joins as a member, whatever they were on the original.
 
 ## Archive a card
 

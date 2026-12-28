@@ -170,10 +170,13 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   def go_offline = set_offline(true)
   def go_online = set_offline(false)
 
-  def set_offline(offline)
+  # Every answer takes a second and a half. go_online puts it back.
+  def slow_network = set_offline(false, latency: 1500)
+
+  def set_offline(offline, latency: 0)
     page.driver.browser.execute_cdp("Network.enable")
     page.driver.browser.execute_cdp("Network.emulateNetworkConditions",
-      offline: offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1)
+      offline: offline, latency: latency, downloadThroughput: -1, uploadThroughput: -1)
   end
 
   # Press Escape without moving focus.

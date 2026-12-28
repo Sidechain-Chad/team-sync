@@ -1,15 +1,17 @@
 <%# Trello's "Share board" dialog, in the modal frame (opened from the
-    header's Share button). The owner invites by email and removes members;
-    the forms target this same frame, and BoardUsersController sends them back
+    header's Share button). Whoever can add and remove people (@can_share) invites
+    by email and removes them; admins (@admin) choose each person's role. The
+    forms target this same frame, and BoardUsersController sends them back
     here (from_share) so the dialog re-renders with the result. Escape or the
     × closes it client-side (modal#close) — keyboard_controller treats it like
     the card modal via data-modal-target/data-modal-exit. %>
 <%= turbo_frame_tag "modal" do %>
-  <div class="fixed inset-0 z-modal flex items-start justify-center bg-scrim/60 pt-12 px-4"
-       data-action="click->modal#close">
-    <div class="w-full max-w-xl bg-surface-0 rounded-lg shadow-2xl text-ink-700"
+  <div class="fixed inset-0 z-modal flex items-start justify-center bg-scrim/60 py-12 px-4 overflow-y-auto"
+       data-controller="share"
+       data-action="click->share#click:capture click->modal#close turbo:submit-start->share#saving turbo:before-fetch-response->share#answered turbo:submit-end->share#saved turbo:frame-missing@document->share#elsewhere">
+    <div class="group/share w-full max-w-xl bg-surface-0 rounded-lg shadow-2xl text-ink-700"
          role="dialog" aria-modal="true" aria-labelledby="share_board_title" tabindex="-1"
-         data-modal-target="dialog"
+         data-modal-target="dialog" data-share-target="dialog"
          data-controller="stop-propagation" data-action="click->stop-propagation#stop">
 
       <div class="flex items-center justify-between px-6 py-4 border-b border-line">
@@ -22,17 +24,20 @@
         <% end %>
       </div>
 
-      <div class="px-6 py-5 space-y-5">
+      <%# Fades if saving takes a moment. %>
+      <div class="px-6 py-5 space-y-5 transition-opacity group-aria-busy/share:opacity-60 group-aria-busy/share:delay-300">
         <% if flash[:notice] || flash[:alert] %>
-          <p class="text-sm rounded px-3 py-2 <%= flash[:alert] ? "bg-danger-50 text-danger-fg" : "bg-success-100 text-success-fg" %>" role="status"><%= flash[:alert] || flash[:notice] %></p>
+          <p class="text-sm rounded px-3 py-2 <%= flash[:alert] ? "bg-danger-50 text-danger-fg" : "bg-success-100 text-success-fg" %>" role="status" data-share-target="notice"><%= flash[:alert] || flash[:notice] %></p>
         <% end %>
+        <p hidden class="scroll-mt-4 text-sm rounded px-3 py-2 bg-danger-50 text-danger-fg" role="alert" data-share-target="error">That may not have been saved. Try again, or reload the page.</p>
 
-        <% if @board.owner?(current_user) %>
+        <% if @can_share %>
           <%= form_with url: board_board_users_path(@board, from_share: true), method: :post,
-                        data: { turbo_frame: "modal" }, class: "flex gap-2" do |f| %>
+                        data: { turbo_frame: "modal" }, class: "flex flex-wrap gap-2" do |f| %>
             <%= f.label :email, "Email address", class: "sr-only" %>
             <%= f.email_field :email, required: true, autofocus: true, placeholder: "Email address",
-                class: "flex-1 border border-line rounded-md px-3 py-2 text-sm bg-surface-0 focus:outline-none focus:ring-2 focus:ring-brand-700" %>
+                class: "flex-1 basis-52 min-w-0 border border-line rounded-md px-3 py-2 text-sm bg-surface-0 focus:outline-none focus:ring-2 focus:ring-brand-700" %>
+            <%= render "boards/role_select", selected: "member", label: "Add them as" if @admin %>
             <%= f.submit "Share", class: "bg-brand-600 hover:bg-brand-700 text-white font-medium px-4 py-2 rounded-md text-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1" %>
           <% end %>
 
@@ -65,7 +70,7 @@
             </div>
           </div>
         <% else %>
-          <p class="text-sm text-ink-500">Only the board's owner can invite or remove members.</p>
+          <p class="text-sm text-ink-500">Only this board's admins can add or remove people.</p>
         <% end %>
 
         <div>
@@ -76,36 +81,69 @@
               <span class="flex-1 text-sm font-medium"><%= @board.user.display_name %><%= " (you)" if @board.user == current_user %></span>
               <span class="text-xs text-ink-500">Admin</span>
             </li>
+            <%# On a phone the controls go under the name rather than squeezing it out. %>
             <% @memberships.each do |membership| %>
-              <li class="flex items-center gap-3">
+              <li class="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <%= render "shared/avatar", user: membership.user, size: "h-8 w-8", text_size: "text-xs" %>
-                <span class="flex-1 text-sm font-medium"><%= membership.user.display_name %><%= " (you)" if membership.user == current_user %></span>
-                <span class="text-xs text-ink-500">Member</span>
-                <% if @board.owner?(current_user) %>
-                  <%= button_to "Remove", board_board_user_path(@board, membership, from_share: true),
-                      method: :delete, form: { data: { turbo_frame: "modal" } },
-                      class: "text-xs text-danger-fg-muted hover:text-danger-fg border border-danger-line hover:bg-danger-50 px-2.5 py-1 rounded cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
-                <% end %>
+                <span class="flex-1 basis-24 min-w-0 text-sm font-medium truncate"><%= membership.user.display_name %><%= " (you)" if membership.user == current_user %></span>
+                <div class="ml-auto flex items-center gap-3">
+                  <% if @admin %>
+                    <%= render "boards/role_menu", url: board_board_user_path(@board, membership, from_share: true),
+                               admin: membership.admin?, name: membership.user.display_name %>
+                  <% else %>
+                    <span class="text-xs text-ink-500"><%= membership.admin? ? "Admin" : "Member" %></span>
+                  <% end %>
+                  <%# Your own row leaves the board, which is a page of its own. %>
+                  <% if membership.user == current_user %>
+                    <%= button_to "Leave", leave_board_path(@board), method: :delete,
+                        form: { data: { turbo_frame: "_top", turbo_confirm: BoardsHelper::LEAVE_WARNING } },
+                        class: "text-xs text-danger-fg-muted hover:text-danger-fg border border-danger-line hover:bg-danger-50 px-2.5 py-1 rounded cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
+                  <% elsif @can_share && (@admin || !membership.admin?) %>
+                    <%= button_to "Remove", board_board_user_path(@board, membership, from_share: true),
+                        method: :delete, form: { data: { turbo_frame: "modal" } },
+                        "aria-label": "Remove #{membership.user.display_name}",
+                        class: "text-xs text-danger-fg-muted hover:text-danger-fg border border-danger-line hover:bg-danger-50 px-2.5 py-1 rounded cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
+                  <% end %>
+                </div>
               </li>
             <% end %>
             <%# Invited by email, no account yet (Trello lists them as pending). %>
             <% @invitations.each do |invitation| %>
-              <li class="flex items-center gap-3">
+              <li class="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span class="h-8 w-8 shrink-0 rounded-full bg-surface-200 flex items-center justify-center" aria-hidden="true">
                   <i class="fa-regular fa-envelope text-xs text-ink-500"></i>
                 </span>
-                <span class="flex-1 min-w-0 text-sm text-ink-700 truncate"><%= invitation.email %></span>
-                <span class="text-xs text-ink-500">Invited</span>
-                <% if @board.owner?(current_user) %>
-                  <%= button_to "Cancel", board_board_invitation_path(@board, invitation, from_share: true),
-                      method: :delete, form: { data: { turbo_frame: "modal" } },
-                      "aria-label": "Cancel the invite to #{invitation.email}",
-                      class: "text-xs text-danger-fg-muted hover:text-danger-fg border border-danger-line hover:bg-danger-50 px-2.5 py-1 rounded cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
-                <% end %>
+                <span class="flex-1 basis-24 min-w-0 text-sm text-ink-700 truncate"><%= invitation.email %></span>
+                <div class="ml-auto flex items-center gap-3">
+                  <% if @admin %>
+                    <span class="text-xs text-ink-500">Invited</span>
+                    <%= render "boards/role_menu", url: board_board_invitation_path(@board, invitation, from_share: true),
+                               admin: invitation.admin?, name: invitation.email %>
+                  <% else %>
+                    <span class="text-xs text-ink-500"><%= invitation.admin? ? "Invited as admin" : "Invited" %></span>
+                  <% end %>
+                  <% if @can_share && (@admin || !invitation.admin?) %>
+                    <%= button_to "Cancel", board_board_invitation_path(@board, invitation, from_share: true),
+                        method: :delete, form: { data: { turbo_frame: "modal" } },
+                        "aria-label": "Cancel the invite to #{invitation.email}",
+                        class: "text-xs text-danger-fg-muted hover:text-danger-fg border border-danger-line hover:bg-danger-50 px-2.5 py-1 rounded cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
+                  <% end %>
+                </div>
               </li>
             <% end %>
           </ul>
         </div>
+
+        <% if @admin %>
+          <%= form_with url: board_permissions_path(@board, from_share: true), method: :patch,
+                        data: { turbo_frame: "modal", action: "change->share#save" }, class: "pt-4 border-t border-line" do |f| %>
+            <label class="flex items-start gap-2 text-sm text-ink-700 cursor-pointer">
+              <%= f.check_box :members_manage_people, checked: @board.members_manage_people?, role: "switch",
+                  class: "mt-0.5 rounded border-line accent-brand-600 focus:ring-2 focus:ring-brand-700" %>
+              <span>Members can add and remove people<span class="block text-xs text-ink-500">When this is off, only admins can. Switching it off also turns off the invite link.</span></span>
+            </label>
+          <% end %>
+        <% end %>
       </div>
     </div>
   </div>

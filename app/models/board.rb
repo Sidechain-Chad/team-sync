@@ -77,6 +77,13 @@ class Board < ApplicationRecord
   scope :open,   -> { where(closed_at: nil) }
   scope :closed, -> { where.not(closed_at: nil) }
 
+  # Limiting who adds people to admins turns the invite link off: any member could
+  # have copied it. An admin can make a new one.
+  before_update if: -> { members_manage_people_changed?(to: false) } do
+    self.invite_token = nil
+    invite_token_will_change! # one made since this was read goes too
+  end
+
   def closed?
     closed_at.present?
   end
@@ -100,8 +107,8 @@ class Board < ApplicationRecord
   # first, a {source_label_id => new_label_id} map is built, and every card copy
   # translates through it.
   #
-  # Copied:  description, background colour and tile settings, labels (as new
-  #          rows), lists in position order, each list's ACTIVE
+  # Copied:  description, background colour, tile and people settings, labels (as
+  #          new rows), lists in position order, each list's ACTIVE
   #          cards with their full association tree, board_users, avatar and
   #          background (the SAME blobs — no re-upload, no Cloudinary round trip;
   #          the active_storage_attachments → blobs FK makes sharing safe, and
@@ -114,7 +121,9 @@ class Board < ApplicationRecord
   #
   # board_users ARE copied deliberately: those users already had access to the
   # source, and leaving them out would strand copied card_members on a board they
-  # can't open — inconsistent state we'd then have to go and strip.
+  # can't open — inconsistent state we'd then have to go and strip. They come
+  # across as members, not admins: whoever made the copy decides who else can
+  # delete it.
   #
   # One transaction for the entire board, so a failure part-way through can never
   # leave a half-copied board behind.
@@ -129,7 +138,8 @@ class Board < ApplicationRecord
     transaction do
       copy = Board.create!(name: name.presence || "Copy of #{self.name}", user: user,
                            description: description, background_preset: background_preset,
-                           show_complete_status: show_complete_status, card_covers: card_covers)
+                           show_complete_status: show_complete_status, card_covers: card_covers,
+                           members_manage_people: members_manage_people)
 
       # seed_default_labels fired on create. A copy brings its own, so clear the
       # defaults rather than ending up with both.
@@ -179,6 +189,58 @@ class Board < ApplicationRecord
     user_id == user.id
   end
 
+  # The creator, or a member made an admin (Trello's Admin role).
+  def admin?(user)
+    return false unless user
+    owner?(user) || user.admin_boards.exists?(id)
+  end
+
+  # Can `user` add and remove people here?
+  def shareable_by?(user)
+    return false unless user
+    owner?(user) || user.boards_to_share.exists?(id)
+  end
+
+  # Everyone but the creator, whose own membership row (they once added their own
+  # email) isn't one to change or remove: they're always on the board, as an admin.
+  def memberships
+    board_users.where.not(user_id: user_id).order(:id)
+  end
+
+  def admins
+    [user] + memberships.where(admin: true).includes(user: { avatar_attachment: :blob }).map(&:user)
+  end
+
+  # The memberships `user` can remove, given that they can share the board. A
+  # member can't remove an admin.
+  def memberships_removable_by(user)
+    admin?(user) ? memberships : memberships.where(admin: false)
+  end
+
+  # Nor cancel an invite to be one.
+  def invitations_removable_by(user)
+    admin?(user) ? invitations : invitations.where(admin_by: nil)
+  end
+
+  # Whatever changes who's on the board, or as what, takes turns on the board's own
+  # row, so that each goes by how the last one left it, and no two can hold what the
+  # other is waiting for. (Saving members_manage_people locks that row anyway.) Not
+  # Rails' usual FOR UPDATE, which would hold up adding a list too.
+  TURN = "FOR NO KEY UPDATE"
+
+  def take_turn(&block) = with_lock(TURN, &block)
+
+  # A turn for `by`, who must be allowed to add and remove people when it comes
+  # (or with admin: true, be an admin), whatever they were when they asked.
+  # Otherwise RecordNotFound, which is a 404.
+  def change_people(by:, admin: false)
+    take_turn do
+      raise ActiveRecord::RecordNotFound unless admin ? admin?(by) : shareable_by?(by)
+
+      yield
+    end
+  end
+
   def active_members
     ([user] + members).uniq.reject(&:deactivated?)
   end
@@ -211,8 +273,9 @@ class Board < ApplicationRecord
   # Trello's Share board. An address with an account joins the board at once
   # and is notified ("added you to this board"); one with no account gets an
   # invite, emailed with the link that joins (BoardInvitation). Sharing again
-  # to a pending invite sends its email again.
-  def share_with(email, by:)
+  # to a pending invite sends its email again. `admin` is the role they get.
+  # RecordNotFound if `by` can't do this (#change_people).
+  def share_with(email, by:, admin: false)
     email = email.to_s.strip.downcase
     user = User.find_by(email: email) # Devise stores emails downcased
 
@@ -222,13 +285,14 @@ class Board < ApplicationRecord
       # They can't sign in, and #active_members would leave them out.
       ShareResult.new(status: :deactivated, email: email)
     elsif user
-      return ShareResult.new(status: :already_member, email: email) unless add_member(user)
+      added = change_people(by: by, admin: admin) { add_member(user, admin: admin) }
+      return ShareResult.new(status: :already_member, email: email) unless added
 
       log_activity(by, "added_member", user.display_name)
       Notification.deliver(recipient: user, actor: by, notifiable: self, action: "added_to_board")
       ShareResult.new(status: :added, email: email, name: user.display_name)
     else
-      invite_by_email(email, by)
+      invite_by_email(email, by, admin)
     end
   end
 
@@ -239,38 +303,51 @@ class Board < ApplicationRecord
                  .map { |email| share_with(email, by: inviter) }
   end
 
-  # Joins `user` to the board as a member, from an invite or the invite link
-  # (Trello's "joined this board"). The owner already has the board, and a
-  # member is already in: neither gets a second row or event.
+  # Joins `user` to the board, from an invite (which says as what) or the invite
+  # link (always as a member): Trello's "joined this board". The owner already
+  # has the board, and a member is already in: neither gets a second row or event.
   # True when they joined just now.
-  def join(user)
+  def join(user, admin: false)
     return false if user == self.user
-    return false unless add_member(user)
+    return false unless add_member(user, admin: admin)
 
     log_activity(user, "joined_board")
     true
   end
 
-  # Makes `user` a member: true when they weren't one already. One row per
+  # #join from the invite link, if `token` is still it when their turn comes.
+  def join_by_link(token, user)
+    take_turn { invite_token == token && join(user) }
+  end
+
+  # Puts `user` on the board: true when they weren't already. One row per
   # person (a unique index): two requests at once (a double-clicked invite
   # link) can both find none, and the one whose insert loses finds the
   # winner's row instead. The insert has its own savepoint so that loss
   # doesn't abort a surrounding transaction (BoardInvitation#accept!).
-  # Either way any invite pending for their address is done with.
-  def add_member(user)
+  def add_member(user, admin: false)
     added =
       if board_users.exists?(user: user)
         false
       else
         begin
-          transaction(requires_new: true) { board_users.create!(user: user) }
+          transaction(requires_new: true) { board_users.create!(user: user, admin: admin) }
           true
         rescue ActiveRecord::RecordNotUnique
           false
         end
       end
-    invitations.where(email: user.email.downcase).delete_all
+    finish_with_invites(user)
     added
+  end
+
+  # Drops the invites pending for `user`'s address, now that they're on the board.
+  # One to be an admin outlives them being a member: emails aren't verified, so
+  # only its link can make them one (BoardInvitation#accept!).
+  def finish_with_invites(user)
+    pending = invitations.where(email: user.email.downcase)
+    pending = pending.where(admin_by: nil) unless admin?(user)
+    pending.delete_all
   end
 
   # Trello's "Anyone with the link can join as a member". A new token
@@ -288,11 +365,14 @@ class Board < ApplicationRecord
   # #share_with to an address with no account: a pending invite, emailed.
   # Sharing again re-sends it once the resend wait is over. Each email takes
   # one of the sharer's hourly sends (BoardInviteSend).
-  def invite_by_email(email, by)
+  def invite_by_email(email, by, admin)
     invitation = invitations.find_or_initialize_by(email: email)
+    # Sharing again can make it an admin's, but never a member's: Share's role menu
+    # starts on Member, so a resend may not mean it. Its own menu can.
+    invitation.change_role(admin: true, by: by) if admin && invitation.persisted?
     return ShareResult.new(status: :recently_sent, email: email) if invitation.recently_sent?
     if invitation.new_record?
-      invitation.inviter = by
+      invitation.assign_attributes(inviter: by, admin_by: (by if admin))
       return ShareResult.new(status: :invalid, email: email, emailed: false) unless invitation.valid?
     end
     slot = BoardInviteSend.reserve(by)
@@ -303,7 +383,7 @@ class Board < ApplicationRecord
     begin
       if invitation.new_record?
         begin
-          invitation.save!
+          change_people(by: by, admin: admin) { invitation.save! }
         rescue ActiveRecord::RecordNotUnique
           # A double-submitted Share: the other request saved it and is
           # sending its email.

@@ -1,0 +1,6 @@
+<%# One person's (or invite's) role in Share, saved as soon as it's changed. Locals:
+    url, admin (are they one now?), name. %>
+<%= form_with url: url, method: :patch,
+    data: { turbo_frame: "modal", action: "change->share#save" } do %>
+  <%= render "boards/role_select", selected: admin ? "admin" : "member", label: "Role of #{name}", small: true %>
+<% end %>

@@ -12,13 +12,15 @@ To add a logo or invite people, open the board's menu (`⋯`) and choose **Edit 
 
 ## Invite people to a board
 
-Click **Share** in the board's header. Only the board's owner can invite people or remove them.
+Click **Share** in the board's header. Any member can add and remove people, unless one of the board's admins has limited that to admins. If you're an admin, choose **Member** or **Admin** beside the email address to say what they join as; see [Members on cards and boards](/help/members) for what each can do.
 
 - **Someone with a TeamSync account:** type their email address and click **Share**. They're added straight away and get a notification.
 - **Someone new:** type their email address the same way. TeamSync emails them an invite, and they show under **Board members** as **Invited** until they join. The link in the email takes them to sign up (or sign in) and onto the board. To withdraw an invite, click **Cancel** beside it. Sharing to the same address again sends the email again, once a few minutes have passed since the last one. To limit unwanted mail, one person can send up to 20 invite emails an hour, resends included.
 - **An invite link:** under **Anyone with the link can join as a member**, click **Create link**, then **Copy link** and send it however you like. Anyone signed in who opens it joins the board. **Delete link** turns it off, and creating a new link retires the old one. Someone you remove from the board can still rejoin with a link they kept, so delete or replace it if that matters.
 
 The board's **Activity** shows "invited an unconfirmed member to this board" for an email invite, and "joined this board" when someone joins.
+
+To limit adding and removing people to admins, an admin switches off **Members can add and remove people** at the bottom of Share. That also turns off the board's invite link, as any member could have copied it; an admin can create a new one.
 
 ## Set a background
 
@@ -34,7 +36,7 @@ Click the star icon on a board tile, or on the board itself, to add it to **Star
 
 ## Describe a board
 
-Open the board menu and choose **About this board**. It shows who administers the board (its creator) and the board's description: click the description, or **Edit**, to write one, then **Save**. Any member can edit it.
+Open the board menu and choose **About this board**. It shows the board's admins and its description: click the description, or **Edit**, to write one, then **Save**. Any member can edit it.
 
 ## Share, print or export a board
 
@@ -46,14 +48,14 @@ Open the board menu and choose **Settings** for two switches that change what ev
 
 ## See a board's activity
 
-Open the board's `⋯` menu and choose **Activity** for everything that has happened on the board, newest first, with **Load more** at the bottom. That covers its cards and the board itself: who created, renamed, closed or reopened it, changed its description, added, archived or restored a list, or added a member. Renaming or moving a list isn't listed. Switch between **All** and **Comments** at the top to see only the discussion. Your own board changes also show on your account's **Activity** page.
+Open the board's `⋯` menu and choose **Activity** for everything that has happened on the board, newest first, with **Load more** at the bottom. That covers its cards and the board itself: who created, renamed, closed or reopened it, changed its description, added, archived or restored a list, added a member, or made someone an admin. Renaming or moving a list isn't listed. Switch between **All** and **Comments** at the top to see only the discussion. Your own board changes also show on your account's **Activity** page.
 
 ## Close and reopen a board
 
-Open the board menu and choose **Close board**. Closed boards drop out of your workspace page and out of search, and move to **Closed boards** in the sidebar. Reopening is owner-only: click **Reopen** next to the board there.
+Open the board menu and choose **Close board**. Closed boards drop out of your workspace page and out of search, and move to **Closed boards** in the sidebar. Only the board's admins can close or reopen it: click **Reopen** next to the board there.
 
-Nobody can change a closed board until it's reopened: its lists and cards can be opened and read, but the editing controls are gone. You can still star, watch, copy, print, export or leave it, and its owner can still add and remove members.
+Nobody can change a closed board until it's reopened: its lists and cards can be opened and read, but the editing controls are gone. You can still star, watch, copy, print, export or leave it, and whoever could add and remove people still can.
 
 ## Delete a board
 
-As in Trello, a board is closed before it can be deleted. Close it first, then either open the closed board's menu and choose **Delete board**, or click **Delete** next to it on the **Closed boards** page. This is permanent and only available to the board's owner.
+As in Trello, a board is closed before it can be deleted. Close it first, then either open the closed board's menu and choose **Delete board**, or click **Delete** next to it on the **Closed boards** page. This is permanent and only available to the board's admins.

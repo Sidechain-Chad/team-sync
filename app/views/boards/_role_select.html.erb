@@ -1,0 +1,7 @@
+<%# Trello's Admin / Member choice. Locals: selected ("admin" or "member"), label
+    (what it's for, read out), and optionally small: true for the one in a row of
+    Share (boards/role_menu). %>
+<% small = local_assigns[:small] %>
+<%= select_tag :role, options_for_select([["Member", "member"], ["Admin", "admin"]], selected),
+    id: nil, "aria-label": label,
+    class: "#{small ? "text-xs rounded px-1.5 py-1" : "text-sm rounded-md px-2 py-2"} border border-line text-ink-700 bg-surface-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand-700" %>

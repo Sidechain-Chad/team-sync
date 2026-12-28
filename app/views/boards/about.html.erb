@@ -1,4 +1,4 @@
-<%# Trello's board menu > About this board: the board admin and the board's
+<%# Trello's board menu > About this board: the board's admins and its
     description. Lives in the menu's lazy "board_about" frame; Edit swaps in
     the form (edit=1) and saving lands back here (boards#update, about=1). %>
 <%= turbo_frame_tag "board_about" do %>
@@ -7,10 +7,14 @@
       <h4 class="flex items-center gap-2 text-sm font-semibold mb-2">
         <i class="fa-regular fa-user text-ink-500" aria-hidden="true"></i> Board admins
       </h4>
-      <div class="flex items-center gap-2">
-        <%= render "shared/avatar", user: @board.user, size: "h-8 w-8", text_size: "text-[11px]" %>
-        <span class="text-sm"><%= @board.user.display_name %></span>
-      </div>
+      <ul class="space-y-2">
+        <% @board.admins.each do |admin| %>
+          <li class="flex items-center gap-2">
+            <%= render "shared/avatar", user: admin, size: "h-8 w-8", text_size: "text-[11px]" %>
+            <span class="min-w-0 truncate text-sm"><%= admin.display_name %></span>
+          </li>
+        <% end %>
+      </ul>
     </section>
 
     <section>
