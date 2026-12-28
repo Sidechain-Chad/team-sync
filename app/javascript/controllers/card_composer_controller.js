@@ -16,6 +16,7 @@ import { createKeyFor } from "create_key"
 //     composer into the same frame; connect() focuses it and keeps it in view,
 //     so cards can be typed one after another.
 //
+//   * If the card can't be added, the box stays as it is and says so.
 //   * A teammate's change can re-render the whole list. The composer moves into
 //     the new copy as it is: same text, caret, focus and any save under way.
 //
@@ -72,8 +73,13 @@ function putCarriedBack() {
   })
 }
 
+// Being sent to another page isn't success: that's signing in again.
+function added({ success, fetchResponse }) {
+  return success && !fetchResponse.redirected
+}
+
 export default class extends Controller {
-  static targets = ["form", "input", "closed", "open", "createKey"]
+  static targets = ["form", "input", "closed", "open", "createKey", "error"]
 
   initialize() {
     this.submitting = false
@@ -113,8 +119,8 @@ export default class extends Controller {
   onSubmittedWhileAway(event) {
     if (event.detail.formSubmission.formElement !== this.formTarget) return
 
-    this.submitted()
-    if (!event.detail.success) return
+    this.submitted(event)
+    if (!added(event.detail)) return
 
     this.inputTarget.value = ""
     this.openTarget.value = ""
@@ -141,11 +147,28 @@ export default class extends Controller {
     }
 
     this.submitting = true
+    this.errorTarget.hidden = true
     this.createKeyTarget.value = createKeyFor(this.element, this.inputTarget.value.trim())
   }
 
-  submitted() {
+  // Turbo would put an error page, or the sign-in page, in the box's place:
+  // "Content missing", and the title gone.
+  keepIfNotAdded(event) {
+    const { fetchResponse } = event.detail
+    if (!added({ success: fetchResponse.succeeded, fetchResponse })) event.preventDefault()
+  }
+
+  submitted(event) {
     this.submitting = false
+    if (added(event.detail)) return
+
+    this.openTarget.value = "" // it may be tried again without Shift
+    this.errorTarget.hidden = false
+    // After a click on Add card the focus is on that button, or nowhere, as it's
+    // disabled while sending: the next letters typed would be read as shortcuts.
+    const { submitter } = event.detail.formSubmission
+    if ([document.body, submitter].includes(document.activeElement)) this.inputTarget.focus({ preventScroll: true })
+    this.element.scrollIntoView({ block: "nearest" })
   }
 
   close(event) {
