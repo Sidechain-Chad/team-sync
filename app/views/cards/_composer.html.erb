@@ -12,7 +12,7 @@
      data-label-typeahead-members-value="<%= board.labels.map { |l| l.name.presence || l.color }.uniq.to_json %>">
   <%= form_with(model: [list, Card.new], class: "space-y-2",
                 data: { card_composer_target: "form",
-                        action: "submit->card-composer#guard turbo:submit-end->card-composer#submitted" }) do |f| %>
+                        action: "submit->card-composer#guard turbo:before-fetch-response->card-composer#keepIfNotAdded turbo:submit-end->card-composer#submitted" }) do |f| %>
     <%# Set by Shift+Enter: create the card, then open it (trello.com/shortcuts). %>
     <%= hidden_field_tag :open, "", data: { card_composer_target: "open" } %>
     <%# So the same card sent twice is added once (create_key.js). %>
@@ -37,6 +37,9 @@
         class="hidden absolute left-2 right-2 z-menu list-none p-1 bg-surface-0 border border-line rounded-md shadow-xl max-h-48 overflow-y-auto"></ul>
     <ul data-label-typeahead-target="dropdown"
         class="hidden absolute left-2 right-2 z-menu list-none p-1 bg-surface-0 border border-line rounded-md shadow-xl max-h-48 overflow-y-auto"></ul>
+
+    <%# Same words as in gap_insert_controller.js. %>
+    <p hidden role="alert" class="text-xs text-danger-fg" data-card-composer-target="error">Couldn't add the card. Try again.</p>
 
     <div class="flex items-center gap-2">
       <%= f.button "Add card", type: "submit",

@@ -264,6 +264,7 @@ export default class extends Controller {
       <div class="space-y-2">
         <textarea class="w-full border-line rounded text-sm focus:ring-brand-700 focus:border-brand-700 p-2"
                   rows="2" placeholder="Enter a title..." required></textarea>
+        <p hidden role="alert" data-role="error" class="text-xs text-danger-fg">Couldn't add the card. Try again.</p>
         <div class="flex items-center justify-between">
           <button type="button" data-role="submit" class="bg-brand-600 text-white px-3 py-1 rounded text-xs hover:bg-brand-700 cursor-pointer">Add card</button>
           <button type="button" data-role="cancel" aria-label="Cancel" class="text-xs text-ink-500 hover:text-ink-700 cursor-pointer">&times;</button>
@@ -308,6 +309,8 @@ export default class extends Controller {
     // typed meanwhile would be lost.
     if (textarea.readOnly) return
     this.lock(composer, textarea, true)
+    const message = composer.querySelector('[data-role="error"]')
+    message.hidden = true
 
     // The response is a no-op (head :ok) — the created card reaches every
     // viewer, including this one, via the board's turbo_stream_from
@@ -325,6 +328,11 @@ export default class extends Controller {
     }).catch((error) => {
       console.error(`Failed to create card at position ${gap.belowPosition}:`, error)
       this.lock(composer, textarea, false)
+      message.hidden = false
+      // After a click on Add card the focus is on that button, or nowhere, as
+      // it was locked: the next letters typed would be read as shortcuts.
+      const button = composer.querySelector('[data-role="submit"]')
+      if ([document.body, button].includes(document.activeElement)) textarea.focus({ preventScroll: true })
     })
   }
 

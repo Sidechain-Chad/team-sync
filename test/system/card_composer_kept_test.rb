@@ -88,6 +88,19 @@ class CardComposerKeptTest < ApplicationSystemTestCase
     assert_equal 1, @list.cards.where(title: "Buy milk").count
   end
 
+  test "a card that isn't saved while its list is being moved says so" do
+    hold_next_answer(lose: true)
+    type "Buy milk", :enter
+    assert_eventually(message: "never saved") { @list.cards.exists?(title: "Buy milk") }
+    take_out @list
+    page.execute_script("window.letThrough()")
+    sleep 0.3 # for the answer to come and go
+    put_back @list
+
+    assert_equal "Buy milk", box.value
+    assert_selector "[role='alert']", text: "Couldn't add the card. Try again."
+  end
+
   # The answer finds neither the box nor its list on the board.
   test "a card saved while its list is being moved leaves an empty, working box" do
     hold_next_answer
