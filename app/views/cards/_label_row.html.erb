@@ -7,7 +7,7 @@
 
 <%= turbo_frame_tag "label_row_#{label.id}", data: { popover_search_text: "#{label.name} #{label.color}" } do %>
   <div class="flex items-center gap-2 group"
-       data-controller="label-toggle">
+       data-controller="label-toggle" data-action="turbo:submit-end->label-toggle#undoIfFailed">
 
     <%# --- TOGGLE: checkbox + pill (one big tap target) --- %>
     <%= button_to toggle_url,

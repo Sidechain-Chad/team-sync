@@ -31,9 +31,11 @@
               class="absolute right-1 top-1 h-8 w-8 flex items-center justify-center rounded text-ink-500 hover:text-ink-700 hover:bg-surface-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
         <i class="fa-solid fa-xmark" aria-hidden="true"></i>
       </button>
+      <% unless local_assigns[:read_only] %>
       <%= button_to "Remove from card", card_member_path(card, user), method: :delete,
           form: { class: "m-0" },
           class: "w-full text-left text-sm text-ink-700 hover:bg-surface-200 rounded px-2 py-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
+      <% end %>
     </div>
   </div>
 <% end %>

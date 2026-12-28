@@ -1,7 +1,8 @@
 import { Controller } from "@hotwired/stimulus"
 
 // The card modal's ⋯ menu: the action list, and its Copy card and Share
-// panels (Trello's Share: the card's link with a Copy button).
+// panels (Trello's Share: the card's link with a Copy button). A closed board's
+// cards have no Copy panel.
 export default class extends Controller {
   static targets = ["menu", "form", "share", "link", "copied"]
 
@@ -38,7 +39,7 @@ export default class extends Controller {
   }
 
   showOnly(panel) {
-    ;[this.menuTarget, this.formTarget, this.hasShareTarget && this.shareTarget].filter(Boolean)
+    ;[this.menuTarget, this.hasFormTarget && this.formTarget, this.hasShareTarget && this.shareTarget].filter(Boolean)
       .forEach((p) => p.classList.toggle("hidden", p !== panel))
     if (this.hasCopiedTarget) this.copiedTarget.classList.add("hidden")
   }

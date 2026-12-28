@@ -1,9 +1,13 @@
 <%
+  board = @card.list.board
+  # A closed board can only be looked at (ClosedBoards), so nothing here edits.
+  read_only = board.closed?
+
   # Where closing this modal lands — the card's board normally, but back
   # to the account Cards page (sort preserved) when that's where it was
   # opened from. @return_to_account/@return_to_sort come from a strict
   # whitelist (CardsController#resolve_return_to!), never a reflected path.
-  close_path = @return_to_account ? account_cards_path(sort: @return_to_sort) : board_path(@card.list.board)
+  close_path = @return_to_account ? account_cards_path(sort: @return_to_sort) : board_path(board)
 %>
 <%# This MUST mirror the canonical modal frame in
     layouts/application.html.erb — CardsController#update replaces this whole
@@ -30,11 +34,11 @@
          aria-modal="true"
          aria-labelledby="card_modal_title_<%= @card.id %>"
          tabindex="-1"
-         data-controller="attachment-drop"
+         <% unless read_only %>data-controller="attachment-drop"<% end %>
          data-modal-target="dialog"
          <%# Opened from the quick editor's Edit labels / members / dates,
              Move or Copy: modal_controller opens that popover on load. %>
-         <% if %w[labels members cover dates move copy].include?(params[:picker]) %>data-open-picker="<%= params[:picker] %>"<% end %>>
+         <% if %w[labels members cover dates move copy].include?(params[:picker]) && !read_only %>data-open-picker="<%= params[:picker] %>"<% end %>>
       <%# Trello: drop files on the card to attach them (attachment_drop_controller). %>
       <div data-attachment-drop-target="overlay"
            class="hidden pointer-events-none absolute inset-0 z-modal-panel rounded-lg border-4 border-dashed border-brand-600 bg-surface-0 opacity-95 flex items-center justify-center">
@@ -49,6 +53,9 @@
       <%# =========================================================== %>
       <div class="flex items-center justify-between px-6 py-4 border-b border-line bg-surface-100 rounded-t-lg shrink-0 z-20 relative">
 
+        <% if read_only %>
+        <span class="px-3 py-1.5 text-sm font-semibold text-ink-700">in <%= @card.list.name %></span>
+        <% else %>
         <%
           list_card_counts = @card.list.board.lists.each_with_object({}) do |list, counts|
             counts[list.id] = list.active_cards.count
@@ -100,6 +107,7 @@
             <% end %>
           </div>
         </div>
+        <% end %>
 
         <%# RIGHT: watch toggle, card-actions (⋯) menu, then Close %>
         <div class="flex items-center gap-1">
@@ -138,6 +146,7 @@
                 <%# Trello's card menu: Join / Leave and Watch (per-user), and
                     Move, which opens the list chip's Move card popover. %>
                 <%= render "cards/menu_toggles", card: @card %>
+                <% unless read_only %>
                 <button type="button" data-action="click->card-actions-menu#openMove"
                         class="w-full text-left bg-surface-0 hover:bg-surface-200 text-ink-700 px-4 py-2.5 text-sm font-medium transition flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-inset">
                   <i class="fa-solid fa-arrow-right w-4 text-center" aria-hidden="true"></i> Move
@@ -147,6 +156,7 @@
                         class="w-full text-left bg-surface-0 hover:bg-surface-200 text-ink-700 px-4 py-2.5 text-sm font-medium transition flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-inset">
                   <i class="fa-solid fa-copy w-4 text-center" aria-hidden="true"></i> Copy Card
                 </button>
+                <% end %>
 
                 <%# Trello's Share: the card's own link, ready to copy. %>
                 <button type="button" data-action="click->card-actions-menu#showShare"
@@ -154,6 +164,7 @@
                   <i class="fa-solid fa-share-nodes w-4 text-center" aria-hidden="true"></i> Share
                 </button>
 
+                <% unless read_only %>
                 <%# Trello's Make template / Remove template. %>
                 <%= button_to toggle_template_card_path(@card), method: :patch,
                     class: "w-full text-left bg-surface-0 hover:bg-surface-200 text-ink-700 px-4 py-2.5 text-sm font-medium transition flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-inset" do %>
@@ -178,6 +189,7 @@
                       class: "w-full text-left bg-surface-0 hover:bg-warn-100 hover:text-warn-700 text-ink-700 px-4 py-2.5 text-sm font-medium transition flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-inset" do %>
                     <i class="fa-solid fa-box-archive w-4 text-center" aria-hidden="true"></i> Archive Card
                   <% end %>
+                <% end %>
                 <% end %>
               </div>
 
@@ -208,6 +220,7 @@
                   of which frame the request originated in, so the board
                   stays visible behind the modal after copying (see
                   CardsController#copy). %>
+              <% unless read_only %>
               <div data-card-actions-menu-target="form" class="hidden p-3 flex flex-col gap-3">
                 <div class="flex items-center gap-2 border-b border-line pb-2">
                   <button type="button" data-action="click->card-actions-menu#showMenu"
@@ -271,6 +284,7 @@
                       class: "w-full bg-brand-600 hover:bg-brand-700 text-white font-medium py-1.5 rounded text-sm cursor-pointer shadow-sm transition-colors" %>
                 <% end %>
               </div>
+              <% end %>
             </div>
           </div>
 
@@ -309,10 +323,12 @@
               <div class="flex flex-wrap items-center gap-3 rounded-md bg-surface-100 border border-line text-ink-700 px-4 py-3 text-sm font-semibold">
                 <i class="fa-regular fa-clone" aria-hidden="true"></i>
                 <span class="flex-1">This is a Template card.</span>
+                <% unless read_only %>
                 <button type="button" data-action="modal#pick" data-modal-picker-param="copy"
                         class="text-sm font-medium bg-brand-600 hover:bg-brand-700 text-white px-3 py-1.5 rounded cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1">
                   Create card from template
                 </button>
+                <% end %>
               </div>
             <% end %>
 
@@ -321,7 +337,9 @@
             <% if @card.archived? %>
               <div class="flex flex-wrap items-center gap-3 rounded-md bg-warn-100 text-warn-700 px-4 py-3 text-sm font-semibold">
                 <i class="fa-solid fa-box-archive" aria-hidden="true"></i>
-                <% if @card.list.archived? %>
+                <% if read_only %>
+                  <span class="flex-1">This card is archived.</span>
+                <% elsif @card.list.archived? %>
                   <span class="flex-1">This card and its list are archived. Send the list back to the board to restore the card.</span>
                 <% else %>
                   <span class="flex-1">This card is archived.</span>
@@ -329,15 +347,17 @@
                       method: :patch,
                       class: "bg-surface-0 hover:bg-surface-200 text-ink-700 px-3 py-1.5 rounded text-sm font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
                 <% end %>
-                <%= button_to "Delete", card_path(@card),
-                    method: :delete,
-                    form: { data: { turbo_confirm: "Delete this card? Everything on it goes too, and there is no undo.", turbo_frame: "_top" } },
-                    class: "bg-danger-600 hover:opacity-90 text-white px-3 py-1.5 rounded text-sm font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
+                <% unless read_only %>
+                  <%= button_to "Delete", card_path(@card),
+                      method: :delete,
+                      form: { data: { turbo_confirm: "Delete this card? Everything on it goes too, and there is no undo.", turbo_frame: "_top" } },
+                      class: "bg-danger-600 hover:opacity-90 text-white px-3 py-1.5 rounded text-sm font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
+                <% end %>
               </div>
             <% end %>
 
             <%# 1. Title + complete-toggle (Trello position: left of the title) %>
-            <div class="flex items-start gap-4">
+            <div class="flex items-start <%= read_only ? "gap-3" : "gap-4" %>">
               <%
                 # Carries the modal's own return_to/sort forward through the
                 # toggle's re-render (CardsController#toggle_complete calls
@@ -347,7 +367,16 @@
                 # close button would fall back to the board on the next render.
                 toggle_params = { from_modal: true, return_to: (@return_to_account ? "account" : nil), sort: @return_to_sort }
               %>
-              <% if @card.completed? %>
+              <% if read_only %>
+                <% if @card.completed? %>
+                  <span class="shrink-0 mt-1 h-6 w-6 rounded-full bg-success-600/90 border-2 border-success-600 flex items-center justify-center" title="Complete">
+                    <i class="fa-solid fa-check text-xs text-white" aria-hidden="true"></i>
+                    <span class="sr-only">Complete</span>
+                  </span>
+                <% else %>
+                  <span class="shrink-0 w-6"></span>
+                <% end %>
+              <% elsif @card.completed? %>
                 <%= button_to toggle_complete_card_path(@card),
                     method: :patch,
                     params: toggle_params,
@@ -383,7 +412,7 @@
                   from the <h2>, in edit mode from the input's value. Verified in
                   the browser's accessibility tree, both modes. %>
               <div class="w-full min-w-0" id="card_modal_title_<%= @card.id %>">
-                <%= render "cards/modal_title", card: @card %>
+                <%= render "cards/modal_title", card: @card, read_only: read_only %>
               </div>
             </div>
 
@@ -394,6 +423,7 @@
             <%#    old 400px column; Attachment anchors from the right so  %>
             <%#    its popover doesn't clip the modal's right edge, being  %>
             <%#    the rightmost button in the row).                      %>
+            <% unless read_only %>
             <div id="quick_add_row" class="ml-9 -mt-2 flex items-center gap-2 flex-wrap">
 
               <%# Checklist button %>
@@ -543,6 +573,7 @@
               </div>
 
             </div>
+            <% end %>
 
             <%# Inline alert slot — surfaces card-scoped errors (e.g. an
                 attachment rejected by validation) right next to the
@@ -564,11 +595,13 @@
                 buttons; the label and due pills are shared with the board
                 tile, so the card-back size is set here, on the container
                 (it survives the streams that update the pills inside). %>
+            <% unless read_only && @card.members.empty? && @card.labels.empty? && @card.due_date.blank? %>
             <div class="ml-9 flex flex-wrap items-start gap-x-8 gap-y-4
                         [&_[data-label-pill]]:h-8 [&_[data-label-pill]]:min-w-12 [&_[data-label-pill]]:px-3 [&_[data-label-pill]]:text-sm [&_[data-label-pill]]:justify-center
                         [&_[data-due-pill]]:h-8 [&_[data-due-pill]]:px-3 [&_[data-due-pill]]:text-sm [&_[data-due-pill]]:gap-1.5 [&_[data-due-time]]:inline">
 
               <%# Members %>
+              <% unless read_only && @card.members.empty? %>
               <div>
                 <h3 class="text-xs font-bold text-ink-500 uppercase mb-2">Members</h3>
                 <%# `relative` is on this ROW, not the picker below, so the popover
@@ -579,10 +612,11 @@
 
                   <%# Avatars of currently assigned members %>
                   <div id="card_face_avatars_<%= @card.id %>" class="flex flex-wrap gap-1">
-                    <%= render "cards/avatars", card: @card %>
+                    <%= render "cards/avatars", card: @card, read_only: read_only %>
                   </div>
 
                   <%# Member-picker dropdown %>
+                  <% unless read_only %>
                   <div data-controller="dropdown popover-search" data-dropdown-float-value="true" data-action="click@window->dropdown#hide">
                     <button type="button" data-dropdown-target="trigger" data-action="click->dropdown#toggle"
                             class="group/tap h-8 w-8 flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1"
@@ -620,7 +654,6 @@
                       <div class="[&:not(:has(#available\_members\_list>*))]:hidden">
                         <div class="text-[10px] font-bold text-ink-500 uppercase mb-2">Board members</div>
                         <div id="available_members_list" class="space-y-1 max-h-72 overflow-y-auto">
-                          <% board = @card.list.board %>
                           <% (board.active_members - @card.members).each do |user| %>
                             <%= render "cards/member_row", card: @card, user: user, assigned: false %>
                           <% end %>
@@ -629,24 +662,28 @@
 
                     </div>
                   </div>
+                  <% end %>
 
                 </div>
               </div>
+              <% end %>
 
               <%# Labels %>
+              <% unless read_only && @card.labels.empty? %>
               <div>
                 <h3 class="text-xs font-bold text-ink-500 uppercase mb-2">Labels</h3>
                 <%# Row-anchored popover, same reason as Members above. %>
                 <div class="relative flex items-center gap-1 flex-wrap">
 
                   <%# Existing label pills %>
-                  <div id="card_labels_pills_<%= @card.id %>" class="flex flex-wrap gap-1 cursor-pointer"
-                       data-controller="picker-proxy" data-picker-proxy-button-value="Add labels"
-                       data-action="click->picker-proxy#open">
+                  <div id="card_labels_pills_<%= @card.id %>" class="flex flex-wrap gap-1 <%= "cursor-pointer" unless read_only %>"
+                       <% unless read_only %>data-controller="picker-proxy" data-picker-proxy-button-value="Add labels"
+                       data-action="click->picker-proxy#open"<% end %>>
                     <%= render "cards/label_pills", card: @card %>
                   </div>
 
                   <%# Picker dropdown %>
+                  <% unless read_only %>
                   <div data-controller="dropdown popover-search" data-dropdown-float-value="true" data-action="click@window->dropdown#hide">
                     <button type="button" data-dropdown-target="trigger" data-action="click->dropdown#toggle"
                             class="group/tap h-8 w-8 flex items-center justify-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1"
@@ -684,22 +721,26 @@
                       <% end %>
                     </div>
                   </div>
+                  <% end %>
 
                 </div>
               </div>
+              <% end %>
 
               <%# Due date %>
+              <% unless read_only && @card.due_date.blank? %>
               <div>
                 <h3 class="text-xs font-bold text-ink-500 uppercase mb-2">Due date</h3>
                 <div class="flex items-center gap-2">
 
                   <%# Existing pill (or "None" placeholder) %>
-                  <div class="cursor-pointer" data-controller="picker-proxy" data-picker-proxy-button-value="Set due date"
-                       data-action="click->picker-proxy#open">
+                  <div <% unless read_only %>class="cursor-pointer" data-controller="picker-proxy" data-picker-proxy-button-value="Set due date"
+                       data-action="click->picker-proxy#open"<% end %>>
                     <%= render "cards/due_pill_frame", card: @card %>
                   </div>
 
                   <%# Picker dropdown %>
+                  <% unless read_only %>
                   <div data-controller="dropdown" data-dropdown-float-value="true" data-action="click@window->dropdown#hide">
                     <button type="button" data-dropdown-target="trigger" data-action="click->dropdown#toggle"
                             class="group/tap h-8 w-8 flex items-center justify-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1"
@@ -718,13 +759,17 @@
                       <%= render "cards/due_form", card: @card %>
                     </div>
                   </div>
+                  <% end %>
 
                 </div>
               </div>
+              <% end %>
 
             </div>
+            <% end %>
 
             <%# 4. Description %>
+            <% unless read_only && @card.description.blank? %>
             <div class="ml-9">
               <div class="flex items-center justify-between mb-3">
                 <div class="flex items-center gap-3">
@@ -732,13 +777,16 @@
                   <h3 class="font-bold text-lg text-ink-700">Description</h3>
                 </div>
 
-                <%= link_to "Edit", edit_description_card_path(@card),
-                    class: "bg-surface-200 hover:bg-surface-300 text-ink-700 text-sm font-medium px-3 py-1 rounded transition-colors",
-                    data: { turbo_frame: dom_id(@card, :description) } %>
+                <% unless read_only %>
+                  <%= link_to "Edit", edit_description_card_path(@card),
+                      class: "bg-surface-200 hover:bg-surface-300 text-ink-700 text-sm font-medium px-3 py-1 rounded transition-colors",
+                      data: { turbo_frame: dom_id(@card, :description) } %>
+                <% end %>
               </div>
 
-              <%= render "cards/description", card: @card %>
+              <%= render "cards/description", card: @card, read_only: read_only %>
             </div>
+            <% end %>
 
             <%# ============== %>
             <%# LOCATION       %>
@@ -769,6 +817,7 @@
                       <% end %>
                     </div>
 
+                    <% unless read_only %>
                     <%= button_to card_path(@card),
                         method: :patch,
                         params: { card: { latitude: "", longitude: "", location_name: "", location_address: "" } },
@@ -777,6 +826,7 @@
                         title: "Remove location",
                         aria: { label: "Remove location" } do %>
                       <i class="fa-solid fa-xmark text-xs" aria-hidden="true"></i>
+                    <% end %>
                     <% end %>
                   </div>
                 </div>
@@ -796,11 +846,13 @@
                       <i class="fa-solid fa-globe text-ink-300" aria-hidden="true"></i>
                       <%= link_to link.display_name, link.url, target: "_blank", rel: "noopener noreferrer nofollow",
                           class: "flex-1 min-w-0 truncate text-sm font-medium text-brand-fg hover:text-brand-fg-hover underline" %>
+                      <% unless read_only %>
                       <%= button_to card_link_path(@card, link), method: :delete,
                           form: { class: "m-0" },
                           "aria-label": "Remove link #{link.display_name}",
                           class: "text-ink-500 hover:text-danger-fg bg-transparent border-0 cursor-pointer p-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" do %>
                         <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                      <% end %>
                       <% end %>
                     </li>
                   <% end %>
@@ -817,7 +869,7 @@
                 <div class="space-y-3">
                   <% cover = @card.cover_image %>
                   <% @card.attachments.each do |attachment| %>
-                    <%= render "cards/attachment", card: @card, attachment: attachment, cover: cover %>
+                    <%= render "cards/attachment", card: @card, attachment: attachment, cover: cover, read_only: read_only %>
                   <% end %>
                 </div>
 
@@ -877,7 +929,7 @@
             <%# 6. Checklists %>
             <div id="checklists_for_<%= @card.id %>">
               <% @card.checklists.each do |checklist| %>
-                <%= render checklist %>
+                <%= render checklist, read_only: read_only %>
               <% end %>
             </div>
 
@@ -903,9 +955,11 @@
           </div>
 
           <%# Comment input %>
+          <% unless read_only %>
           <div class="mb-6 shrink-0">
             <%= render "comments/form", card: @card %>
           </div>
+          <% end %>
 
           <%# Feed (Comments + Activities) stream %>
           <div class="flex-1 overflow-y-auto pr-2 space-y-4 transition-all">
@@ -936,7 +990,7 @@
                   `space-y-4` (a `> * + *` rule, which still fires across a
                   display:none sibling) can't push a stray 1rem onto the first
                   real feed item. %>
-              <%= render @feed %>
+              <%= render @feed, read_only: read_only %>
               <div class="feed-empty px-4 py-12 text-center">
                 <i class="fa-solid fa-comment-slash text-3xl text-ink-300 mb-3" aria-hidden="true"></i>
                 <p class="text-sm text-ink-500">No comments or activity yet.</p>

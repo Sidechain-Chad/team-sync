@@ -52,7 +52,7 @@ Open the board's `⋯` menu and choose **Activity** for everything that has happ
 
 Open the board menu and choose **Close board**. Closed boards drop out of your workspace page and out of search, and move to **Closed boards** in the sidebar. Reopening is owner-only: click **Reopen** next to the board there.
 
-Closing a board hides it. It does not lock it. Anyone who still has the URL to a card or list on a closed board can still open and edit it directly. Treat closing as tidying your workspace, not as an archive with restricted access.
+Nobody can change a closed board until it's reopened: its lists and cards can be opened and read, but the editing controls are gone. You can still star, watch, copy, print, export or leave it, and its owner can still add and remove members.
 
 ## Delete a board
 

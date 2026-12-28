@@ -2,6 +2,9 @@ class BoardsController < ApplicationController
   include BoardPage
 
   before_action :authenticate_user!
+  # What still works on a closed board (Trello): bringing it back or getting rid
+  # of it, taking a copy, leaving it, and your own star and watch.
+  skip_before_action :refuse_changes_to_closed_board, only: [:reopen, :close, :destroy, :copy, :leave, :toggle_favorite, :toggle_watch]
   before_action :set_board, only: [:show, :edit, :update, :archive, :activity, :map, :edit_title, :share, :about, :export]
   # Closing/reopening a board is owner-only, the same policy #destroy uses — a
   # shared member can view and use a board but not close it out from under its

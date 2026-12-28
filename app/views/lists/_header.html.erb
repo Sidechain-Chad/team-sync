@@ -1,9 +1,14 @@
+<% read_only = (local_assigns[:board] || @board || list.board).closed? %>
 <%= turbo_frame_tag dom_id(list, :header), data: { controller: "inline-restore" } do %>
-  <div class="flex justify-between items-center mb-2 handle cursor-grab [[data-pinned]_&]:cursor-auto hover:bg-surface-200 rounded py-1 px-2 transition group">
+  <div class="flex justify-between items-center mb-2 <%= "handle cursor-grab [[data-pinned]_&]:cursor-auto hover:bg-surface-200" unless read_only %> rounded py-1 px-2 transition group">
 
     <%# 1. The Title (Clicking it activates Edit Mode) %>
     <div class="flex-1 flex items-center gap-2 min-w-0">
-      <%= link_to list.name, edit_list_path(list), class: "font-display font-semibold text-ink-700 truncate no-underline" %>
+      <% if read_only %>
+        <span class="font-display font-semibold text-ink-700 truncate"><%= list.name %></span>
+      <% else %>
+        <%= link_to list.name, edit_list_path(list), class: "font-display font-semibold text-ink-700 truncate no-underline" %>
+      <% end %>
       <%# Filtered count ("3 of 7") — hidden until a filter is active;
           board_filter_controller.js fills it in and toggles visibility. %>
       <span data-board-filter-target="listCount"
@@ -21,11 +26,13 @@
     <div class="flex items-center gap-0.5 flex-shrink-0">
 
       <%# 2. The Delete Button (Only visible on hover, or on keyboard focus) %>
+      <% unless read_only %>
       <div class="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition">
         <%= button_to list_path(list), method: :delete, class: "text-ink-300 hover:text-danger-fg bg-transparent border-0 cursor-pointer h-11 w-11 flex items-center justify-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1", form: { class: "inline-block" }, data: { turbo_confirm: "Delete this list?" }, title: "Delete list", aria: { label: "Delete list" } do %>
           <i class="fa-solid fa-trash text-xs" aria-hidden="true"></i>
         <% end %>
       </div>
+      <% end %>
 
       <%# Trello: a pinned list shows a pin in its header, and clicking it unpins
           the list. Shown only while the list column has data-pinned. %>
@@ -69,6 +76,7 @@
           <div data-menu-screens-target="screen" data-name="main">
           <%= render "shared/popover_header", title: "List actions", flush: true %>
 
+          <% unless read_only %>
           <%# Trello's first list action: a composer at the TOP of the list
               (list_add_card_controller.js, via the list's gap inserter). %>
           <div class="py-1 border-b border-line">
@@ -155,6 +163,7 @@
               <p class="px-4 pb-2 text-xs text-ink-500">Loading positions…</p>
             <% end %>
           </div>
+          <% end %>
 
           <%# --- Pin list (Trello) --- this browser's own layout, not saved to
               the board (pinned_lists_controller.js, on #board_lists). The label
@@ -177,6 +186,7 @@
             <% end %>
           </div>
 
+          <% unless read_only %>
           <%# --- Move all cards in this list (Trello) --- the target lists
               load lazily when the menu opens (lists#move_cards). %>
           <div class="py-1 border-t border-line">
@@ -211,8 +221,10 @@
               <span>Archive all cards</span>
             <% end %>
           </div>
+          <% end %>
           </div>
 
+          <% unless read_only %>
           <%# Trello's confirm for Archive this list, in the menu rather than a
               browser dialog. Focus starts on the button. %>
           <div data-menu-screens-target="screen" data-name="archive" class="hidden">
@@ -235,6 +247,7 @@
                   class: "w-full bg-danger-600 hover:opacity-90 text-white px-3 py-1.5 rounded text-sm font-medium border-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1" %>
             </div>
           </div>
+          <% end %>
 
         </div>
       </div>

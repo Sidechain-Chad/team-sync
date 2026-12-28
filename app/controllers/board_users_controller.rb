@@ -1,5 +1,7 @@
 class BoardUsersController < ApplicationController
   before_action :authenticate_user!
+  # Trello: who's on a closed board can still be changed.
+  skip_before_action :refuse_changes_to_closed_board
   before_action :set_board
 
   # Trello's Share board (Board#share_with): an address with an account

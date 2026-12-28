@@ -1,3 +1,9 @@
+<%# Trello's board menu > Settings: "Card covers enabled" and "Show complete
+    status on card front". Pass `board:` when rendering many tiles (lists/_list
+    and every broadcast loop do), or each would load its own; a lone broadcast
+    reuses the card's already-loaded board. On a closed board the tile only
+    opens the card. %>
+<% tile_board = local_assigns[:board] || @board || card.list.board %>
 <%= turbo_frame_tag card, class: "block", data: { id: card.id, position: card.position } do %>
   <%# Wrapper: relative + group for hover interactions. Filter data
       attributes are read by board_filter_controller.js — they render
@@ -30,7 +36,7 @@
       exposes, so both snap instantly. `focus-within` (not
       `group-focus-within`) since the outline lives on the same element
       that contains the focusable controls. %>
-  <div class="bg-surface-0 rounded-lg shadow-sm hover:shadow-md group relative border border-transparent hover:outline-2 hover:outline-brand-600 hover:-outline-offset-2 focus-within:outline-2 focus-within:outline-brand-600 focus-within:-outline-offset-2 cursor-grab overflow-hidden"
+  <div class="bg-surface-0 rounded-lg shadow-sm hover:shadow-md group relative border border-transparent hover:outline-2 hover:outline-brand-600 hover:-outline-offset-2 focus-within:outline-2 focus-within:outline-brand-600 focus-within:-outline-offset-2 <%= "cursor-grab" unless tile_board.closed? %> overflow-hidden"
        data-filter-labels="<%= card.labels.map(&:id).join(' ') %>"
        data-filter-members="<%= card.members.map(&:id).join(' ') %>"
        data-filter-due="<%= card.due_status %>"
@@ -53,6 +59,7 @@
         of two 44px areas). Offsets compensate so the badges stay put: the
         wrapper moves top-2→top-0 and right-3→right-1, and the 8px of padding
         inside each button puts the badge back exactly where it was. %>
+    <% unless tile_board.closed? %>
     <div class="absolute top-0 right-1 flex items-center opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200 ease-out z-content">
 
       <% if card.completed? %>
@@ -101,12 +108,8 @@
         </span>
       <% end %>
     </div>
+    <% end %>
 
-    <%# Trello's board menu > Settings: "Card covers enabled" and "Show
-        complete status on card front". Pass `board:` when rendering many
-        tiles (lists/_list and every broadcast loop do), or each would load
-        its own; a lone broadcast reuses the card's already-loaded board. %>
-    <% tile_board = local_assigns[:board] || @board || card.list.board %>
     <% covers = tile_board.card_covers? %>
 
     <%# ============ COVER COLOUR (Trello) ============ %>
@@ -155,6 +158,13 @@
 
         <% if !tile_board.show_complete_status? %>
           <%# Complete status hidden on card fronts (board menu > Settings). %>
+        <% elsif tile_board.closed? %>
+          <% if card.completed? %>
+            <span class="shrink-0 mr-1.5 mt-px h-5 w-5 rounded-full bg-success-600/90 border-2 border-success-600 flex items-center justify-center" title="Complete">
+              <i class="fa-solid fa-check text-[10px] text-white" aria-hidden="true"></i>
+              <span class="sr-only">Complete</span>
+            </span>
+          <% end %>
         <% elsif card.completed? %>
           <%# Always visible — green filled check, click to un-complete %>
           <%= button_to toggle_complete_card_path(card),

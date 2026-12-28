@@ -11,4 +11,9 @@ export default class extends Controller {
     this.emptyTarget.classList.toggle("hidden")
     this.checkedTarget.classList.toggle("hidden")
   }
+
+  // Not saved (refused, or the connection dropped), so it mustn't look it.
+  undoIfFailed(event) {
+    if (!event.detail.success) this.toggle()
+  }
 }

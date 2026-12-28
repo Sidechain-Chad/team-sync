@@ -22,6 +22,7 @@
      data-board-filter-user-id-value="<%= current_user.id %>"
      data-keyboard-user-id-value="<%= current_user.id %>"
      data-keyboard-enabled-value="<%= current_user.keyboard_shortcuts? %>"
+     data-keyboard-read-only-value="<%= @board.closed? %>"
      data-keyboard-labels-value="<%= @board.labels.sort_by(&:id).map { |l| { id: l.id, color: l.color } }.to_json %>"
      data-action="shortcuts:open@window->keyboard#openHelp">
 
@@ -107,10 +108,11 @@
                   class="w-full flex items-start gap-3 px-4 py-2.5 text-sm text-ink-700 hover:bg-surface-200 transition-colors text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-700">
             <i class="fa-solid fa-circle-info text-ink-500 w-4 text-center mt-0.5" aria-hidden="true"></i>
             <span>About this board
-              <% if @board.description.blank? %><span class="block text-xs text-ink-500">Add a description to your board</span><% end %>
+              <% if @board.description.blank? && !@board.closed? %><span class="block text-xs text-ink-500">Add a description to your board</span><% end %>
             </span>
           </button>
 
+          <% unless @board.closed? %>
           <%# Edit board name + cover %>
           <%= link_to edit_board_path(@board),
               class: "flex items-center gap-3 px-4 py-2.5 text-sm text-ink-700 hover:bg-surface-200 transition-colors" do %>
@@ -124,6 +126,7 @@
             <span class="h-4 w-4 rounded-sm bg-gradient-to-br <%= board_cover_gradient_classes(@board) %>" aria-hidden="true"></span>
             <span>Change background</span>
           </button>
+          <% end %>
 
           <%# Print, export, and share (Trello). %>
           <button type="button" data-action="menu-screens#show" data-menu-screens-screen-param="export"
@@ -133,11 +136,13 @@
           </button>
 
           <%# Settings (Trello) — what card fronts show on this board. %>
+          <% unless @board.closed? %>
           <button type="button" data-action="menu-screens#show" data-menu-screens-screen-param="settings"
                   class="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-ink-700 hover:bg-surface-200 transition-colors text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-700">
             <i class="fa-solid fa-gear text-ink-500 w-4 text-center" aria-hidden="true"></i>
             <span>Settings</span>
           </button>
+          <% end %>
 
           <%# Labels (Trello) — the board's labels, managed without opening a card. %>
           <button type="button" data-action="menu-screens#show" data-menu-screens-screen-param="labels"
@@ -293,6 +298,7 @@
           </turbo-frame>
         </div>
 
+        <% unless @board.closed? %>
         <%# Settings screen: Trello's two card-front switches for this board.
             Each saves as soon as it's flipped (auto-submit); the board then
             redraws every list for everyone viewing it (boards#update). %>
@@ -308,7 +314,7 @@
               <i class="fa-solid fa-xmark" aria-hidden="true"></i>
             </button>
           </div>
-          <%= form_with model: @board, url: board_path(@board), method: :patch, data: { controller: "auto-submit" }, class: "p-4 space-y-4" do |f| %>
+          <%= form_with model: @board, url: board_path(@board), method: :patch, data: { controller: "auto-submit", action: "formdata->auto-submit#sendOnlyChanged turbo:submit-end->auto-submit#saved" }, class: "p-4 space-y-4" do |f| %>
             <%= hidden_field_tag :settings, "1" %>
             <% [[:show_complete_status, "Complete status", "Show complete status on card front", "The circle that marks a card complete."],
                 [:card_covers, "Covers", "Card covers enabled", "Show image attachments and colours on the front of cards."]].each do |field, heading, label, hint| %>
@@ -323,6 +329,8 @@
             <% end %>
           <% end %>
         </div>
+
+        <% end %>
 
         <%# Labels screen: the panel loads when the screen is first shown (lazy
             frame) and edits happen inside it (labels#index, from=board). %>
@@ -343,6 +351,7 @@
           </turbo-frame>
         </div>
 
+        <% unless @board.closed? %>
         <div data-menu-screens-target="screen" data-name="background" class="hidden">
           <div class="relative flex items-center justify-center h-10 px-10 border-b border-line">
             <button type="button" data-action="menu-screens#show" data-menu-screens-screen-param="main" aria-label="Back"
@@ -370,6 +379,7 @@
             <%= link_to "Upload a photo…", edit_board_path(@board), class: "block text-center text-sm text-ink-700 bg-surface-200 hover:bg-surface-300 rounded py-1.5" %>
           </div>
         </div>
+        <% end %>
 
       </div>
       </div>
@@ -385,19 +395,18 @@
       this is "attention", not an error, so it stays clear of danger crimson,
       and Reopen is a real action so it's brand.
 
-      NOT enforced read-only in v1 — the board's cards and lists are still fully
-      editable from here. See the arc note; that's a separate change spanning
-      every mutating controller.
+      Read-only, as in Trello: the editing controls are left out below, and the
+      server refuses changes (ClosedBoards).
 
-      Wraps rather than sits on one line (flex-wrap + min-w-0 on the text) so it
-      doesn't overflow the 375px viewport this app ships chrome for. %>
+      On a phone the button goes under the text (flex-wrap + basis-56) rather
+      than squeezing it into a narrow column. %>
   <% if @board.closed? %>
     <div class="flex-shrink-0 mx-4 mb-3 bg-warn-100 text-warn-700 rounded-md px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-2"
          role="status">
       <i class="fa-solid fa-box-archive shrink-0" aria-hidden="true"></i>
-      <div class="flex-1 min-w-0 text-sm">
+      <div class="flex-1 basis-56 min-w-0 text-sm">
         <span class="font-semibold">This board is closed.</span>
-        <span>It's hidden from your boards, search and planner. Nothing has been deleted.</span>
+        <span>It's hidden from your boards, search and planner, and can't be changed until it's reopened. Nothing has been deleted.</span>
       </div>
       <% if @board.owner?(current_user) %>
         <%= button_to reopen_board_path(@board),
@@ -411,13 +420,18 @@
   <% end %>
 
   <%# ===== LISTS ROW (existing) ===== %>
-  <div id="board_lists" class="flex-1 flex space-x-4 px-4 pb-4 overflow-x-auto" data-controller="list-sort board-drag-scroll pinned-lists" data-pinned-lists-board-id-value="<%= @board.id %>">
+  <div id="board_lists" class="flex-1 flex space-x-4 px-4 pb-4 overflow-x-auto" data-controller="<%= "list-sort" unless @board.closed? %> board-drag-scroll pinned-lists" data-pinned-lists-board-id-value="<%= @board.id %>">
 
     <%# Render the list columns %>
     <%= render @lists %>
 
     <%# Add new list button (same column style) %>
-    <%= render "boards/new_list_form", board: @board, focus: @lists.empty? %>
+    <% if @board.closed? %>
+      <%# Where broadcasts put a new list, once someone reopens the board. %>
+      <div id="new_list_form" hidden></div>
+    <% else %>
+      <%= render "boards/new_list_form", board: @board, focus: @lists.empty? %>
+    <% end %>
 
     <%# Archived items link (matches the Add new list style) %>
     <%= render "boards/archived_link", board: @board %>

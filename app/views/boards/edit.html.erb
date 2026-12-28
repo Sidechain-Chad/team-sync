@@ -6,6 +6,15 @@
       <%= link_to "Cancel", root_path, class: "text-sm text-ink-500 hover:text-ink-700" %>
     </div>
 
+    <% if @board.closed? %>
+      <p class="text-sm text-ink-700"><%= ClosedBoards::MESSAGE %></p>
+      <%# Only once closed, as in Trello (boards#destroy enforces it). %>
+      <% if @board.owner?(current_user) %>
+        <div class="pt-4 border-t border-line mt-6">
+          <%= link_to "Delete board", board_path(@board), data: { turbo_method: :delete, turbo_confirm: "Delete this entire board and all cards?" }, class: "text-danger-fg-muted text-sm hover:text-danger-fg" %>
+        </div>
+      <% end %>
+    <% else %>
     <%= form_with(model: @board, class: "space-y-4") do |f| %>
 
       <div>
@@ -41,17 +50,11 @@
         <% end %>
       </div>
 
-      <div class="pt-4 border-t border-line flex justify-between items-center mt-6">
-        <%# Only once closed, as in Trello (boards#destroy enforces it). %>
-        <% if @board.owner?(current_user) && @board.closed? %>
-          <%= link_to "Delete board", board_path(@board), data: { turbo_method: :delete, turbo_confirm: "Delete this entire board and all cards?" }, class: "text-danger-fg-muted text-sm hover:text-danger-fg" %>
-        <% else %>
-          <span></span>
-        <% end %>
-
+      <div class="pt-4 border-t border-line flex justify-end items-center mt-6">
         <%= f.submit "Save changes", class: "bg-brand-600 text-white px-4 py-2 rounded-md hover:bg-brand-700 cursor-pointer" %>
       </div>
 
+    <% end %>
     <% end %>
   </div>
 
