@@ -102,15 +102,22 @@ class ListPinTest < ApplicationSystemTestCase
   # list clear of the divider first.
   test "opening a list's menu while it is under a pinned list shows the whole menu" do
     scroll_first_under_pin
-    within("#header_list_#{@first.id}") { find("button[aria-label='List actions']").click }
+    within("#header_list_#{@first.id}") do
+      find("button[aria-label='List actions']").click
+      # Its lists load after it opens and make it taller.
+      assert_button @middle.name
+    end
 
     assert_not clipped?(@first)
     hit = page.evaluate_script(<<~JS)
       (() => {
         const menu = document.querySelector("#header_list_#{@first.id} [data-dropdown-target='menu']")
-        const r = menu.getBoundingClientRect()
-        return [[r.left + 4, r.top + 20], [r.left + r.width / 2, r.bottom - 8]]
-          .every(([x, y]) => menu.contains(document.elementFromPoint(x, y)))
+        // Taller than the window, so each end is scrolled to before it's checked.
+        return [["start", (r) => [r.left + 4, r.top + 20]], ["end", (r) => [r.left + r.width / 2, r.bottom - 8]]]
+          .every(([block, point]) => {
+            menu.scrollIntoView({ block, behavior: "instant" })
+            return menu.contains(document.elementFromPoint(...point(menu.getBoundingClientRect())))
+          })
       })()
     JS
     assert hit, "part of the menu is hidden behind something"
