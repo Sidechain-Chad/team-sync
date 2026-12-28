@@ -110,11 +110,10 @@ export default class extends Controller {
       body: formData
     })
 
-    if (res.ok) {
-      const html = await res.text()
-      window.Turbo.renderStreamMessage(html)
-    } else {
-      console.error("Failed to update card location", res.status)
+    if (!res.ok) console.error("Failed to update card location", res.status)
+    // A refusal (the board has been closed) says why in one of these too.
+    if (res.headers.get("Content-Type")?.startsWith("text/vnd.turbo-stream.html")) {
+      window.Turbo.renderStreamMessage(await res.text())
     }
   }
 

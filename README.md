@@ -18,7 +18,8 @@ that login, so its email and password can't be changed.
 
 - Custom cover: an uploaded photo or a deterministic generated gradient.
 - Favoriting/starring, a "recently viewed" list, and closing/reopening a board
-  (closing hides it from the default views; it isn't made read-only).
+  (closing hides it from the default views, and nobody can change it until it's
+  reopened).
 - Copying a board, with its lists, active cards, labels, and members.
 - Trello's board menu: About this board (description), Settings (complete
   status and covers on card fronts), Labels, Print and Export as JSON, Leave
@@ -333,8 +334,6 @@ From the app itself:
   belong to. Only the owner is distinguished, and only for closing, reopening,
   and deleting the board and managing its members and invites. Trello's
   Admin/Member choice when sharing, and its Join requests, aren't built.
-- **Closed boards stay editable.** Closing a board removes it from the default
-  views, but a member with the URL can still edit its cards and lists.
 - **The planner's calendar grid has no minimum column width.** On a narrow phone
   screen its seven day-columns keep shrinking with the viewport, so due chips
   get cramped and truncate well before the layout breaks.
@@ -351,7 +350,6 @@ To get the live app fully working:
 - [ ] Move to a paid instance if reminders must always be on time, or the
       first-visit wait matters. No code changes are needed.
 - [ ] Verify email addresses at sign-up.
-- [ ] Make closed boards read-only.
 - [ ] Give the planner's calendar a layout that suits narrow phones.
 - [ ] Find the cause of the occasional system-test click that does nothing (see
       [Testing](#testing)).

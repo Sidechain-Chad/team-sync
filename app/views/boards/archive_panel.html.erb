@@ -36,6 +36,7 @@
             <li class="bg-surface-50 border border-line rounded-md p-2.5">
               <span class="block text-sm font-medium"><%= list.name %></span>
               <span class="block text-xs text-ink-500"><%= pluralize(list.active_cards.size, "card") %></span>
+              <% unless @board.closed? %>
               <div class="flex items-center gap-2 mt-1 text-xs">
                 <%= button_to "Send to board", unarchive_list_path(list, from_archive: true), method: :patch,
                     form: { class: "inline m-0", data: { turbo_frame: "board_panel" } },
@@ -45,6 +46,7 @@
                     form: { class: "inline m-0", data: { turbo_frame: "board_panel", turbo_confirm: "Delete this list and all its cards? There is no undo." } },
                     class: "text-danger-fg-muted hover:text-danger-fg underline bg-transparent border-0 p-0 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
               </div>
+              <% end %>
             </li>
           <% end %>
         </ul>
@@ -81,6 +83,7 @@
                 <span class="block text-sm font-medium"><%= card.title %></span>
                 <span class="block text-xs text-ink-500 mt-0.5">in <%= card.list.name %></span>
               <% end %>
+              <% unless @board.closed? %>
               <div class="flex items-center gap-2 mt-1 px-1 text-xs">
                 <% if card.list.archived? %>
                   <span class="text-ink-500">Its list is archived: send that back first</span>
@@ -94,6 +97,7 @@
                     form: { class: "inline m-0", data: { turbo_frame: "board_panel", turbo_confirm: "Delete this card? Everything on it goes too, and there is no undo." } },
                     class: "text-danger-fg-muted hover:text-danger-fg underline bg-transparent border-0 p-0 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
               </div>
+              <% end %>
             </li>
           <% end %>
         </ul>

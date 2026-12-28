@@ -18,7 +18,7 @@
         <h4 class="flex items-center gap-2 text-sm font-semibold">
           <i class="fa-solid fa-align-left text-ink-500" aria-hidden="true"></i> Description
         </h4>
-        <% unless @editing || @board.description.blank? %>
+        <% unless @editing || @board.description.blank? || @board.closed? %>
           <%= link_to "Edit", about_board_path(@board, edit: 1),
               class: "text-xs font-medium px-2 py-1 rounded bg-surface-200 hover:bg-surface-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
         <% end %>
@@ -39,6 +39,8 @@
         <% end %>
       <% elsif @board.description.present? %>
         <div class="text-sm break-words space-y-2"><%= simple_format(h(@board.description)) %></div>
+      <% elsif @board.closed? %>
+        <p class="text-sm text-ink-500">No description.</p>
       <% else %>
         <%= link_to about_board_path(@board, edit: 1),
             class: "block text-sm text-ink-500 bg-surface-100 hover:bg-surface-200 rounded px-3 py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" do %>

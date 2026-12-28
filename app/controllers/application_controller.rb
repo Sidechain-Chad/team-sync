@@ -1,4 +1,6 @@
 class ApplicationController < ActionController::Base
+  include ClosedBoards
+
   # The boards home page's Recently viewed and the search dropdown's Recent
   # boards (the top nav renders on every page), both like Trello's.
   helper_method :recently_viewed_boards

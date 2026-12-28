@@ -18,18 +18,22 @@
             <span class="flex-1 min-w-0 h-8 rounded flex items-center px-3 text-sm font-semibold truncate <%= label_solid_class(label.color) %>">
               <%= label.name %>
             </span>
+            <% unless @board.closed? %>
             <%= link_to edit_board_label_path(@board, label, from: "board"),
                 aria: { label: "Edit label #{label.name.presence || label.color}" },
                 class: "h-8 w-8 flex items-center justify-center rounded text-ink-500 hover:bg-surface-200 hover:text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" do %>
               <i class="fa-solid fa-pen text-xs" aria-hidden="true"></i>
+            <% end %>
             <% end %>
           </li>
         <% end %>
       </ul>
     </div>
 
-    <%= link_to "Create a new label", new_board_label_path(@board, from: "board"),
-        class: "block w-full text-center text-sm font-medium py-1.5 rounded bg-surface-200 hover:bg-surface-300 text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
+    <% unless @board.closed? %>
+      <%= link_to "Create a new label", new_board_label_path(@board, from: "board"),
+          class: "block w-full text-center text-sm font-medium py-1.5 rounded bg-surface-200 hover:bg-surface-300 text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
+    <% end %>
 
     <%# Trello's button here; the same setting as Settings > Accessibility. %>
     <% on = current_user.colorblind? %>

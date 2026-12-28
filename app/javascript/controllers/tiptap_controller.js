@@ -265,7 +265,7 @@ export default class extends Controller {
     if (!file) return
 
     const cardId = event.target.dataset.cardId
-    const csrfToken = document.querySelector('meta[name="csrf-token"]').content
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || ''
 
     const formData = new FormData()
     formData.append('file', file)
@@ -276,6 +276,14 @@ export default class extends Controller {
         headers: { 'X-CSRF-Token': csrfToken, 'Accept': 'application/json' },
         body: formData,
       })
+
+      // Refused with a message of its own: the board has been closed.
+      if (response.headers.get("Content-Type")?.startsWith("text/vnd.turbo-stream.html")) {
+        window.Turbo.renderStreamMessage(await response.text())
+        event.target.value = ''
+        this.closeAllMenus()
+        return
+      }
 
       if (!response.ok) throw new Error(`Upload failed: ${response.status}`)
 

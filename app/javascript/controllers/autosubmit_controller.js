@@ -49,7 +49,13 @@ export default class extends Controller {
     // form on screen, re-arm on the field's `input` event instead — status codes
     // can't distinguish this app's failures.
     this.reArmIfFailed = (event) => {
-      if (!event.detail.success) this.submitted = false
+      if (event.detail.success) return
+
+      this.submitted = false
+      // A box changes before the server has answered. Not saved, so not changed.
+      // Only for a failure: a save cancelled by the next one has no `success`.
+      if (event.detail.success !== false) return
+      this.element.querySelectorAll("input[type=checkbox]").forEach((box) => { box.checked = box.defaultChecked })
     }
 
     this.element.addEventListener("turbo:submit-end", this.reArmIfFailed)

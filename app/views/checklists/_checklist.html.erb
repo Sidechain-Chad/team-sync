@@ -1,11 +1,12 @@
 <%# app/views/checklists/_checklist.html.erb %>
+<% read_only = local_assigns.fetch(:read_only, false) %>
 <%= turbo_frame_tag dom_id(checklist) do %>
   <%# checklist-hide: Trello's "Hide checked items" (remembered per browser). %>
   <div class="ml-9 mb-8" data-controller="checklist-hide" data-checklist-hide-key-value="checklist-hide:<%= checklist.id %>">
     <div class="flex items-center justify-between mb-2">
       <div class="flex items-center gap-3 min-w-0">
         <i class="fa-solid fa-square-check text-ink-500 text-lg" aria-hidden="true"></i>
-        <%= render "checklists/title", checklist: checklist %>
+        <%= render "checklists/title", checklist: checklist, read_only: read_only %>
       </div>
       <div class="flex items-center gap-1">
       <% done = checklist.checklist_items.count(&:completed?) %>
@@ -16,11 +17,13 @@
           Hide checked items
         </button>
       <% end %>
-      <%= button_to "Delete",
-          card_checklist_path(checklist.card, checklist),
-          method: :delete,
-          form: { class: "m-0", data: { turbo_confirm: "Delete this checklist?" } },
-          class: "text-xs text-ink-500 hover:text-danger-fg bg-transparent border-0 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1" %>
+      <% unless read_only %>
+        <%= button_to "Delete",
+            card_checklist_path(checklist.card, checklist),
+            method: :delete,
+            form: { class: "m-0", data: { turbo_confirm: "Delete this checklist?" } },
+            class: "text-xs text-ink-500 hover:text-danger-fg bg-transparent border-0 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1" %>
+      <% end %>
       </div>
     </div>
 
@@ -34,10 +37,11 @@
 
     <%# Items list — turbo-frame so we can append/remove %>
     <%= turbo_frame_tag dom_id(checklist, :items), class: "space-y-2 block" do %>
-      <%= render checklist.checklist_items %>
+      <%= render checklist.checklist_items, read_only: read_only %>
     <% end %>
 
     <%# Add item form %>
+    <% unless read_only %>
     <div class="mt-4">
       <%= form_with model: [checklist.card, checklist, ChecklistItem.new],
           class: "ml-6",
@@ -57,5 +61,6 @@
         </div>
       <% end %>
     </div>
+    <% end %>
   </div>
 <% end %>

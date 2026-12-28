@@ -182,8 +182,9 @@ export default class extends Controller {
 
   onOutsideClick(event) {
     if (this.element.contains(event.target)) return
-    // The connection notice turns up uninvited, so answering it isn't leaving.
-    if (event.target.closest("[data-controller~='connection-status']")) return
+    // These turn up uninvited, so answering them isn't leaving: the connection
+    // notice, and a message such as why this card couldn't be added.
+    if (event.target.closest("[data-controller~='connection-status'], #flash")) return
 
     this.close()
   }

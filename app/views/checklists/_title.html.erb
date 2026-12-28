@@ -2,9 +2,12 @@
     (checklists/edit), like Trello. Its own frame so the rename swaps only
     the title, not the checklist and its items. %>
 <%= turbo_frame_tag dom_id(checklist, :title), class: "min-w-0", data: { controller: "inline-restore" } do %>
-  <%= link_to edit_card_checklist_path(checklist.card, checklist),
-      class: "block -mx-1 px-1 rounded no-underline text-inherit hover:bg-surface-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700",
-      title: "Rename checklist" do %>
-    <h3 class="font-bold text-lg text-ink-700 truncate"><%= checklist.title %></h3>
+  <% heading = tag.h3(checklist.title, class: "font-bold text-lg text-ink-700 truncate") %>
+  <% if local_assigns[:read_only] %>
+    <%= heading %>
+  <% else %>
+    <%= link_to heading, edit_card_checklist_path(checklist.card, checklist),
+        class: "block -mx-1 px-1 rounded no-underline text-inherit hover:bg-surface-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700",
+        title: "Rename checklist" %>
   <% end %>
 <% end %>

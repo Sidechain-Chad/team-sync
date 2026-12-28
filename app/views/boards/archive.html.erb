@@ -73,6 +73,7 @@
               </div>
 
               <%# Actions %>
+              <% unless @board.closed? %>
               <div class="flex items-center gap-2 shrink-0">
                 <% if card.list.archived? %>
                   <span class="text-xs text-ink-500">Its list is archived: send that back first</span>
@@ -94,6 +95,7 @@
                   Delete
                 <% end %>
               </div>
+              <% end %>
 
             </div>
           <% end %>

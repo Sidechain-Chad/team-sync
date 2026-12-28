@@ -14,29 +14,33 @@
     <span data-list-collapse-target="stripCount" class="text-xs text-ink-500"><%= list.active_cards.size %></span>
   </button>
 
+  <%# board: for the board's display settings each tile reads (board menu >
+      Settings), handed down so no tile has to load its own board. %>
+  <% tile_board = local_assigns[:board] || @board || list.board %>
+
   <%# --- HEADER --- %>
   <div class="contents" data-list-collapse-target="full">
-  <%= render "lists/header", list: list %>
+  <%= render "lists/header", list: list, board: tile_board %>
 
   <%# --- CARDS LIST + ADD A CARD trigger --- %>
   <div id="list_<%= list.id %>_cards"
        class="list-cards-scroll flex-1 overflow-y-auto min-h-[50px] space-y-3 relative"
-       data-controller="drag gap-insert"
+       <% unless tile_board.closed? %>data-controller="drag gap-insert"<% end %>
        data-drag-url-value="/cards/:id/move"
        data-list-id="<%= list.id %>"
        data-gap-insert-list-id-value="<%= list.id %>"
        data-gap-insert-create-url-value="<%= list_cards_path(list) %>">
 
-    <%# board: for the board's display settings each tile reads (board menu >
-        Settings), handed down so no tile has to load its own board. %>
-    <% tile_board = local_assigns[:board] || @board || list.board %>
     <% list.active_cards.each do |card| %>
       <%= render card, board: tile_board %>
     <% end %>
 
+    <%# Always there: it's also where broadcasts put a new card, which someone
+        looking at a closed board needs once it's reopened. %>
     <%= turbo_frame_tag "list_#{list.id}_new_card", data: { print_hide: true } do %>
-      <%= render "cards/add_card_trigger", list: list %>
+      <%= render "cards/add_card_trigger", list: list unless tile_board.closed? %>
     <% end %>
+    <% unless tile_board.closed? %>
 
     <%# --- GAP INSERTER (Trello-style "insert here") ---
         A single absolutely-positioned overlay, not a per-gap strip: it has
@@ -58,6 +62,7 @@
         </button>
       </div>
     </div>
+    <% end %>
 
   </div>
   </div>

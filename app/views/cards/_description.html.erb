@@ -1,4 +1,6 @@
+<% read_only = local_assigns.fetch(:read_only, false) %>
 <%= turbo_frame_tag dom_id(card, :description) do %>
+  <% unless read_only %>
   <%# Hidden unless the editor was left with Escape holding a draft
       (description_draft_controller.js). Inside the frame so every return to
       read mode re-checks it. %>
@@ -7,15 +9,14 @@
     <p class="hidden mb-2 w-fit rounded bg-warn-100 text-warn-700 px-2 py-0.5 text-xs font-semibold"
        data-description-draft-target="badge">Unsaved changes</p>
   </div>
+  <% end %>
 
   <% if card.description.present? %>
     <%# READ MODE: Just text, clicking acts as edit shortcut %>
     <%# Trello folds a long description behind "Show more" (show_more_controller.js);
         the button sits outside the link, which opens the editor. %>
     <div class="group relative" data-controller="show-more" data-show-more-collapsed-class="max-h-80">
-      <%= link_to edit_description_card_path(card),
-          class: "block w-full text-sm text-ink-700 min-h-[40px] cursor-pointer bg-surface-50 hover:bg-surface-200 rounded-md p-2 transition-colors" do %>
-
+      <% text = capture do %>
         <div class="tiptap-content text-sm text-ink-700 max-h-80 overflow-hidden" data-show-more-target="content">
           <%
             # Sanitize first, then add target="_blank" + rel="noopener" to all links
@@ -28,6 +29,12 @@
           %>
           <%= safe_html %>
         </div>
+      <% end %>
+      <% if read_only %>
+        <div class="w-full min-h-[40px] bg-surface-50 rounded-md p-2"><%= text %></div>
+      <% else %>
+        <%= link_to text, edit_description_card_path(card),
+            class: "block w-full text-sm text-ink-700 min-h-[40px] cursor-pointer bg-surface-50 hover:bg-surface-200 rounded-md p-2 transition-colors" %>
       <% end %>
       <button type="button" hidden data-show-more-target="button" data-action="show-more#toggle" aria-expanded="false"
               class="mt-2 w-full rounded bg-surface-200 hover:bg-surface-300 py-1.5 text-sm font-medium text-ink-700 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">Show more</button>

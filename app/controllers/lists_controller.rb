@@ -1,5 +1,7 @@
 class ListsController < ApplicationController
   before_action :authenticate_user!
+  # Watching is only about the person doing it, so it works on a closed board.
+  skip_before_action :refuse_changes_to_closed_board, only: :toggle_watch
 
   def create
     @board = current_user.all_boards.find(params[:board_id])

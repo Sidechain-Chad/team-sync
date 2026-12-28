@@ -4,6 +4,8 @@ class CardsController < ApplicationController
   include NotifiesCardCreated
 
   before_action :authenticate_user!
+  # Watching is only about the person doing it, so it works on a closed board.
+  skip_before_action :refuse_changes_to_closed_board, only: :toggle_watch
   before_action :set_card, only: [:show, :edit, :update, :destroy, :move, :copy, :edit_description, :update_description, :edit_title, :update_title, :archive, :unarchive, :toggle_complete, :toggle_watch, :quick_edit, :cover, :toggle_template]
 
   def show

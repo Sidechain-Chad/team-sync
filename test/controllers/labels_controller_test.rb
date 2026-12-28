@@ -86,7 +86,9 @@ class LabelsControllerTest < ActionDispatch::IntegrationTest
     small = count_queries_for_label_update(cards_with_label: 5)
     large = count_queries_for_label_update(cards_with_label: 10)
 
-    assert_operator small, :<=, 15
+    # 16, not 15: one more, however many cards, asks whether the board is closed
+    # (ClosedBoards).
+    assert_operator small, :<=, 16
     assert_equal small, large, "query count must not grow with card count (N+1 regression)"
   end
 

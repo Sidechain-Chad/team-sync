@@ -31,7 +31,8 @@ export default class extends Controller {
   // userId: for space (assign self). labels: [{id, color}] in board order, for
   // the number keys. Both rendered by boards/show.
   // enabled: Trello's Settings > "Enable keyboard shortcuts" (User#keyboard_shortcuts).
-  static values = { userId: String, labels: Array, enabled: { type: Boolean, default: true } }
+  // readOnly: the board is closed, so the keys that would change a card do nothing.
+  static values = { userId: String, labels: Array, enabled: { type: Boolean, default: true }, readOnly: Boolean }
 
   connect() {
     this.boundKeydown = this.keydown.bind(this)
@@ -205,6 +206,7 @@ export default class extends Controller {
   // Returns true when it handled the key.
   cardKeydown(event, cardId) {
     const key = event.key
+    if (this.readOnlyValue && key !== "s") return false // watching only affects you
 
     if (LABEL_KEYS.includes(key)) {
       event.preventDefault()
@@ -286,7 +288,7 @@ export default class extends Controller {
   clipboardKeydown(event) {
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return false
     const key = event.key.toLowerCase()
-    if (!["c", "x", "v"].includes(key)) return false
+    if (!["c", "x", "v"].includes(key) || this.readOnlyValue) return false
     if (this.isTypingTarget(event.target) || this.modalOpen()) return false
     if (window.getSelection()?.toString()) return false
 
@@ -358,11 +360,9 @@ export default class extends Controller {
     if (!tile || !this.userIdValue) return
 
     const surface = this.cardSurface(tile)
-    if (this.toggleToken(surface, "filterMembers", this.userIdValue)) {
-      post(`/cards/${cardId}/members`, { body: { user_id: this.userIdValue }, responseKind: "turbo-stream" })
-    } else {
-      destroy(`/cards/${cardId}/members/${this.userIdValue}`, { responseKind: "turbo-stream" })
-    }
+    this.toggleSaved(surface, "filterMembers", this.userIdValue,
+      () => post(`/cards/${cardId}/members`, { body: { user_id: this.userIdValue }, responseKind: "turbo-stream" }),
+      () => destroy(`/cards/${cardId}/members/${this.userIdValue}`, { responseKind: "turbo-stream" }))
   }
 
   // Flips `token` in a space-separated data attribute on the tile right away
@@ -377,17 +377,22 @@ export default class extends Controller {
     return !present
   }
 
+  // Flips it, saves it, and flips it back if that didn't work.
+  async toggleSaved(surface, key, token, add, remove) {
+    const request = this.toggleToken(surface, key, token) ? add() : remove()
+    const saved = await request.then((response) => response.ok, () => false)
+    if (!saved) this.toggleToken(surface, key, token)
+  }
+
   toggleLabel(cardId, colorIndex) {
     const color = ["green", "yellow", "orange", "red", "purple", "blue", "sky", "lime", "pink", "black"][colorIndex]
     const label = this.labelsValue.find((l) => l.color === color)
     const tile = this.tileFor(cardId)
     if (!label || !tile) return
 
-    if (this.toggleToken(this.cardSurface(tile), "filterLabels", String(label.id))) {
-      post(`/cards/${cardId}/labels`, { body: { label_id: label.id }, responseKind: "turbo-stream" })
-    } else {
-      destroy(`/cards/${cardId}/labels/${label.id}`, { responseKind: "turbo-stream" })
-    }
+    this.toggleSaved(this.cardSurface(tile), "filterLabels", String(label.id),
+      () => post(`/cards/${cardId}/labels`, { body: { label_id: label.id }, responseKind: "turbo-stream" }),
+      () => destroy(`/cards/${cardId}/labels/${label.id}`, { responseKind: "turbo-stream" }))
   }
 
   // Trello opens these pickers over the card. Here the picker lives in the
