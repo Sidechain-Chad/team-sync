@@ -30,14 +30,16 @@ that login, so its email and password can't be changed.
 - **Sharing, as in Trello.** Share board takes an email address: someone with
   an account joins straight away and gets an "added you to this board"
   notification; someone new gets an invite email, shows as **Invited** until
-  they sign up (or sign in) from its link, and the owner can cancel it. A
+  they sign up (or sign in) from its link, and can be cancelled. A
   board can also have an **invite link** that anyone signed in can use to
-  join, which the owner can copy, replace or delete. Joining always goes
+  join, which can be copied, replaced or deleted. Joining always goes
   through a secret token, never an email match, because email addresses
   aren't verified.
-- Owner vs. member: only the board's creator can close, reopen, or delete it, or
-  manage its member list. Any member can otherwise use the board fully; cards,
-  lists, labels, and comments have no further role distinction.
+- **Admins and members, as in Trello.** The role is chosen when sharing and can be
+  changed later. Admins close, reopen and delete the board and change roles; its
+  creator is always one. Members add and remove people too, unless an admin limits
+  that to admins, but can't remove an admin. Cards, lists, labels, and comments
+  have no further role distinction.
 
 ### Lists
 
@@ -251,7 +253,7 @@ Until SMTP is set up:
 - **Password resets fail with an error** on purpose, rather than claiming an
   email was sent.
 - **Board invites are still saved.** The invited person shows as Invited in
-  Share, and the owner is told the email couldn't be sent and to send the
+  Share, and whoever shared is told the email couldn't be sent and to send the
   board's invite link instead. The invite link needs no email at all.
 
 ## Notable engineering decisions
@@ -331,14 +333,12 @@ From the app itself:
   link joins the board, whatever address they sign up with, as with Trello's
   invite links. Emails aren't verified, so matching on the address would
   prove nothing.
-- **No per-board roles.** Every member has the same permissions on a board they
-  belong to. Only the owner is distinguished, and only for closing, reopening,
-  and deleting the board and managing its members and invites. Trello's
-  Admin/Member choice when sharing, and its Join requests, aren't built.
+- **No Join requests.** Trello lets someone who opens a board they aren't on ask
+  to join it; here they need an invite.
 - **List renames, moves and colours don't appear in the activity feed.** As in
   Trello, which records them without showing them. Board events (created,
   renamed, closed and reopened, lists added, archived and restored, members
-  added, invited and joined) do.
+  added, invited and joined, roles changed) do.
 
 ## To do
 

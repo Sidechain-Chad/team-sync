@@ -69,11 +69,14 @@ Rails.application.routes.draw do
 
   resources :boards do
     resources :lists, only: [:create, :update, :destroy]
-    resources :board_users, only: [:create, :destroy]
-    # Share board (owner only): cancel a pending invite; create, replace or
+    # update: change someone's role (admin or member).
+    resources :board_users, only: [:create, :update, :destroy]
+    # Share board: change a pending invite's role or cancel it; create, replace or
     # delete the invite link.
-    resources :board_invitations, only: [:destroy]
+    resources :board_invitations, only: [:update, :destroy]
     resource :invite_link, only: [:create, :destroy], controller: "board_invite_links"
+    # Whether members can add and remove people, or only admins.
+    resource :permissions, only: [:update], controller: "board_permissions"
     # index: Trello's board menu > Labels panel (lazy frame "board_labels").
     resources :labels, only: [:index, :new, :create, :edit, :update, :destroy]
 

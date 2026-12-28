@@ -11,8 +11,9 @@ class ClosedBoardReadOnlyTest < ActionDispatch::IntegrationTest
   ALLOWED = %w[
     boards#reopen boards#close boards#destroy boards#copy boards#leave
     boards#toggle_favorite boards#toggle_watch lists#toggle_watch cards#toggle_watch
-    board_users#create board_users#destroy board_invitations#destroy
-    board_invite_links#create board_invite_links#destroy
+    board_users#create board_users#update board_users#destroy board_invitations#update
+    board_invitations#destroy
+    board_invite_links#create board_invite_links#destroy board_permissions#update
   ].freeze
 
   # Nothing to do with one board.

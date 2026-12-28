@@ -92,7 +92,10 @@ class User < ApplicationRecord
     transaction do
       update!(deactivated_at: Time.current)
       # Strip them from active assignments but keep their comments/activities intact.
-      board_users.destroy_all
+      # In order, as each takes a turn on its board (Board#take_turn) and keeps it
+      # until they're all done: two people closing their accounts at once mustn't
+      # each hold a board the other is waiting for.
+      board_users.order(:board_id).each(&:destroy!)
       card_members.destroy_all
       # Watching is an active subscription, not history — same category as
       # card_members. Without this a deactivated user keeps accruing comment and
@@ -122,6 +125,17 @@ class User < ApplicationRecord
 
   def all_boards
     Board.where(user_id: id).or(Board.where(id: board_users.select(:board_id)))
+  end
+
+  # Trello's Admin role: the boards they created, or were made an admin of.
+  def admin_boards
+    Board.where(user_id: id).or(Board.where(id: board_users.where(admin: true).select(:board_id)))
+  end
+
+  # The boards whose people they can add and remove (Share): an admin always, a
+  # member unless that's been limited to admins.
+  def boards_to_share
+    admin_boards.or(Board.where(id: board_users.select(:board_id), members_manage_people: true))
   end
 
   def all_lists

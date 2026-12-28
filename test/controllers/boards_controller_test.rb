@@ -586,7 +586,8 @@ class BoardsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
-  test "edit page hides owner-only member controls from a shared member but still shows the member list" do
+  test "limited to admins, the edit page hides member controls from a member but still shows the list" do
+    @board.update!(members_manage_people: false)
     member = User.create!(email: "member@example.com", password: "password")
     @board.board_users.create!(user: member)
     sign_out @user
@@ -1578,7 +1579,7 @@ class BoardsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "a[href=?]", board_path(shared), minimum: 1
     assert_select "form[action=?]", reopen_board_path(shared), count: 0,
-                  message: "reopen is owner-only, matching set_owned_board"
+                  message: "reopen is for admins, matching set_admin_board"
   end
 
   test "reopening restores the board to the index" do

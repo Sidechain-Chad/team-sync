@@ -62,7 +62,9 @@ class BoardUsersControllerTest < ActionDispatch::IntegrationTest
     assert_not Notification.exists?(recipient: member, action: "comment") # notifiable is the comment
   end
 
-  test "a shared member cannot add other members" do
+  # By default they can, as in Trello: BoardRolesTest.
+  test "a shared member cannot add other members once that's limited to admins" do
+    @board.update!(members_manage_people: false)
     member = User.create!(email: "member@example.com", password: "password")
     @board.board_users.create!(user: member)
     sign_out @user
@@ -74,7 +76,8 @@ class BoardUsersControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
-  test "a shared member cannot remove other members" do
+  test "a shared member cannot remove other members once that's limited to admins" do
+    @board.update!(members_manage_people: false)
     member = User.create!(email: "member@example.com", password: "password")
     membership = @board.board_users.create!(user: member)
     other_membership = @board.board_users.create!(user: users(:two))

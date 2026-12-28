@@ -6,6 +6,8 @@
 class BoardInvitation < ApplicationRecord
   belongs_to :board
   belongs_to :inviter, class_name: "User"
+  # The admin who says they join as an admin, or nobody: then they join as a member.
+  belongs_to :admin_by, class_name: "User", optional: true
 
   has_secure_token :token, length: 32
 
@@ -51,14 +53,41 @@ class BoardInvitation < ApplicationRecord
     false
   end
 
-  # Joins the board as `user`, which uses the invite up. The owner or a
-  # member opening the link (to check it, say) joins nothing, so the invite
-  # stays for the person it was sent to. True when they joined. See Board#join.
-  def accept!(user)
-    transaction do
-      joined = board.join(user)
-      destroy! if joined
-      joined
+  def admin? = admin_by_id.present?
+
+  # Makes it an invite to be an admin or a member. RecordNotFound if `by` isn't an
+  # admin, or it's been used or cancelled by then.
+  def change_role(admin:, by:)
+    board.change_people(by: by, admin: true) do
+      reload
+      update!(admin_by: (by if admin)) unless admin == admin?
     end
+  end
+
+  # Joins the board as `user`, in the role they were invited to, which uses the
+  # invite up. For someone already on it, one to be an admin makes them one;
+  # otherwise (the owner or a member opening the link to check it, say) it does
+  # nothing, so the invite stays for the person it was sent to. Read again once
+  # it's its turn, as it may have been cancelled or given another role by then.
+  # What it did, if anything: :joined or :made_admin. See Board#join.
+  def accept!(user)
+    board.take_turn do
+      reload
+      used = board.join(user, admin: admin?) ? :joined : make_admin(user)
+      # (Becoming an admin may have dropped it already: Board#finish_with_invites.)
+      self.class.where(id: id).delete_all if used
+      used
+    end
+  rescue ActiveRecord::RecordNotFound
+    nil
+  end
+
+  private
+
+  def make_admin(user)
+    return if !admin? || board.admin?(user)
+
+    board.memberships.find_by!(user: user).set_role(admin: true, by: admin_by)
+    :made_admin
   end
 end

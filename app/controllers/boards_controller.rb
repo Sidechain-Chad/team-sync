@@ -6,10 +6,9 @@ class BoardsController < ApplicationController
   # of it, taking a copy, leaving it, and your own star and watch.
   skip_before_action :refuse_changes_to_closed_board, only: [:reopen, :close, :destroy, :copy, :leave, :toggle_favorite, :toggle_watch]
   before_action :set_board, only: [:show, :edit, :update, :archive, :activity, :map, :edit_title, :share, :about, :export]
-  # Closing/reopening a board is owner-only, the same policy #destroy uses — a
-  # shared member can view and use a board but not close it out from under its
-  # owner.
-  before_action :set_owned_board, only: [:destroy, :close, :reopen]
+  # Closing, reopening and deleting a board are for its admins (Trello): a member
+  # can view and use a board but not close it out from under everyone.
+  before_action :set_admin_board, only: [:destroy, :close, :reopen]
 
   def index
     # Held to Trello's boards page: a Starred boards section up top, then
@@ -175,13 +174,13 @@ class BoardsController < ApplicationController
   def edit_title
   end
 
-  # Trello's "Share board" dialog, loaded into the modal frame. Inviting and
-  # removing stay owner-only (BoardUsersController#set_board); everyone else
-  # sees the member list.
+  # Trello's "Share board" dialog, loaded into the modal frame. Everyone sees the
+  # member list; User#boards_to_share says who can add and remove people, and
+  # admins choose roles (BoardUsersController enforces both).
   def share
-    # The owner is listed once, as Admin, even if a stray member row exists.
-    @memberships = @board.board_users.includes(user: { avatar_attachment: :blob })
-                         .where.not(user_id: @board.user_id)
+    @admin = @board.admin?(current_user)
+    @can_share = @board.shareable_by?(current_user)
+    @memberships = @board.memberships.includes(user: { avatar_attachment: :blob })
     # Invites to emails with no account yet, listed as Invited (Trello).
     @invitations = @board.invitations.order(:created_at)
   end
@@ -252,9 +251,10 @@ class BoardsController < ApplicationController
   # route the closing flash points at so a board is never closed into nowhere.
   # Owned AND shared: a member can't close or reopen a board, but they should
   # still be able to see that one they had access to is now closed rather than
-  # have it silently vanish. The Reopen button is owner-gated in the view.
+  # have it silently vanish. Only its admins get Reopen and Delete.
   def closed
     @closed_boards = current_user.all_boards.closed.order(closed_at: :desc)
+    @admin_board_ids = current_user.admin_boards.closed.ids
   end
 
   def close
@@ -279,8 +279,8 @@ class BoardsController < ApplicationController
   # and what deliberately doesn't (labels are remapped to NEW rows on the copy;
   # favourites, archived cards and card watchers are left behind).
   #
-  # Scoped through all_boards, NOT set_owned_board: anyone who can see a board may
-  # take their own copy of it. Destroy/close/reopen are owner-only because they
+  # Scoped through all_boards, NOT set_admin_board: anyone who can see a board may
+  # take their own copy of it. Destroy/close/reopen are for admins because they
   # affect everyone else's board; copying affects nobody, and the copy belongs to
   # whoever made it.
   #
@@ -303,8 +303,8 @@ class BoardsController < ApplicationController
     redirect_to board_path(new_board), notice: "Copied to \"#{new_board.name}\"."
   end
 
-  # Trello's board menu > About this board: the board admin (TeamSync's
-  # owner) and the description, edited in place (edit=1). Rendered into the
+  # Trello's board menu > About this board: the board's admins and the
+  # description, edited in place (edit=1). Rendered into the
   # menu's "board_about" frame; saving lands back here (#update, about=1).
   def about
     @editing = params[:edit].present?
@@ -364,7 +364,7 @@ class BoardsController < ApplicationController
   # Same shape as #toggle_favorite: find the join row, destroy it if present,
   # create it if not.
   #
-  # Scoped through all_boards (not set_owned_board): any board member may
+  # Scoped through all_boards (not set_admin_board): any board member may
   # watch, same as favoriting — this is a personal subscription, not something
   # that affects other viewers.
   #
@@ -447,11 +447,9 @@ class BoardsController < ApplicationController
     @board = current_user.all_boards.find(params[:id])
   end
 
-  # Deleting a board is owner-only (same policy as board_users management) —
-  # a shared member can view/use a board but not destroy it out from under
-  # its owner.
-  def set_owned_board
-    @board = current_user.boards.find(params[:id])
+  # Anyone who isn't an admin of it gets a 404.
+  def set_admin_board
+    @board = current_user.admin_boards.find(params[:id])
   end
 
   def board_params

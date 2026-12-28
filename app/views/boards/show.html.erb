@@ -16,6 +16,7 @@
     scrolls horizontally (iOS Safari degrades this to `scroll`, which still
     looks fine). %>
 <% bg_url = board_background_url(@board) %>
+<% board_admin = @board.admin?(current_user) %>
 <div class="board-canvas h-[calc(100vh-3.5rem)] <%= "board-canvas-gradient bg-gradient-to-br #{board_cover_gradient_classes(@board)} #{board_canvas_rich_class(@board)}" unless bg_url %> overflow-x-auto flex flex-col"
      <% if bg_url %>style="background-image: linear-gradient(rgba(0,0,0,.28), rgba(0,0,0,.28)), url('<%= bg_url %>'); background-size: cover; background-position: center; background-attachment: fixed;"<% end %>
      data-controller="board-filter keyboard"
@@ -199,10 +200,10 @@
         </div>
 
         <%# Close board — reversible, so it sits with the ordinary actions and
-            is styled like them, NOT with Delete below. Owner-only, matching
-            boards#close's set_owned_board guard. The confirm copy leads with
+            is styled like them, NOT with Delete below. For the board's admins,
+            matching boards#close's set_admin_board guard. The confirm copy leads with
             reversibility so it can't be mistaken for the delete beneath it. %>
-        <% if @board.owner?(current_user) && !@board.closed? %>
+        <% if board_admin && !@board.closed? %>
           <div class="py-1 border-t border-line">
             <%= link_to close_board_path(@board),
                 data: { turbo_method: :patch, turbo_confirm: "Close this board? It's hidden from your boards, search and planner, but nothing is deleted — you can reopen it any time." },
@@ -213,12 +214,12 @@
           </div>
         <% end %>
 
-        <%# Trello's Leave board, for a member (the owner can't leave). The
+        <%# Trello's Leave board, for anyone but the owner, who can't leave. The
             confirm says what it does to their cards. %>
         <% unless @board.owner?(current_user) %>
           <div class="py-1 border-t border-line">
             <%= link_to leave_board_path(@board),
-                data: { turbo_method: :delete, turbo_confirm: "Leave this board? You'll be taken off all its cards, and you'll need to be added again to get back in." },
+                data: { turbo_method: :delete, turbo_confirm: BoardsHelper::LEAVE_WARNING },
                 class: "flex items-center gap-3 px-4 py-2.5 text-sm text-ink-700 hover:bg-surface-200 transition-colors" do %>
               <i class="fa-solid fa-right-from-bracket text-ink-500 w-4 text-center" aria-hidden="true"></i>
               <span>Leave board</span>
@@ -227,9 +228,9 @@
         <% end %>
 
         <%# Destructive action separated by a divider, styled red.
-            Owner-only, and only on a closed board: like Trello, a board is
+            For its admins, and only on a closed board: like Trello, a board is
             closed first and deleted after (boards#destroy enforces both). %>
-        <% if @board.owner?(current_user) && @board.closed? %>
+        <% if board_admin && @board.closed? %>
           <div class="py-1 border-t border-line">
             <%= link_to board_path(@board),
                 data: { turbo_method: :delete, turbo_confirm: "Delete this entire board and all cards? This cannot be undone." },
@@ -390,7 +391,7 @@
   <%# ===== CLOSED-BOARD BANNER =====
       A closed board is hidden from every listing but still renders normally by
       direct URL — this is the only thing that tells you which state you're in,
-      and (for the owner) the only route back. warn-100/warn-700, matching the
+      and (for its admins) the only route back. warn-100/warn-700, matching the
       app's existing inline-notice treatment (see devise/registrations/edit):
       this is "attention", not an error, so it stays clear of danger crimson,
       and Reopen is a real action so it's brand.
@@ -408,7 +409,7 @@
         <span class="font-semibold">This board is closed.</span>
         <span>It's hidden from your boards, search and planner, and can't be changed until it's reopened. Nothing has been deleted.</span>
       </div>
-      <% if @board.owner?(current_user) %>
+      <% if board_admin %>
         <%= button_to reopen_board_path(@board),
             method: :patch,
             form: { class: "m-0 shrink-0" },

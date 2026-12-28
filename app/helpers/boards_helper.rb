@@ -8,6 +8,8 @@ module BoardsHelper
 
   include MediaHelper
 
+  LEAVE_WARNING = "Leave this board? You'll be taken off all its cards, and you'll need to be added again to get back in."
+
   # Deterministic cover gradient for boards without an avatar — same board
   # always gets the same palette entry, so tiles look distinct from each
   # other but stable across page loads.

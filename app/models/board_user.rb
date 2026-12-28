@@ -2,17 +2,52 @@ class BoardUser < ApplicationRecord
   belongs_to :board
   belongs_to :user
 
+  ROLES = { "admin" => true, "member" => false }.freeze # Trello's names => is it an admin?
+
   # Someone who leaves a board (or is removed) loses access to it, so what
   # ties them to its cards goes too: otherwise their board, list and card
   # watches, and their card memberships, keep sending them notifications, card
   # titles included. Like Trello, they come off the board's cards. Their
   # notifications about the board, its cards and comments go as well, as
   # they name things they can no longer open, and so does their star on the
-  # board. Only this
-  # board; archived lists and cards count. Runs inside the destroy's
-  # transaction. BoardUsersController#destroy and BoardsController#leave
-  # re-broadcast the affected tiles (.broadcast_card_tiles).
+  # board. So do the pending invites they sent or were sent: whoever has an
+  # invite's link can join with it. Only this board; archived lists and cards
+  # count. Runs inside the destroy's transaction. BoardUsersController#destroy
+  # and BoardsController#leave re-broadcast the affected tiles
+  # (.broadcast_card_tiles).
   after_destroy :drop_ties_to_board
+
+  # First, so that it's before anything it deletes is locked (Board#take_turn).
+  before_destroy -> { Board.lock(Board::TURN).where(id: board_id).pick(:id) }
+
+  # Makes them an admin or a member. RecordNotFound if `by` isn't an admin, or
+  # they've left by then.
+  def change_role(admin:, by:)
+    board.change_people(by: by, admin: true) do
+      reload
+      set_role(admin: admin, by: by)
+    end
+  end
+
+  # The change itself, in a turn already taken (BoardInvitation#accept!).
+  def set_role(admin:, by:)
+    return if admin == admin?
+
+    update!(admin: admin)
+    board.log_activity(by, admin ? "made_admin" : "made_member", user.display_name)
+    if admin
+      board.finish_with_invites(user)
+    else
+      # A member can't make anyone an admin, so nor can invites on their word.
+      BoardInvitation.where(board_id: board_id, admin_by: user).update_all(admin_by_id: nil)
+    end
+  end
+
+  # The board's unused invites that they sent, or made an admin's.
+  def invitations_sent
+    pending = BoardInvitation.where(board_id: board_id)
+    pending.where(inviter_id: user_id).or(pending.where(admin_by_id: user_id))
+  end
 
   # Cards on this board the user is a member of (what removal changes on
   # screen). Read before the destroy.
@@ -54,6 +89,7 @@ class BoardUser < ApplicationRecord
     ListWatcher.where(user_id: user_id, list_id: board_list_ids).delete_all
     CardWatcher.where(user_id: user_id, card_id: board_card_ids).delete_all
     CardMember.where(user_id: user_id, card_id: board_card_ids).delete_all
+    invitations_sent.or(BoardInvitation.where(board_id: board_id, email: user.email.downcase)).delete_all
     if drop_notifications.positive?
       Notification.broadcast_badge_for(user)
     end
