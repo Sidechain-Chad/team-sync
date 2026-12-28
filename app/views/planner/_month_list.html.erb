@@ -1,0 +1,21 @@
+<%# The calendar's month as a list, for screens too narrow for its seven columns.
+    In this month the days before today are folded away, so today comes first.
+    Locals: listed_days (PlannerHelper#planner_list_days), month (its first day). %>
+<% earlier = month.all_month.cover?(Date.current) ? listed_days.take_while { |day, _| day.past? } : [] %>
+<div class="md:hidden print:hidden bg-surface-0 rounded-lg shadow-sm border border-line divide-y divide-line" data-planner-list>
+  <% if earlier.any? %>
+    <details class="group/earlier">
+      <summary class="flex items-center gap-2 h-11 px-3 list-none cursor-pointer text-sm font-medium text-ink-500 hover:text-ink-900 rounded-t-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
+        <i class="fa-solid fa-chevron-right text-[10px] transition-transform group-open/earlier:rotate-90" aria-hidden="true"></i>
+        Earlier days
+      </summary>
+      <div class="border-t border-line divide-y divide-line">
+        <%= render partial: "planner/list_day", collection: earlier, as: :listed, locals: { month: month } %>
+      </div>
+    </details>
+  <% end %>
+  <%= render partial: "planner/list_day", collection: listed_days - earlier, as: :listed, locals: { month: month } %>
+  <% if listed_days.empty? %>
+    <p class="p-6 text-center text-sm text-ink-500">Nothing planned in <%= month.strftime("%B %Y") %></p>
+  <% end %>
+</div>

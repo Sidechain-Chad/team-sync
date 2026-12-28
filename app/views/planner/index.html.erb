@@ -13,7 +13,7 @@
       still on the first. The toggle, "Today" and the arrows are one control
       cluster and have to move as a unit. %>
   <div class="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between mb-6">
-    <div class="flex items-center gap-3">
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
       <%# Back link — prefers the user's most recently viewed board (set in
           BoardsController#show via session). Falls back to the boards index
           if there's no remembered board (first visit, or the remembered
@@ -42,12 +42,12 @@
           on the same window. %>
       <div class="flex items-center bg-surface-200 rounded p-0.5 mr-2">
         <%= link_to planner_path(year: @year, month: @month),
-            class: "px-3 py-1 text-xs font-medium rounded transition #{action_name == 'index' ? 'bg-surface-0 text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-900'}" do %>
-          <i class="fa-regular fa-calendar text-[10px] mr-1"></i>Calendar
+            class: "px-3 py-2 md:py-1 text-xs font-medium rounded transition #{action_name == 'index' ? 'bg-surface-0 text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-900'}" do %>
+          <span class="hidden md:inline"><i class="fa-regular fa-calendar text-[10px] mr-1" aria-hidden="true"></i></span>Calendar
         <% end %>
         <%= link_to planner_map_path(year: @year, month: @month),
-            class: "px-3 py-1 text-xs font-medium rounded transition #{action_name == 'map' ? 'bg-surface-0 text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-900'}" do %>
-          <i class="fa-solid fa-map-location-dot text-[10px] mr-1"></i>Map
+            class: "px-3 py-2 md:py-1 text-xs font-medium rounded transition #{action_name == 'map' ? 'bg-surface-0 text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-900'}" do %>
+          <span class="hidden md:inline"><i class="fa-solid fa-map-location-dot text-[10px] mr-1" aria-hidden="true"></i></span>Map
         <% end %>
       </div>
 
@@ -73,8 +73,11 @@
     </div>
   </div>
 
-  <%# ===== CALENDAR GRID ===== %>
-  <div class="bg-surface-0 rounded-lg shadow-sm border border-line overflow-hidden">
+  <%= render "planner/month_list", listed_days: planner_list_days(@days, @cards_by_day, @first_of_month), month: @first_of_month %>
+
+  <%# ===== CALENDAR GRID ===== (from md: up, and on
+      paper, which is narrower than that; the list above is for the rest) %>
+  <div class="hidden md:block print:block bg-surface-0 rounded-lg shadow-sm border border-line overflow-hidden">
 
     <%# Day-of-week header %>
     <div class="grid grid-cols-7 bg-surface-50 border-b border-line">
