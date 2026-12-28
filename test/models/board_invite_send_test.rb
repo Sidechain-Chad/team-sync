@@ -36,6 +36,19 @@ class BoardInviteSendTest < ActiveSupport::TestCase
     assert_not BoardInviteSend.exists?(sender_id: @user.id)
   end
 
+  # Anything saved with their name on it holds their row a little, until it's all
+  # saved. Waiting for that here would tell someone who asks to join a board twice
+  # running that there is one (AskToJoinJob).
+  test "reserving doesn't wait for something else of theirs being saved" do
+    on_other_connection do |conn|
+      conn.transaction do
+        conn.execute("SELECT 1 FROM users WHERE id = #{@user.id} FOR KEY SHARE")
+        ActiveRecord::Base.connection.execute("SET LOCAL lock_timeout = '300ms'")
+        assert BoardInviteSend.reserve(@user)
+      end
+    end
+  end
+
   # The limit was counted before the send was recorded, with nothing in
   # between, so many Shares at once could each count under the limit and all
   # send. Thread A stops just after its count while thread B reserves: B

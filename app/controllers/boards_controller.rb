@@ -5,6 +5,7 @@ class BoardsController < ApplicationController
   # What still works on a closed board (Trello): bringing it back or getting rid
   # of it, taking a copy, leaving it, and your own star and watch.
   skip_before_action :refuse_changes_to_closed_board, only: [:reopen, :close, :destroy, :copy, :leave, :toggle_favorite, :toggle_watch]
+  before_action :offer_to_ask, only: [:show]
   before_action :set_board, only: [:show, :edit, :update, :archive, :activity, :map, :edit_title, :share, :about, :export]
   # Closing, reopening and deleting a board are for its admins (Trello): a member
   # can view and use a board but not close it out from under everyone.
@@ -34,6 +35,8 @@ class BoardsController < ApplicationController
 
   def show
     prepare_board_page(@board)
+    # From "asked to join this board", which Share has the answers to.
+    @open_card_src = share_board_path(@board) if params[:share]
   end
 
   def archive
@@ -183,6 +186,7 @@ class BoardsController < ApplicationController
     @memberships = @board.memberships.includes(user: { avatar_attachment: :blob })
     # Invites to emails with no account yet, listed as Invited (Trello).
     @invitations = @board.invitations.order(:created_at)
+    @join_requests = @admin ? @board.join_requests.includes(user: { avatar_attachment: :blob }).order(:id) : []
   end
 
   def update
@@ -440,6 +444,14 @@ class BoardsController < ApplicationController
       Turbo::StreamsChannel.broadcast_replace_to(board, target: helpers.dom_id(list), partial: "lists/list",
                                                          locals: { list: list, board: board })
     end
+  end
+
+  # Opening a board you aren't on, or that doesn't exist: the same page either way,
+  # with Trello's Ask to join (JoinRequestsController). Still a 404.
+  def offer_to_ask
+    return if current_user.all_boards.exists?(id: params[:id])
+
+    render "join_requests/new", formats: [:html], status: :not_found
   end
 
   def set_board

@@ -2,6 +2,11 @@ class Board < ApplicationRecord
   include PgSearch::Model
 
   belongs_to :user
+
+  # Before the associations below, so before anything goes: someone asking to join
+  # part-way through would leave a row that stops the board itself being deleted.
+  before_destroy -> { Board.take_turns([id]) }
+
   # `lists` is the board as you see it: archived lists (Trello archives,
   # never deletes) are left out, so every board render, picker and copy skips
   # them without asking. `archived_lists` feeds the Archived items panel, and
@@ -15,6 +20,7 @@ class Board < ApplicationRecord
   # "added you to this board" notifications that point at the board.
   has_many :invitations, class_name: "BoardInvitation", dependent: :delete_all
   has_many :notifications, as: :notifiable, dependent: :delete_all
+  has_many :join_requests, dependent: :delete_all
   has_many :labels, dependent: :destroy
   has_many :board_favorites, dependent: :destroy
   has_many :favorited_by_users, through: :board_favorites, source: :user
@@ -230,6 +236,10 @@ class Board < ApplicationRecord
 
   def take_turn(&block) = with_lock(TURN, &block)
 
+  # The same for several boards, until the transaction this is in ends. In order of
+  # id, so that two can't each hold a board the other is waiting for.
+  def self.take_turns(ids) = lock(TURN).where(id: ids).order(:id).pluck(:id)
+
   # A turn for `by`, who must be allowed to add and remove people when it comes
   # (or with admin: true, be an admin), whatever they were when they asked.
   # Otherwise RecordNotFound, which is a 404.
@@ -285,15 +295,53 @@ class Board < ApplicationRecord
       # They can't sign in, and #active_members would leave them out.
       ShareResult.new(status: :deactivated, email: email)
     elsif user
-      added = change_people(by: by, admin: admin) { add_member(user, admin: admin) }
-      return ShareResult.new(status: :already_member, email: email) unless added
+      return ShareResult.new(status: :already_member, email: email) unless add(user, by: by, admin: admin)
 
-      log_activity(by, "added_member", user.display_name)
-      Notification.deliver(recipient: user, actor: by, notifiable: self, action: "added_to_board")
       ShareResult.new(status: :added, email: email, name: user.display_name)
     else
       invite_by_email(email, by, admin)
     end
+  end
+
+  # Puts someone with an account on the board and tells them. True when they weren't
+  # on it already. RecordNotFound if `by` can't do this (#change_people).
+  def add(user, by:, admin: false)
+    return false unless change_people(by: by, admin: admin) { add_member(user, admin: admin) }
+
+    log_activity(by, "added_member", user.display_name)
+    Notification.deliver(recipient: user, actor: by, notifiable: self, action: "added_to_board")
+    true
+  end
+
+  # Trello's Join requests: `user`, who isn't on the board, asks its admins to add
+  # them. Asking again while that's waiting does nothing. The admins are told in the
+  # same turn, or it could be answered first (#finish_join_request).
+  def ask_to_join(user)
+    take_turn do
+      next if user.reload.deactivated?
+      next if owner?(user) || board_users.exists?(user: user) || join_requests.exists?(user: user)
+
+      join_requests.create!(user: user)
+      admins.reject(&:deactivated?).each do |admin|
+        Notification.deliver(recipient: admin, actor: user, notifiable: self, action: "asked_to_join")
+      end
+    end
+    # They may have closed their account before this was saved, and so not found it
+    # (User#deactivate!).
+    finish_join_request(user) if user.reload.deactivated?
+  rescue ActiveRecord::RecordNotFound, ActiveRecord::InvalidForeignKey
+    nil # the board, or their account, was deleted just now
+  end
+
+  # Once it's answered, or they're on the board some other way: what told the admins
+  # about it goes too, as there's nothing left for them to do.
+  def finish_join_request(user)
+    return if join_requests.where(user: user).delete_all.zero?
+
+    told = notifications.where(actor: user, action: "asked_to_join")
+    unread = told.unread.includes(:recipient).map(&:recipient)
+    told.delete_all
+    unread.each { |admin| Notification.broadcast_badge_for(admin) }
   end
 
   # The board creation form's comma-separated invite list: one #share_with
@@ -338,6 +386,7 @@ class Board < ApplicationRecord
         end
       end
     finish_with_invites(user)
+    finish_join_request(user)
     added
   end
 

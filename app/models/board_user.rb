@@ -18,7 +18,7 @@ class BoardUser < ApplicationRecord
   after_destroy :drop_ties_to_board
 
   # First, so that it's before anything it deletes is locked (Board#take_turn).
-  before_destroy -> { Board.lock(Board::TURN).where(id: board_id).pick(:id) }
+  before_destroy -> { Board.take_turns([board_id]) }
 
   # Makes them an admin or a member. RecordNotFound if `by` isn't an admin, or
   # they've left by then.
@@ -40,6 +40,9 @@ class BoardUser < ApplicationRecord
     else
       # A member can't make anyone an admin, so nor can invites on their word.
       BoardInvitation.where(board_id: board_id, admin_by: user).update_all(admin_by_id: nil)
+      # Nor answer who's asked to join.
+      asked = board.notifications.where(recipient: user, action: "asked_to_join").delete_all
+      Notification.broadcast_badge_for(user) if asked.positive?
     end
   end
 

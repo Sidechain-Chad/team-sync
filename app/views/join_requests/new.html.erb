@@ -1,0 +1,15 @@
+<%# What opening a board you aren't on shows (BoardsController#show, a 404). It
+    can't say whether there is one: board ids count up, so anyone could go through
+    them. Nothing here may depend on the board, or on having asked before. %>
+<div class="canvas-golden min-h-[calc(100vh-3.5rem)] px-4 py-16">
+  <div class="max-w-md mx-auto bg-surface-0 rounded-lg shadow-sm border border-line px-6 py-10 text-center">
+    <i class="fa-solid fa-lock text-3xl text-ink-300 mb-4" aria-hidden="true"></i>
+    <h1 class="font-display text-2xl font-bold text-ink-700 mb-2">You can't open this board</h1>
+    <p class="text-sm text-ink-500 mb-6">Either it doesn't exist or you aren't on it. If someone gave you the link, you can ask the board's admins to add you.</p>
+    <%= button_to "Ask to join", board_join_requests_path(params[:id]),
+        class: "bg-brand-600 hover:bg-brand-700 text-white font-medium px-4 py-2 rounded-md text-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1" %>
+    <p class="text-xs text-ink-500 mt-3">They'll see your name and email address.</p>
+    <%= link_to "Back to boards", boards_path,
+        class: "inline-block mt-6 text-sm text-brand-fg hover:text-brand-fg-hover underline underline-offset-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
+  </div>
+</div>

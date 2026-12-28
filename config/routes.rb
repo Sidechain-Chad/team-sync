@@ -75,6 +75,9 @@ Rails.application.routes.draw do
     # delete the invite link.
     resources :board_invitations, only: [:update, :destroy]
     resource :invite_link, only: [:create, :destroy], controller: "board_invite_links"
+    # Trello's Join requests: create asks; in Share, update adds them to the board
+    # and destroy declines.
+    resources :join_requests, only: [:create, :update, :destroy]
     # Whether members can add and remove people, or only admins.
     resource :permissions, only: [:update], controller: "board_permissions"
     # index: Trello's board menu > Labels panel (lazy frame "board_labels").

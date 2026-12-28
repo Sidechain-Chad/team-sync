@@ -9,7 +9,7 @@
   <div class="fixed inset-0 z-modal flex items-start justify-center bg-scrim/60 py-12 px-4 overflow-y-auto"
        data-controller="share"
        data-action="click->share#click:capture click->modal#close turbo:submit-start->share#saving turbo:before-fetch-response->share#answered turbo:submit-end->share#saved turbo:frame-missing@document->share#elsewhere">
-    <div class="group/share w-full max-w-xl bg-surface-0 rounded-lg shadow-2xl text-ink-700"
+    <div class="group/share w-full max-w-xl focus:outline-none bg-surface-0 rounded-lg shadow-2xl text-ink-700"
          role="dialog" aria-modal="true" aria-labelledby="share_board_title" tabindex="-1"
          data-modal-target="dialog" data-share-target="dialog"
          data-controller="stop-propagation" data-action="click->stop-propagation#stop">
@@ -71,6 +71,38 @@
           </div>
         <% else %>
           <p class="text-sm text-ink-500">Only this board's admins can add or remove people.</p>
+        <% end %>
+
+        <%# Trello's Join requests, for admins: whoever asked from a board they
+            couldn't open. Names can be anything, so the address is shown too. %>
+        <% if @join_requests.any? %>
+          <div>
+            <h3 class="text-xs font-bold text-ink-500 uppercase tracking-wider mb-2">Join requests</h3>
+            <ul class="space-y-2">
+              <% @join_requests.each do |join_request| %>
+                <% name = join_request.user.display_name %>
+                <li class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <%= render "shared/avatar", user: join_request.user, size: "h-8 w-8", text_size: "text-xs" %>
+                  <div class="flex-1 basis-24 min-w-0">
+                    <p class="text-sm font-medium truncate"><%= name %></p>
+                    <p class="text-xs text-ink-500 break-all"><%= join_request.user.email %></p>
+                  </div>
+                  <div class="ml-auto flex items-center gap-3">
+                    <%= form_with url: board_join_request_path(@board, join_request, from_share: true), method: :patch,
+                                  data: { turbo_frame: "modal" }, class: "flex items-center gap-3" do |f| %>
+                      <%= render "boards/role_select", selected: "member", label: "Add #{name} as", small: true %>
+                      <%= f.submit "Add", "aria-label": "Add #{name}",
+                          class: "text-xs bg-brand-600 hover:bg-brand-700 text-white border border-transparent px-2.5 py-1 rounded cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-1" %>
+                    <% end %>
+                    <%= button_to "Decline", board_join_request_path(@board, join_request, from_share: true),
+                        method: :delete, form: { class: "flex", data: { turbo_frame: "modal" } },
+                        "aria-label": "Decline #{name}",
+                        class: "text-xs text-danger-fg-muted hover:text-danger-fg border border-danger-line hover:bg-danger-50 px-2.5 py-1 rounded cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700" %>
+                  </div>
+                </li>
+              <% end %>
+            </ul>
+          </div>
         <% end %>
 
         <div>

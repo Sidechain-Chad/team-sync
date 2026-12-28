@@ -329,7 +329,9 @@ class NotificationsControllerTest < ActionDispatch::IntegrationTest
 
     patch read_all_notifications_url, as: :turbo_stream
 
-    assert_match %(target="notifications_list"), response.body
+    # The frame itself stays, or it couldn't be fetched again when the bell next opens.
+    assert_match %(<turbo-stream action="update" target="notifications_list">), response.body
+    assert_no_match "<turbo-frame", response.body
     assert_no_match %(data-notification-read="false"), response.body
   end
 

@@ -529,21 +529,6 @@ class BoardRolesTest < ActionDispatch::IntegrationTest
     assert_nil @board.reload.invite_token
   end
 
-  # Runs `change` as if it came first while the request in the block waited for its
-  # turn: after the request was allowed in, and just before the lock reads the board.
-  def meanwhile(change, &request)
-    changed = false
-    watch = Object.new
-    watch.define_singleton_method(:finish) { |*| }
-    watch.define_singleton_method(:start) do |_name, _id, payload|
-      next if changed || !payload[:sql].include?("FOR NO KEY UPDATE")
-      changed = true
-      change.call
-    end
-    ActiveSupport::Notifications.subscribed(watch, "sql.active_record", &request)
-    assert changed, "it never took a turn"
-  end
-
   test "a member can't do what sharing being limited has just stopped" do
     invitation = @board.invitations.create!(email: "x@example.com", inviter: @owner)
     [-> { post board_invite_link_url(@board) },
@@ -611,9 +596,10 @@ class BoardRolesTest < ActionDispatch::IntegrationTest
     boards.sort_by(&:id).reverse_each { |board| board.board_users.create!(user: leaver) }
 
     turns = []
-    watch = ->(*, payload) { turns << payload[:type_casted_binds].first if payload[:sql].include?("FOR NO KEY UPDATE") }
+    watch = ->(*, payload) { turns << payload if payload[:sql].include?("FOR NO KEY UPDATE") }
     ActiveSupport::Notifications.subscribed(watch, "sql.active_record") { leaver.deactivate! }
-    assert_equal boards.map(&:id).sort, turns
+    assert_match(/ORDER BY "boards"."id" ASC FOR NO KEY UPDATE/, turns.first[:sql]) # all at once
+    assert_equal boards.map(&:id).sort, turns.first[:type_casted_binds].sort
   end
 
   # Every way off a board waits its turn before anything else is locked, so none

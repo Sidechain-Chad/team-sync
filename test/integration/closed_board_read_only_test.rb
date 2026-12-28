@@ -14,6 +14,7 @@ class ClosedBoardReadOnlyTest < ActionDispatch::IntegrationTest
     board_users#create board_users#update board_users#destroy board_invitations#update
     board_invitations#destroy
     board_invite_links#create board_invite_links#destroy board_permissions#update
+    join_requests#create join_requests#update join_requests#destroy
   ].freeze
 
   # Nothing to do with one board.
