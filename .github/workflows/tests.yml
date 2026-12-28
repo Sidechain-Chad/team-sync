@@ -1,0 +1,61 @@
+# Runs the unit tests on every pull request, and on master, which deploys to the
+# live site. The browser tests (bin/rails test:system) are left out: a few fail
+# at random, so run those locally.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+# A new push to a pull request replaces the run still going.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      RAILS_ENV: test
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/team_sync_test
+      # Made up: the tests only build picture addresses, they never call it.
+      CLOUDINARY_URL: cloudinary://key:secret@test-cloud
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The version comes from .ruby-version; gems are kept between runs.
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+
+      # The app won't start without it (the ruby-vips gem).
+      - name: Install the image library
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y libvips42t64
+
+      - name: Set up the database
+        run: bin/rails db:create db:schema:load
+
+      - name: Run the unit tests
+        run: bin/rails test

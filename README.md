@@ -169,6 +169,8 @@ The unit/integration suite (models, controllers, helpers) runs under minitest:
 bin/rails test
 ```
 
+GitHub runs it on every pull request too (`.github/workflows/tests.yml`).
+
 The system suite drives a real headless Chrome via Capybara + Selenium, and
 runs separately:
 
