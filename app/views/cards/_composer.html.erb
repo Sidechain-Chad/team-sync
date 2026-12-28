@@ -18,7 +18,10 @@
     <%# So the same card sent twice is added once (create_key.js). %>
     <%= hidden_field_tag :create_key, "", id: nil, data: { card_composer_target: "createKey" } %>
 
+    <%# Its own id: Turbo puts the focus back by id after each update, and the
+        title fields in the card modal and quick editor are "card_title" too. %>
     <%= f.text_area :title,
+        id: "list_#{list.id}_new_card_title",
         rows: 2,
         class: "w-full border-line rounded text-sm focus:ring-brand-700 focus:border-brand-700 p-2",
         placeholder: "Enter a title...",

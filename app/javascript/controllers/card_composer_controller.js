@@ -16,24 +16,109 @@ import { createKeyFor } from "create_key"
 //     composer into the same frame; connect() focuses it and keeps it in view,
 //     so cards can be typed one after another.
 //
+//   * A teammate's change can re-render the whole list. The composer moves into
+//     the new copy as it is: same text, caret, focus and any save under way.
+//
 // `submitting` stops a held or double-tapped Enter sending the same title
 // twice while the first request is still in flight. It is reset on
 // turbo:submit-end, which covers the failure path too (on success this
 // instance is replaced anyway).
+
+// Composers whose list was taken off the board, by the id of the frame they
+// were in, until its new copy is there.
+const carried = new Map()
+
+// Where the focus was in a composer, noted just before each stream renders:
+// once its list has been taken out, it's gone.
+let focus = null
+
+document.addEventListener("turbo:before-stream-render", (event) => {
+  const render = event.detail.render
+  event.detail.render = async (stream) => {
+    focus = noteFocus()
+    await render(stream)
+    // A moved list is taken out by one stream and put back by another.
+    putCarriedBack()
+    focus = null
+  }
+})
+
+function noteFocus() {
+  const element = document.activeElement
+  const composer = element?.closest("[data-controller~='card-composer']")
+  const list = composer?.closest("[data-list-id]")
+  // From the bottom, where the composer is, as cards may be added above it.
+  return list && { composer, element, list: list.id, fromBottom: list.scrollHeight - list.scrollTop, at: performance.now() }
+}
+
+function putCarriedBack() {
+  carried.forEach(({ composer, board, focus }, id) => {
+    // Without its board, it's the whole page that has gone.
+    if (!board.isConnected) return carried.delete(id)
+
+    const frame = document.getElementById(id)
+    if (!frame) return
+
+    carried.delete(id)
+    frame.replaceChildren(composer)
+    // Or the next letters typed would be read as shortcuts. Not if the focus has
+    // moved on, or the list was gone a while: that's archived and restored, where
+    // a move only takes as long as the server needs to render the list.
+    if (!focus || document.activeElement !== document.body || performance.now() - focus.at > 10000) return
+
+    const list = document.getElementById(focus.list)
+    if (list) list.scrollTop = list.scrollHeight - focus.fromBottom
+    focus.element.focus({ preventScroll: true })
+  })
+}
+
 export default class extends Controller {
   static targets = ["form", "input", "closed", "open", "createKey"]
 
-  connect() {
+  initialize() {
     this.submitting = false
     this.onOutsideClick = this.onOutsideClick.bind(this)
-    document.addEventListener("mousedown", this.onOutsideClick, true)
+    this.onSubmittedWhileAway = this.onSubmittedWhileAway.bind(this)
+  }
 
+  connect() {
+    this.frame = this.element.closest("turbo-frame")
+    this.board = this.element.closest("#board_lists")
+    document.addEventListener("mousedown", this.onOutsideClick, true)
+    document.removeEventListener("turbo:submit-end", this.onSubmittedWhileAway)
+
+    // Only when it opens, not each time its list is moved or re-rendered.
+    if (this.opened) return
+    this.opened = true
     this.inputTarget.focus()
     this.element.scrollIntoView({ block: "nearest" })
   }
 
   disconnect() {
     document.removeEventListener("mousedown", this.onOutsideClick, true)
+
+    // Its frame went too, so it wasn't closed or replaced by a fresh one.
+    if (this.frame && !this.frame.isConnected && this.board?.isConnected) {
+      carried.set(this.frame.id, {
+        composer: this.element, board: this.board, focus: focus?.composer === this.element ? focus : null
+      })
+      // Off the page, its form can't be told that the card was saved.
+      document.addEventListener("turbo:submit-end", this.onSubmittedWhileAway)
+      putCarriedBack()
+    }
+  }
+
+  // The answer has nowhere to put a fresh composer either, so this one is
+  // emptied, key and all: the same title again would be another card.
+  onSubmittedWhileAway(event) {
+    if (event.detail.formSubmission.formElement !== this.formTarget) return
+
+    this.submitted()
+    if (!event.detail.success) return
+
+    this.inputTarget.value = ""
+    this.openTarget.value = ""
+    delete this.element.dataset.createKey
   }
 
   enter(event) {

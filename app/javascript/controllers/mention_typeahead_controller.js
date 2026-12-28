@@ -13,10 +13,19 @@ export default class extends Controller {
   static values  = { members: Array, trigger: { type: String, default: "@" } }
 
   connect() {
+    const picked = this.filtered?.[this.activeIndex]
     this.open = false
     this.filtered = []
     this.activeIndex = 0
     this.mentionStart = null
+
+    // Moved with its suggestions showing (card_composer_controller.js): pick up
+    // from what's typed, on the same suggestion.
+    if (!this.hasDropdownTarget || this.dropdownTarget.classList.contains("hidden")) return
+    this.onInput()
+    if (!this.filtered.includes(picked)) return
+    this.activeIndex = this.filtered.indexOf(picked)
+    this.render()
   }
 
   disconnect() {
