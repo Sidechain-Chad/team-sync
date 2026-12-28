@@ -343,7 +343,8 @@ class Card < ApplicationRecord
   # Non-ranges are untouched — a due-only card, or a start==due point, falls
   # straight through to planner_days and yields its single day, exactly as before.
   # The caller still clips these to the visible window, so a start before it or a
-  # due after it simply drops out (see PlannerController#panel).
+  # due after it simply drops out (see PlannerController#panel). Pass today: nil
+  # for its start and due days alone.
   def agenda_days(today: Date.current)
     return planner_days unless date_range?
 
@@ -352,7 +353,7 @@ class Card < ApplicationRecord
     return planner_days if first_day == last_day
 
     days = [first_day, last_day]
-    days << today if today.between?(first_day, last_day)
+    days << today if today&.between?(first_day, last_day)
     days.uniq.sort
   end
 

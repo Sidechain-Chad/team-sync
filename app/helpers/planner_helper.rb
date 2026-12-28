@@ -187,6 +187,29 @@ module PlannerHelper
     :in_progress
   end
 
+  # The calendar's days as a list, for narrow screens: [day, cards] for each day
+  # with cards, and today if it's in this month (whose first day is `month`). A
+  # card that spans days is listed on its first day, today and its last
+  # (Card#agenda_days), or if none of those are shown, once, on the first day
+  # that is. Today only counts in its own month: the calendar also shows a few
+  # days of the months on either side.
+  def planner_list_days(days, cards_by_day, month)
+    today = Date.current if month.all_month.cover?(Date.current)
+    listed = Hash.new { |hash, day| hash[day] = [] }
+    first_shown = {}
+    cards_by_day.sort.each do |day, cards|
+      cards.each do |card|
+        first_shown[card.id] ||= day
+        shown = card.agenda_days(today: today) & days
+        listed[day] << card if shown.include?(day) || (shown.empty? && first_shown[card.id] == day)
+      end
+    end
+
+    days.filter_map do |day|
+      [day, listed[day].sort_by { |card| [card.due_date, card.id] }] if listed.key?(day) || day == today
+    end
+  end
+
   AGENDA_ROLE_LABELS = {
     starts:      "starts",
     in_progress: "in progress",

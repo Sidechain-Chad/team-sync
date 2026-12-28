@@ -10,6 +10,8 @@ Both views pull cards from every board you can see, not just one, and both are s
 
 Open **Planner** from the sidebar. It shows a standard month grid, with each card that has a due date or a start date appearing on the relevant day. A card with both a start and a due date renders as one continuous bar spanning the days between, labeled with the board it belongs to, rather than as a separate chip on every day it covers.
 
+On a phone, where seven columns don't fit, the month is a list instead: today, then each day that has cards, with the days before today under **Earlier days**. A card that spans several days is listed on its first day, today and its last day.
+
 Use **Today** to jump back to the current month, and the arrows beside it to step forward or back a month at a time.
 
 <div class="help-shot">

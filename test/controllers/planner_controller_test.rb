@@ -863,9 +863,11 @@ class PlannerControllerTest < ActionDispatch::IntegrationTest
 
   # Counts rendered chips/bar-segments for a card, by its link href. Counting
   # the title string instead would double-count: the title also appears in each
-  # link's own title= attribute.
+  # link's own title= attribute. The calendar page also has the phone's list of
+  # the same cards (planner_list_test.rb), which isn't counted.
   def chip_count_for(card)
-    response.body.scan(/href="#{Regexp.escape(card_path(card))}"/).size
+    link = "a[href='#{card_path(card)}']"
+    css_select(link).size - css_select("[data-planner-list] #{link}").size
   end
 
   # The single day cell's markup, keyed off its data-day attribute (mirrors

@@ -1,0 +1,16 @@
+<%# A day in planner/_month_list. Locals: listed ([day, its cards]), month. %>
+<% day, cards = listed %>
+<section class="p-3" data-list-day="<%= day.iso8601 %>">
+  <h2 class="text-sm font-semibold mb-2 <%= day.today? ? "text-brand-fg" : "text-ink-700" %>">
+    <%= day.strftime(day.month == month.month ? "%a %-d" : "%a %b %-d") %><% if day.today? %> · Today<% end %>
+  </h2>
+  <% if cards.empty? %>
+    <p class="text-sm text-ink-500">Nothing planned</p>
+  <% else %>
+    <div class="space-y-1.5">
+      <% cards.each do |card| %>
+        <%= render "planner/agenda_card", card: card, day: day, place: "#{card.list.board.name} · #{card.list.name}" %>
+      <% end %>
+    </div>
+  <% end %>
+</section>

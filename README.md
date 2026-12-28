@@ -75,7 +75,8 @@ board and list), and each one can be marked read or unread on its own.
 
 - A monthly **calendar grid** and a separate **agenda** list view, both showing
   every card with a due or start date across all of your boards; multi-day
-  cards render as a single spanning bar rather than a chip per day.
+  cards render as a single spanning bar rather than a chip per day. On a phone
+  the calendar becomes a list of the days with cards, today first.
 - A cross-board **map** view (and a per-board one) plotting every card that has
   a location set.
 
@@ -334,9 +335,6 @@ From the app itself:
   belong to. Only the owner is distinguished, and only for closing, reopening,
   and deleting the board and managing its members and invites. Trello's
   Admin/Member choice when sharing, and its Join requests, aren't built.
-- **The planner's calendar grid has no minimum column width.** On a narrow phone
-  screen its seven day-columns keep shrinking with the viewport, so due chips
-  get cramped and truncate well before the layout breaks.
 - **List renames, moves and colours don't appear in the activity feed.** As in
   Trello, which records them without showing them. Board events (created,
   renamed, closed and reopened, lists added, archived and restored, members
@@ -350,7 +348,6 @@ To get the live app fully working:
 - [ ] Move to a paid instance if reminders must always be on time, or the
       first-visit wait matters. No code changes are needed.
 - [ ] Verify email addresses at sign-up.
-- [ ] Give the planner's calendar a layout that suits narrow phones.
 - [ ] Find the cause of the occasional system-test click that does nothing (see
       [Testing](#testing)).
 
