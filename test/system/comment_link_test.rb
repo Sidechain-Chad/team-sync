@@ -23,6 +23,19 @@ class CommentLinkTest < ApplicationSystemTestCase
     end
   end
 
+  # Tapping doesn't count as pointing at it, or always leave it focused.
+  test "it says the link was copied for a moment, then hides again" do
+    visit card_path(@card)
+    shown = ->(selector) { evaluate_script("getComputedStyle(document.querySelector('#comment_#{@comment.id} #{selector}')).opacity") }
+    copy, label = "[data-controller=clipboard-button]", "[data-clipboard-button-target=label]"
+    assert_selector "#comment_#{@comment.id}"
+    assert_equal %w[0 0], [shown.(copy), shown.(label)]
+
+    execute_script("document.querySelector('#comment_#{@comment.id} #{copy}').click()") # without focusing it
+    assert_equal %w[1 1], [shown.(copy), shown.(label)]
+    assert_eventually(message: "still showing") { [shown.(copy), shown.(label)] == %w[0 0] }
+  end
+
   test "opening a comment's link opens the card with that comment highlighted" do
     visit card_path(@card, anchor: "comment_#{@comment.id}")
     assert_selector "#comment_#{@comment.id}.bg-brand-100"

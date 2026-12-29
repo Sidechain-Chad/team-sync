@@ -13,22 +13,26 @@
   <%= render "shared/avatar", user: comment.user, size: "h-8 w-8", text_size: "text-xs", css_class: "shrink-0", fallback_class: avatar_solid_classes(comment.user) %>
 
   <div class="flex-1 min-w-0">
-    <div class="flex items-baseline gap-2">
-      <span class="font-bold text-sm text-ink-700"><%= comment.user&.display_name || "Deleted User" %></span>
-      <span class="text-xs text-ink-500"><%= time_ago_in_words(comment.created_at) %> ago</span>
-      <%# created_at == updated_at exactly on create; only an edit moves updated_at. %>
-      <% if comment.updated_at > comment.created_at %>
-        <span class="text-xs text-ink-500">(edited)</span>
-      <% end %>
+    <div class="flex items-baseline gap-1">
+      <%# When they don't fit on one line the time goes under the name, rather than
+          both being broken in two. %>
+      <div class="flex-1 min-w-0 flex flex-wrap items-baseline gap-x-2" data-feed-who>
+        <span class="min-w-0 break-words font-bold text-sm text-ink-700"><%= comment.user&.display_name || "Deleted User" %></span>
+        <%# created_at == updated_at exactly on create; only an edit moves updated_at. %>
+        <span class="whitespace-nowrap text-xs text-ink-500"><%= time_ago_in_words(comment.created_at) %> ago<%= " (edited)" if comment.updated_at > comment.created_at %></span>
+      </div>
       <%# Trello: a link straight to this comment. A path, not a URL: this
           partial is broadcast without a request (clipboard_button_controller
-          adds the host); comment_anchor_controller finds it on arrival. %>
+          adds the host); comment_anchor_controller finds it on arrival.
+          Only the icon takes up room, which it does while it's hidden too. Its
+          label lies over the time: while it's pointed at or tabbed to, and once copied. %>
       <button type="button"
               data-controller="clipboard-button" data-action="clipboard-button#copy"
               data-clipboard-button-text-value="<%= card_path(comment.card, anchor: dom_id(comment)) %>"
-              class="inline-flex items-center gap-1 text-xs text-ink-500 hover:text-ink-700 bg-transparent border-0 p-0 cursor-pointer rounded opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
+              class="group/copy relative shrink-0 h-4 w-4 before:absolute before:-inset-y-1.5 before:-left-1.5 before:right-0 inline-flex items-center justify-center text-xs text-ink-500 hover:text-ink-700 bg-transparent border-0 p-0 cursor-pointer rounded opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 data-done:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700">
         <i class="fa-solid fa-link" aria-hidden="true"></i>
-        <span data-clipboard-button-target="label" aria-live="polite">Copy link</span>
+        <span data-clipboard-button-target="label" aria-live="polite"
+              class="absolute right-full top-1/2 -translate-y-1/2 z-10 mr-1.5 px-1.5 py-0.5 whitespace-nowrap rounded border border-line bg-surface-0 shadow-sm text-ink-700 pointer-events-none opacity-0 group-hover/copy:opacity-100 group-focus-visible/copy:opacity-100 group-data-done/copy:opacity-100">Copy link</span>
       </button>
     </div>
 
