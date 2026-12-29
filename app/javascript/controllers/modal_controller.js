@@ -29,6 +29,23 @@ export default class extends Controller {
       if (this.hasDialogTarget) this.dialogTarget.focus()
       this.openRequestedPicker()
     })
+
+    if ("openAgain" in this.element.dataset) this.openAgain()
+  }
+
+  // Back, to the copy Turbo made of a card's own page (see close). If the card
+  // can't be opened any more, what the server says instead is shown as a page,
+  // where Turbo would put "Content missing" under the board: that it isn't
+  // there, or signing in.
+  openAgain() {
+    delete this.element.dataset.openAgain
+    this.element.addEventListener("turbo:frame-missing", (event) => {
+      if (event.target !== this.element) return
+
+      event.preventDefault()
+      event.detail.visit(event.detail.response.url, { action: "replace" })
+    })
+    this.element.src = document.body.dataset.openedCard
   }
 
   // The quick card editor links here with ?picker=…: open that popover, as
@@ -65,7 +82,13 @@ export default class extends Controller {
   }
 
   close(event) {
-    if (event?.type === "turbo:before-render" && this.alreadyIn(event.detail.newBody)) return
+    if (event?.type === "turbo:before-render") {
+      if (this.alreadyIn(event.detail.newBody)) return
+
+      // Turbo is about to copy the page for Back, with this frame emptied. The
+      // layout says when the page is a card's own.
+      if (document.body.dataset.openedCard && this.showsCard) this.element.dataset.openAgain = ""
+    }
 
     // Remove the src attribute to empty the frame
     this.element.removeAttribute("src")
@@ -82,5 +105,13 @@ export default class extends Controller {
       return src && new URL(src, document.baseURI).href
     })
     return !!incoming && incoming === current
+  }
+
+  // Not Share or Switch boards, which open here too. Saving something in a card
+  // draws the frame again without its src. It may be another card than the page
+  // was opened with (the arrow keys): Turbo still keeps the page under the first.
+  get showsCard() {
+    const src = this.element.getAttribute("src")
+    return src ? new URL(src, document.baseURI).pathname.startsWith("/cards/") : this.hasDialogTarget
   }
 }
