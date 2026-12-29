@@ -16,8 +16,12 @@ export default class extends Controller {
     const label = this.hasLabelTarget ? this.labelTarget : this.element
     this.original ??= label.textContent
     label.textContent = this.doneValue
+    this.element.dataset.done = "" // for a label that's otherwise hidden (a comment's)
     clearTimeout(this.timer)
-    this.timer = setTimeout(() => { label.textContent = this.original }, 2000)
+    this.timer = setTimeout(() => {
+      label.textContent = this.original
+      delete this.element.dataset.done
+    }, 2000)
   }
 
   disconnect() {
