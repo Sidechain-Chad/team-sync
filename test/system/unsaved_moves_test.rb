@@ -486,6 +486,22 @@ class UnsavedMovesTest < ApplicationSystemTestCase
     assert_no_selector "#list_#{@list.id}_cards textarea"
   end
 
+  # Share opened before a card's own page had loaded the card, then closed.
+  test "a box left open on a card's own page still works after going away and back" do
+    visit card_path(@second)
+    assert_selector "#card_modal_title_#{@second.id}"
+    page.execute_script("document.getElementById('modal').src = '#{share_board_path(@board)}'")
+    find("[data-controller~='share'] [aria-label='Close']").click
+    assert_no_selector "[data-modal-target='dialog']"
+
+    open_gap_composer "Buy milk"
+    page.execute_script("window.Turbo.visit('#{boards_path}')")
+    assert_no_selector "#board_lists"
+    page.go_back
+    assert_equal "Buy milk", find("#list_#{@list.id}_cards textarea").value
+    assert_no_selector "[data-modal-target='dialog']"
+  end
+
   test "a box whose card is saved while its list re-renders closes" do
     hold_requests
     open_gap_composer "Buy milk"

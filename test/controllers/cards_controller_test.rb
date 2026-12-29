@@ -776,6 +776,18 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_select "turbo-frame#modal[src=?]", card_path(@card)
   end
 
+  # For Back, which opens the card again (modal_controller).
+  test "only a card's own page says which card it was opened with" do
+    get card_url(@card)
+    assert_select "body[data-opened-card=?]", card_path(@card)
+
+    [board_url(@card.list.board), board_url(@card.list.board, share: true), boards_url].each do |url|
+      get url
+      assert_response :success
+      assert_select "body:not([data-opened-card])", 1
+    end
+  end
+
   test "a card URL opened directly carries return_to and sort into the modal frame, nothing else" do
     get card_url(@card, return_to: "account", sort: "board", junk: "x")
 

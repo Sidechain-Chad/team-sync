@@ -40,7 +40,9 @@
     <%= javascript_importmap_tags %>
   </head>
 
-  <body>
+  <%# data-opened-card: the page of a card opened by its own URL. modal_controller
+      opens the card again when Back comes to it. %>
+  <body <%= tag.attributes("data-opened-card": (@open_card_src if controller_name == "cards")) %>>
 
     <%# Per-user notification stream — Notification#after_create_commit
         broadcasts the badge replace to `recipient`, so each signed-in user
