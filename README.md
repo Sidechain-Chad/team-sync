@@ -203,6 +203,11 @@ Either the browser never delivered it, or SortableJS swallowed it. SortableJS
 listens on `document` to drop "the next click" after a drag, using
 `stopImmediatePropagation`.
 
+A catch on 2026-12-29, on the sign-in page, points to the browser. Three clicks
+in a row did nothing, and the window received no mouse events from any of them.
+The window hears a click before `document` does, so SortableJS can't have
+swallowed those. Why the browser didn't deliver them is still unknown.
+
 Two other causes are ruled out:
 
 - **A session leaking between tests.** That was a separate failure ("Unable to
@@ -342,6 +347,10 @@ From the app itself:
   Trello, which records them without showing them. Board events (created,
   renamed, closed and reopened, lists added, archived and restored, members
   added, invited and joined, roles changed) do.
+- **A card that spans thousands of years slows the planner's calendar.** The
+  calendar works out every day between a card's start and due dates, not just
+  the ones in the month on screen. A card due in the year 9999 adds about 2.5
+  seconds each time the calendar loads.
 
 ## To do
 
