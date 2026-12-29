@@ -22,19 +22,16 @@ class JoinRequestsController < ApplicationController
     join_request = @board.join_requests.find(params[:id])
 
     join_request.accept!(by: current_user, admin: admin)
-    redirect_to return_path, notice: "#{name_of(join_request)} added to the board#{" as an admin" if admin}."
+    redirect_to return_path, notice: "#{join_request.user.display_name} added to the board#{" as an admin" if admin}."
   end
 
   def destroy
     join_request = @board.join_requests.find(params[:id])
     join_request.decline!(by: current_user)
-    redirect_to return_path, notice: "#{name_of(join_request)}'s request was declined."
+    redirect_to return_path, notice: "#{join_request.user.display_name}'s request was declined."
   end
 
   private
-
-  # A notice is kept in a cookie, which can't hold more than 4 KB, and anyone can ask.
-  def name_of(join_request) = join_request.user.display_name.truncate(100)
 
   def set_board
     @board = current_user.admin_boards.find(params[:board_id])

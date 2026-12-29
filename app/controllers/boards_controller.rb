@@ -485,11 +485,17 @@ class BoardsController < ApplicationController
     deactivated = shared.select { |result| result.status == :deactivated }.map(&:email)
 
     notice = ["Board created successfully!"]
-    notice << "Invite#{"s" if sent.size > 1} sent to #{sent.join(", ")}." if sent.any?
-    notice << "Couldn't email the invite#{"s" if unsent.size > 1} to #{unsent.join(", ")}; send the board's invite link instead." if unsent.any?
-    notice << "Not an email address: #{invalid.join(", ")}." if invalid.any?
-    notice << "Not added, because their account is deactivated: #{deactivated.join(", ")}." if deactivated.any?
-    notice << "Too many invites in the last hour to invite #{limited.join(", ")}; try again later." if limited.any?
+    notice << "Couldn't email the invite#{"s" if unsent.size > 1} to #{listed(unsent)}; send the board's invite link instead." if unsent.any?
+    notice << "Not an email address: #{listed(invalid)}." if invalid.any?
+    notice << "Not added, because their account is deactivated: #{listed(deactivated)}." if deactivated.any?
+    notice << "Too many invites in the last hour to invite #{listed(limited)}; try again later." if limited.any?
+    # Last, as a very long notice is cut short (#redirect_to).
+    notice << "Invite#{"s" if sent.size > 1} sent to #{listed(sent)}." if sent.any?
     notice.join(" ")
+  end
+
+  def listed(emails)
+    shown = emails.first(5).map { |email| email.truncate(50) }.join(", ")
+    emails.size > 5 ? "#{shown} and #{emails.size - 5} more" : shown
   end
 end

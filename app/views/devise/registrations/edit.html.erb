@@ -63,13 +63,14 @@
     <div class="bg-surface-0 rounded-lg shadow-sm border-2 border-danger-line-strong p-6 mt-6">
       <h2 class="text-sm font-bold text-danger-fg uppercase tracking-wide mb-1">Cancel my account</h2>
       <p class="text-sm text-ink-500 mb-4">
-        This permanently deletes your account right away. If you'd rather keep your comment
-        and activity history intact, use
+        This permanently deletes your account right away, and every board you created, for everyone on them.
+        Your comments and activity on other boards stay, shown as from a Deleted User. To keep your boards
+        and your name on your comments, use
         <%= link_to "Deactivate", account_settings_path, class: "text-brand-fg hover:underline" %> from Settings instead.
       </p>
       <%= button_to "Cancel my account", registration_path(resource_name),
           method: :delete,
-          form: { data: { turbo_confirm: "Are you sure? This immediately and permanently deletes your account — it cannot be undone." } },
+          form: { data: { turbo_confirm: "Are you sure? This immediately and permanently deletes your account and every board you created. It can't be undone." } },
           class: "bg-surface-0 border border-danger-line-strong hover:bg-danger-50 text-danger-fg text-sm font-semibold px-4 py-2 rounded-lg cursor-pointer transition-colors" %>
     </div>
   </div>
