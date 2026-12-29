@@ -368,7 +368,7 @@ class JoinRequestsTest < ActionDispatch::IntegrationTest
     ActiveSupport::Notifications.subscribed(watch, "sql.active_record") do
       badges = capture_broadcasts(Turbo::StreamsChannel.send(:stream_name_from, @admin)) { delete user_registration_url }
     end
-    assert_redirected_to root_url
+    assert_redirected_to new_user_session_url
     assert_not User.exists?(@asker.id)
     assert_empty JoinRequest.all
     assert_empty told(@admin)

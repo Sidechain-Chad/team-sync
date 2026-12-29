@@ -4,9 +4,10 @@ class User < ApplicationRecord
 
   before_destroy :take_every_turn # before the associations below, so before anything goes
 
-  # Switch from :destroy to :nullify on the things that hold historical/audit
-  # value — but in practice we never actually destroy users (see deactivate!),
-  # so this :nullify is just a safety net for the rare DB-direct delete.
+  # Settings offers Deactivate (#deactivate!), which keeps the account, and "Cancel my
+  # account", which deletes it. What it wrote on other people's boards is history, so
+  # that's nullified and shown as "Deleted User", not destroyed. (The notifications
+  # other people got from it too, by the database.)
   has_many :boards,        dependent: :destroy   # boards die with their owner — keep :destroy
   has_many :board_users,   dependent: :destroy   # membership is current state, not history
   has_many :card_members,  dependent: :destroy   # same — current state
@@ -72,7 +73,9 @@ class User < ApplicationRecord
   # a blank submission, and scoping it to :profile_update keeps every
   # other save path (deactivate!, Devise's own updates, fixtures) — none
   # of which ever set a name — from suddenly failing validation.
-  validate :name_present_for_profile_update, on: :profile_update
+  validate :name_fits_for_profile_update, on: :profile_update
+
+  NAME_LIMIT = 100
 
   # Deliberately NOT scoped to :profile_update (or any context) — avatar
   # upload is its own action using a plain save (see AccountController),
@@ -192,9 +195,11 @@ class User < ApplicationRecord
     ChecklistItem.where(checklist_id: all_checklists.select(:id))
   end
 
+  # Never longer than the limit, which names saved before there was one, and email
+  # addresses, can be.
   def name
-    return self[:name] if has_attribute?(:name) && self[:name].present?
-    email.split('@').first.capitalize
+    own = self[:name].presence if has_attribute?(:name)
+    (own || email.split('@').first.capitalize).truncate(NAME_LIMIT)
   end
 
   def display_name
@@ -223,8 +228,9 @@ class User < ApplicationRecord
     join_requests.includes(:board).each { |join_request| join_request.board.finish_join_request(self) }
   end
 
-  def name_present_for_profile_update
+  def name_fits_for_profile_update
     errors.add(:name, "can't be blank") if self[:name].blank?
+    errors.add(:name, :too_long, count: NAME_LIMIT) if self[:name].to_s.length > NAME_LIMIT
   end
 
   ALLOWED_AVATAR_TYPES = %w[image/png image/jpeg image/webp].freeze

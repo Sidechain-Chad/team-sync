@@ -14,16 +14,19 @@ module AvatarsHelper
     { soft: "bg-fuchsia-100 text-fuchsia-700", border: "border-fuchsia-200",    solid: "bg-fuchsia-500" }
   ].freeze
 
+  # Someone who has deleted their account.
+  NOBODY = "bg-surface-200 text-ink-700 border-line".freeze
+
   # For light pill-style avatars (board faces, member rows, +N initials).
   def avatar_soft_classes(user)
-    return "bg-gray-200 text-gray-500 border-gray-200" if user.nil?
+    return NOBODY if user.nil?
     p = AVATAR_PALETTE[user.id % AVATAR_PALETTE.size]
     "#{p[:soft]} #{p[:border]}"
   end
 
   # For solid filled avatars (currently used by comment authors).
   def avatar_solid_classes(user)
-    return "bg-gray-400 text-white" if user.nil?
+    return NOBODY if user.nil?
     "#{AVATAR_PALETTE[user.id % AVATAR_PALETTE.size][:solid]} text-white"
   end
 

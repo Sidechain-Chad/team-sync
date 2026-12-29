@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_28_200000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_28_210000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -45,7 +45,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_28_200000) do
   end
 
   create_table "activities", force: :cascade do |t|
-    t.bigint "user_id", null: false
+    t.bigint "user_id"
     t.bigint "card_id"
     t.string "action"
     t.text "description"
@@ -237,7 +237,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_28_200000) do
   create_table "comments", force: :cascade do |t|
     t.text "content"
     t.bigint "card_id", null: false
-    t.bigint "user_id", null: false
+    t.bigint "user_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["card_id"], name: "index_comments_on_card_id"
@@ -447,12 +447,12 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_28_200000) do
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "activities", "boards"
   add_foreign_key "activities", "cards"
-  add_foreign_key "activities", "users"
+  add_foreign_key "activities", "users", on_delete: :nullify
   add_foreign_key "board_favorites", "boards"
   add_foreign_key "board_favorites", "users"
   add_foreign_key "board_invitations", "boards"
-  add_foreign_key "board_invitations", "users", column: "admin_by_id"
-  add_foreign_key "board_invitations", "users", column: "inviter_id"
+  add_foreign_key "board_invitations", "users", column: "admin_by_id", on_delete: :nullify
+  add_foreign_key "board_invitations", "users", column: "inviter_id", on_delete: :cascade
   add_foreign_key "board_invite_sends", "users", column: "sender_id"
   add_foreign_key "board_users", "boards"
   add_foreign_key "board_users", "users"
@@ -468,13 +468,13 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_28_200000) do
   add_foreign_key "card_watchers", "cards"
   add_foreign_key "card_watchers", "users"
   add_foreign_key "cards", "lists"
-  add_foreign_key "cards", "users", column: "assignee_id"
+  add_foreign_key "cards", "users", column: "assignee_id", on_delete: :nullify
   add_foreign_key "checklist_items", "checklists"
   add_foreign_key "checklists", "cards"
   add_foreign_key "comment_reactions", "comments"
   add_foreign_key "comment_reactions", "users"
   add_foreign_key "comments", "cards"
-  add_foreign_key "comments", "users"
+  add_foreign_key "comments", "users", on_delete: :nullify
   add_foreign_key "join_request_attempts", "users", on_delete: :cascade
   add_foreign_key "join_requests", "boards"
   add_foreign_key "join_requests", "users"
@@ -482,7 +482,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_28_200000) do
   add_foreign_key "list_watchers", "lists"
   add_foreign_key "list_watchers", "users"
   add_foreign_key "lists", "boards"
-  add_foreign_key "notifications", "users", column: "actor_id"
+  add_foreign_key "notifications", "users", column: "actor_id", on_delete: :nullify
   add_foreign_key "notifications", "users", column: "recipient_id"
   add_foreign_key "solid_queue_blocked_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_claimed_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade

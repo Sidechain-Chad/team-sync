@@ -109,6 +109,14 @@ class Notification < ApplicationRecord
     notifiable.is_a?(Board)
   end
 
+  # Who the bell says it's from. A due date reminder is from nobody, so that's its
+  # card; anything else from nobody is from someone who has deleted their account.
+  def from
+    return card&.title || "A deleted card" if action == "due_soon"
+
+    actor&.display_name || "Deleted User"
+  end
+
   # The heading a run of notifications shares in the bell: their card (a
   # comment's included), or the board for a board notification.
   def heading_key
